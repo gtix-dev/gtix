@@ -1,0 +1,278 @@
+package ticket
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"time"
+)
+
+// Blocked is a non-closed ticket together with the unresolved tickets it waits on.
+type Blocked struct {
+	T  *Ticket
+	By []*Ticket
+}
+
+// Epic is a container ticket with its descendant progress.
+type Epic struct {
+	T                          *Ticket
+	Total, Closed, Active, Rev int
+}
+
+// Pct is the share of closed descendants, 0..100.
+func (e Epic) Pct() int {
+	if e.Total == 0 {
+		return 0
+	}
+	return e.Closed * 100 / e.Total
+}
+
+// Analysis is everything the CLI queries and the monitor derive from a set of tickets.
+type Analysis struct {
+	ByID     map[string]*Ticket
+	Counts   map[Status]int
+	Total    int
+	Ready    []*Ticket // open, not an epic, every dep closed; best first
+	Active   []*Ticket // in_progress
+	Review   []*Ticket // in_review
+	Blocked  []Blocked // non-closed with at least one unresolved dep
+	Critical []*Ticket // longest chain of unresolved deps: first to do ... last
+	Unblocks map[string]int
+	Epics    []Epic
+	Warnings []string
+}
+
+// Next is the single best ticket to pick up, or nil.
+func (a *Analysis) Next() *Ticket {
+	if len(a.Ready) == 0 {
+		return nil
+	}
+	return a.Ready[0]
+}
+
+// Dependents lists the tickets that depend directly on id.
+func (a *Analysis) Dependents(id string) []*Ticket {
+	var out []*Ticket
+	for _, t := range a.ByID {
+		if slices.Contains(t.Deps, id) {
+			out = append(out, t)
+		}
+	}
+	slices.SortFunc(out, byPriority)
+	return out
+}
+
+// Analyze derives queue, graph and progress views. lastActivity may be nil; when given, an
+// in_progress ticket whose last activity is older than stale is reported as a warning.
+func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duration, now time.Time) *Analysis {
+	a := &Analysis{ByID: make(map[string]*Ticket, len(ts)), Counts: map[Status]int{}, Unblocks: map[string]int{}}
+	for _, t := range ts {
+		a.ByID[t.ID] = t
+		a.Counts[t.Status]++
+	}
+	a.Total = len(ts)
+	sorted := slices.Clone(ts)
+	slices.SortFunc(sorted, func(x, y *Ticket) int { return cmp.Compare(x.ID, y.ID) })
+
+	unresolved := func(id string) bool {
+		d, ok := a.ByID[id]
+		return ok && d.Status != Closed
+	}
+
+	// Reverse edges among unresolved tickets, for the unblock counts.
+	dependents := map[string][]string{}
+	for _, t := range sorted {
+		for _, d := range t.Deps {
+			if _, ok := a.ByID[d]; !ok {
+				a.Warnings = append(a.Warnings, fmt.Sprintf("%s depends on missing %s", t.ID, d))
+				continue
+			}
+			if t.Status != Closed && unresolved(d) {
+				dependents[d] = append(dependents[d], t.ID)
+			}
+		}
+		if t.Parent != "" {
+			if _, ok := a.ByID[t.Parent]; !ok {
+				a.Warnings = append(a.Warnings, fmt.Sprintf("%s has missing parent %s", t.ID, t.Parent))
+			}
+		}
+	}
+	for _, t := range sorted {
+		if t.Status != Closed {
+			a.Unblocks[t.ID] = countReach(t.ID, dependents)
+		}
+	}
+
+	for _, t := range sorted {
+		var by []*Ticket
+		for _, d := range t.Deps {
+			if unresolved(d) {
+				by = append(by, a.ByID[d])
+			}
+		}
+		switch {
+		case t.Status == Closed:
+		case len(by) > 0:
+			a.Blocked = append(a.Blocked, Blocked{T: t, By: by})
+		case t.Status == Open && t.Type != "epic":
+			a.Ready = append(a.Ready, t)
+		}
+		switch t.Status {
+		case InProgress:
+			a.Active = append(a.Active, t)
+		case InReview:
+			a.Review = append(a.Review, t)
+		}
+		if t.Status == InProgress && lastActivity != nil && stale > 0 {
+			if last, ok := lastActivity[t.ID]; ok && now.Sub(last) > stale {
+				a.Warnings = append(a.Warnings, fmt.Sprintf("%s in progress with no activity for %s", t.ID, Age(now.Sub(last))))
+			}
+		}
+	}
+
+	// Ready order: priority, then how much finishing it unblocks, then age.
+	slices.SortStableFunc(a.Ready, func(x, y *Ticket) int {
+		return cmp.Or(cmp.Compare(x.Priority, y.Priority), cmp.Compare(a.Unblocks[y.ID], a.Unblocks[x.ID]), x.Created.Compare(y.Created))
+	})
+	slices.SortStableFunc(a.Active, byPriority)
+	slices.SortStableFunc(a.Review, byPriority)
+	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return byPriority(x.T, y.T) })
+
+	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings)
+	a.Epics = epics(sorted, a.ByID)
+	return a
+}
+
+func byPriority(x, y *Ticket) int {
+	return cmp.Or(cmp.Compare(x.Priority, y.Priority), x.Created.Compare(y.Created), cmp.Compare(x.ID, y.ID))
+}
+
+func countReach(id string, edges map[string][]string) int {
+	seen := map[string]bool{id: true}
+	stack := []string{id}
+	for len(stack) > 0 {
+		n := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		for _, m := range edges[n] {
+			if !seen[m] {
+				seen[m] = true
+				stack = append(stack, m)
+			}
+		}
+	}
+	return len(seen) - 1
+}
+
+// criticalPath finds the longest chain of unresolved tickets linked by deps. A chain of one
+// ticket is not a path, so the result is empty when no unresolved ticket waits on another.
+func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string) bool, warnings []string) ([]*Ticket, []string) {
+	const visiting = -1
+	depth := map[string]int{}
+	next := map[string]string{}
+	cyclic := map[string]bool{}
+	var visit func(id string) int
+	visit = func(id string) int {
+		switch d := depth[id]; {
+		case d == visiting:
+			cyclic[id] = true
+			return 0
+		case d > 0:
+			return d
+		}
+		depth[id] = visiting
+		best, bestDep := 0, ""
+		for _, d := range byID[id].Deps {
+			if !unresolved(d) {
+				continue
+			}
+			if l := visit(d); l > best || (l == best && l > 0 && byPriority(byID[d], byID[bestDep]) < 0) {
+				best, bestDep = l, d
+			}
+		}
+		depth[id] = best + 1
+		if bestDep != "" {
+			next[id] = bestDep
+		}
+		return best + 1
+	}
+	var head *Ticket
+	for _, t := range ts {
+		if t.Status == Closed {
+			continue
+		}
+		if d := visit(t.ID); head == nil || d > depth[head.ID] || (d == depth[head.ID] && byPriority(t, head) < 0) {
+			head = t
+		}
+	}
+	for _, t := range ts {
+		if cyclic[t.ID] {
+			warnings = append(warnings, fmt.Sprintf("%s is part of a dependency cycle", t.ID))
+		}
+	}
+	if head == nil || depth[head.ID] < 2 {
+		return nil, warnings
+	}
+	var chain []*Ticket
+	seen := map[string]bool{}
+	for id := head.ID; id != "" && !seen[id]; id = next[id] {
+		seen[id] = true
+		chain = append(chain, byID[id])
+	}
+	slices.Reverse(chain)
+	return chain, warnings
+}
+
+func epics(ts []*Ticket, byID map[string]*Ticket) []Epic {
+	children := map[string][]*Ticket{}
+	for _, t := range ts {
+		if t.Parent != "" {
+			children[t.Parent] = append(children[t.Parent], t)
+		}
+	}
+	var out []Epic
+	for _, t := range ts {
+		if t.Status == Closed || (t.Type != "epic" && len(children[t.ID]) == 0) {
+			continue
+		}
+		e := Epic{T: t}
+		seen := map[string]bool{t.ID: true}
+		stack := []string{t.ID}
+		for len(stack) > 0 {
+			n := stack[len(stack)-1]
+			stack = stack[:len(stack)-1]
+			for _, c := range children[n] {
+				if seen[c.ID] {
+					continue
+				}
+				seen[c.ID] = true
+				stack = append(stack, c.ID)
+				e.Total++
+				switch c.Status {
+				case Closed:
+					e.Closed++
+				case InProgress:
+					e.Active++
+				case InReview:
+					e.Rev++
+				}
+			}
+		}
+		out = append(out, e)
+	}
+	slices.SortStableFunc(out, func(x, y Epic) int { return byPriority(x.T, y.T) })
+	return out
+}
+
+// Age renders a duration compactly: 45s, 12m, 5h, 3d.
+func Age(d time.Duration) string {
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	case d < 48*time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	default:
+		return fmt.Sprintf("%dd", int(d.Hours()/24))
+	}
+}

@@ -1,0 +1,226 @@
+package cli
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/rrusinov/rrplan/internal/render"
+	"github.com/rrusinov/rrplan/internal/ticket"
+)
+
+func showCmd() *cobra.Command {
+	var logN int
+	c := &cobra.Command{
+		Use:   "show <id>",
+		Short: "Show a ticket with its dependencies, children and log",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			s, err := open()
+			if err != nil {
+				return err
+			}
+			id, err := s.Resolve(args[0])
+			if err != nil {
+				return err
+			}
+			sn, a, err := loadAll(s)
+			if err != nil {
+				return err
+			}
+			t := a.ByID[id]
+			if t == nil { // the file exists but does not parse
+				_, err := s.Get(id)
+				return err
+			}
+			log := sn.Logs[id]
+			if jsonOut {
+				return printJSON(struct {
+					*ticket.Ticket
+					Log []ticket.Entry `json:"log"`
+				}{t, log})
+			}
+			fmt.Print(render.Detail(t, a, log, logN))
+			return nil
+		},
+	}
+	c.Flags().IntVarP(&logN, "log", "n", 10, "log entries to show (0 = all)")
+	return c
+}
+
+func listCmd() *cobra.Command {
+	var statuses, labels []string
+	var typ, parent string
+	var all bool
+	c := &cobra.Command{
+		Use:     "list",
+		Aliases: []string{"ls"},
+		Short:   "List tickets (default: not closed), by priority",
+		RunE: func(c *cobra.Command, args []string) error {
+			s, err := open()
+			if err != nil {
+				return err
+			}
+			sn, _, err := loadAll(s)
+			if err != nil {
+				return err
+			}
+			want := map[ticket.Status]bool{}
+			for _, st := range splitList(statuses) {
+				p, err := ticket.ParseStatus(st)
+				if err != nil {
+					return err
+				}
+				want[p] = true
+			}
+			var out []*ticket.Ticket
+			for _, t := range sn.Tickets {
+				switch {
+				case len(want) > 0 && !want[t.Status]:
+				case len(want) == 0 && !all && t.Status == ticket.Closed:
+				case typ != "" && t.Type != typ:
+				case parent != "" && t.Parent != parent:
+				case slices.ContainsFunc(splitList(labels), func(l string) bool { return !t.HasLabel(l) }):
+				default:
+					out = append(out, t)
+				}
+			}
+			slices.SortFunc(out, func(x, y *ticket.Ticket) int {
+				if x.Priority != y.Priority {
+					return x.Priority - y.Priority
+				}
+				return x.Created.Compare(y.Created)
+			})
+			return printList(out)
+		},
+	}
+	c.Flags().StringSliceVarP(&statuses, "status", "s", nil, "only these statuses")
+	c.Flags().StringSliceVarP(&labels, "label", "l", nil, "only tickets with all these labels")
+	c.Flags().StringVarP(&typ, "type", "t", "", "only this type")
+	c.Flags().StringVar(&parent, "parent", "", "only children of this ticket")
+	c.Flags().BoolVarP(&all, "all", "a", false, "include closed tickets")
+	return c
+}
+
+func analysisCmd(use, short string, run func(a *ticket.Analysis) error) *cobra.Command {
+	return &cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  cobra.NoArgs,
+		RunE: func(c *cobra.Command, args []string) error {
+			s, err := open()
+			if err != nil {
+				return err
+			}
+			_, a, err := loadAll(s)
+			if err != nil {
+				return err
+			}
+			return run(a)
+		},
+	}
+}
+
+func readyCmd() *cobra.Command {
+	return analysisCmd("ready", "Open tickets whose dependencies are all closed, best first", func(a *ticket.Analysis) error {
+		return printList(a.Ready)
+	})
+}
+
+func nextCmd() *cobra.Command {
+	return analysisCmd("next", "The single best ticket to start: highest priority, then most unblocked", func(a *ticket.Analysis) error {
+		n := a.Next()
+		if n == nil {
+			if jsonOut {
+				return printJSON(nil)
+			}
+			fmt.Println("nothing ready")
+			return nil
+		}
+		if jsonOut {
+			return printJSON(n)
+		}
+		fmt.Println(render.Line(n))
+		if u := a.Unblocks[n.ID]; u > 0 {
+			fmt.Printf("  finishing it unblocks %d ticket(s)\n", u)
+		}
+		return nil
+	})
+}
+
+func blockedCmd() *cobra.Command {
+	return analysisCmd("blocked", "Tickets waiting on unresolved dependencies", func(a *ticket.Analysis) error {
+		if jsonOut {
+			type row struct {
+				*ticket.Ticket
+				BlockedBy []string `json:"blocked_by"`
+			}
+			out := []row{}
+			for _, b := range a.Blocked {
+				r := row{Ticket: b.T}
+				for _, d := range b.By {
+					r.BlockedBy = append(r.BlockedBy, d.ID)
+				}
+				out = append(out, r)
+			}
+			return printJSON(out)
+		}
+		for _, b := range a.Blocked {
+			fmt.Println(render.Line(b.T))
+			for _, d := range b.By {
+				fmt.Printf("    waits on %s [%s] %s\n", d.ID, d.Status, d.Title)
+			}
+		}
+		return nil
+	})
+}
+
+func criticalCmd() *cobra.Command {
+	return analysisCmd("critical-path", "Longest chain of unresolved dependencies, first step first", func(a *ticket.Analysis) error {
+		if jsonOut {
+			if a.Critical == nil {
+				return printJSON([]*ticket.Ticket{})
+			}
+			return printJSON(a.Critical)
+		}
+		if len(a.Critical) == 0 {
+			fmt.Println("no dependency chains among unresolved tickets")
+			return nil
+		}
+		for i, t := range a.Critical {
+			fmt.Printf("%2d. %s\n", i+1, render.Line(t))
+		}
+		var top []string
+		for _, id := range render.Bottlenecks(a, 5) {
+			top = append(top, fmt.Sprintf("%s (%d)", id, a.Unblocks[id]))
+		}
+		if len(top) > 0 {
+			fmt.Println("most unblocking:", strings.Join(top, ", "))
+		}
+		return nil
+	})
+}
+
+func queryCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "query",
+		Short: "Dump every ticket as JSON (pipe to jq)",
+		Args:  cobra.NoArgs,
+		RunE: func(c *cobra.Command, args []string) error {
+			s, err := open()
+			if err != nil {
+				return err
+			}
+			sn, _, err := loadAll(s)
+			if err != nil {
+				return err
+			}
+			if sn.Tickets == nil {
+				sn.Tickets = []*ticket.Ticket{}
+			}
+			return printJSON(sn.Tickets)
+		},
+	}
+}

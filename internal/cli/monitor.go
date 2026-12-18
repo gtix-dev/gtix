@@ -1,0 +1,64 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/charmbracelet/x/term"
+	"github.com/spf13/cobra"
+
+	"github.com/rrusinov/rrplan/internal/monitor"
+)
+
+func monCmd() *cobra.Command {
+	var o monitor.Options
+	var once bool
+	var width, rows, height int
+	var focus string
+	c := &cobra.Command{
+		Use:     "mon",
+		Aliases: []string{"monitor", "watch"},
+		Short:   "Live dashboard: ready/next, in progress, review, critical path, blocked, epics, activity",
+		Args:    cobra.NoArgs,
+		RunE: func(c *cobra.Command, args []string) error {
+			s, err := open()
+			if err != nil {
+				return err
+			}
+			if !once {
+				return monitor.Run(s, o)
+			}
+			if width == 0 {
+				width = 120
+				if w, _, err := term.GetSize(os.Stdout.Fd()); err == nil && w > 0 {
+					width = w
+				}
+			}
+			if height > 0 {
+				out, err := monitor.Frame(s, o, width, height, focus)
+				if err != nil {
+					return err
+				}
+				fmt.Println(out)
+				return nil
+			}
+			out, err := monitor.Snapshot(s, o, width, rows)
+			if err != nil {
+				return err
+			}
+			fmt.Print(out)
+			return nil
+		},
+	}
+	c.Flags().DurationVarP(&o.Interval, "interval", "i", 2*time.Second, "reload period")
+	c.Flags().DurationVar(&o.SyncEvery, "sync", 0, "also sync with origin this often (e.g. 1m; 0 = only on 's')")
+	c.Flags().DurationVar(&o.Stale, "stale", 72*time.Hour, "warn about in-progress tickets idle for longer")
+	c.Flags().BoolVar(&once, "once", false, "print one plain snapshot and exit")
+	c.Flags().BoolVar(&o.InvertScroll, "invert-scroll", os.Getenv("RRPLAN_INVERT_SCROLL") != "", "flip the wheel/swipe direction (also RRPLAN_INVERT_SCROLL=1)")
+	c.Flags().IntVar(&width, "width", 0, "snapshot width (default: terminal width or 120)")
+	c.Flags().IntVar(&rows, "rows", 8, "snapshot rows per panel")
+	c.Flags().IntVar(&height, "height", 0, "with --once: render one interactive screen of this height (small sizes use tabs)")
+	c.Flags().StringVar(&focus, "focus", "", "with --height: panel (active, review, ready, more, blocked, critical, epics, activity, warnings) or ticket id to show")
+	return c
+}

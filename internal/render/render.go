@@ -1,0 +1,171 @@
+// Package render formats tickets, log entries and analyses as terminal text, shared by the
+// CLI and the monitor.
+package render
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/rrusinov/rrplan/internal/ticket"
+)
+
+// Detail renders a ticket for reading in a terminal.
+func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, logN int) string {
+	var b strings.Builder
+	w := func(format string, v ...any) { fmt.Fprintf(&b, format, v...) }
+	w("%s  %s\n", t.ID, t.Title)
+	w("%s · %s · %s", t.Status, t.PriorityLabel(), t.Type)
+	if t.Assignee != "" {
+		w(" · @%s", t.Assignee)
+	}
+	if t.Branch != "" {
+		w(" · ⎇ %s", t.Branch)
+	}
+	if t.Reviewer != "" {
+		w(" · reviewer %s", t.Reviewer)
+	}
+	w("\ncreated %s · updated %s", t.Created.Local().Format("2006-01-02 15:04"), t.Updated.Local().Format("2006-01-02 15:04"))
+	if !t.ClosedAt.IsZero() {
+		w(" · closed %s", t.ClosedAt.Local().Format("2006-01-02 15:04"))
+	}
+	w("\n")
+	if len(t.Labels) > 0 {
+		w("labels: %s\n", strings.Join(t.Labels, ", "))
+	}
+	ref := func(id string) string {
+		if r, ok := a.ByID[id]; ok {
+			return fmt.Sprintf("%s [%s] %s", id, r.Status, r.Title)
+		}
+		return id + " (missing)"
+	}
+	if t.Parent != "" {
+		w("parent: %s\n", ref(t.Parent))
+	}
+	if len(t.Deps) > 0 {
+		w("depends on:\n")
+		for _, d := range t.Deps {
+			w("  %s\n", ref(d))
+		}
+	}
+	if deps := a.Dependents(t.ID); len(deps) > 0 {
+		w("blocks:\n")
+		for _, d := range deps {
+			w("  %s\n", ref(d.ID))
+		}
+	}
+	var kids []*ticket.Ticket
+	for _, k := range a.ByID {
+		if k.Parent == t.ID {
+			kids = append(kids, k)
+		}
+	}
+	if len(kids) > 0 {
+		slices.SortFunc(kids, func(x, y *ticket.Ticket) int { return strings.Compare(x.ID, y.ID) })
+		w("children:\n")
+		for _, k := range kids {
+			w("  %s\n", ref(k.ID))
+		}
+	}
+	if t.Description != "" {
+		w("\n%s\n", t.Description)
+	}
+	if t.Acceptance != "" {
+		w("\nAcceptance criteria:\n%s\n", strings.TrimRight(t.Acceptance, "\n"))
+	}
+	if h := LastHandoff(log); h != nil {
+		w("\nLast handoff (%s, %s):\n", h.Actor, h.TS.Local().Format("2006-01-02 15:04"))
+		for _, sec := range []struct {
+			name  string
+			items []string
+		}{{"done", h.Handoff.Done}, {"remaining", h.Handoff.Remaining}, {"decisions", h.Handoff.Decisions}, {"uncertain", h.Handoff.Uncertain}} {
+			for _, it := range sec.items {
+				w("  %-9s %s\n", sec.name, it)
+			}
+		}
+	}
+	if len(log) > 0 {
+		shown := log
+		if logN > 0 && len(shown) > logN {
+			shown = shown[len(shown)-logN:]
+		}
+		w("\nLog (%d of %d):\n", len(shown), len(log))
+		for _, e := range shown {
+			w("  %s\n", EntryLine(e, time.Now(), 0))
+		}
+	}
+	return b.String()
+}
+
+// LastHandoff returns the newest handoff entry of a log, or nil.
+func LastHandoff(log []ticket.Entry) *ticket.Entry {
+	for i := len(log) - 1; i >= 0; i-- {
+		if log[i].Kind == ticket.KindHandoff && log[i].Handoff != nil {
+			return &log[i]
+		}
+	}
+	return nil
+}
+
+// EntryMsg is the one-line message of a log entry: status moves, handoff counts, or text.
+func EntryMsg(e ticket.Entry) string {
+	msg := e.Msg
+	switch {
+	case e.Kind == ticket.KindStatus || (e.Kind == ticket.KindReview && e.To != ""):
+		msg = strings.TrimSpace(fmt.Sprintf("%s → %s  %s", e.From, e.To, msg))
+	case e.Kind == ticket.KindHandoff && e.Handoff != nil:
+		msg = fmt.Sprintf("done %d · remaining %d · decisions %d · uncertain %d",
+			len(e.Handoff.Done), len(e.Handoff.Remaining), len(e.Handoff.Decisions), len(e.Handoff.Uncertain))
+	}
+	return strings.Join(strings.Fields(msg), " ")
+}
+
+// EntryLine renders a log entry on one line; msgMax > 0 truncates the message.
+func EntryLine(e ticket.Entry, now time.Time, msgMax int) string {
+	msg := EntryMsg(e)
+	if msgMax > 0 && len([]rune(msg)) > msgMax {
+		msg = string([]rune(msg)[:msgMax-1]) + "…"
+	}
+	return fmt.Sprintf("%4s ago  %-10s %-8s %s", ticket.Age(now.Sub(e.TS)), clip(e.Actor, 10), e.Kind, msg)
+}
+
+func clip(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
+}
+
+// Bottlenecks lists up to n unresolved tickets that unblock the most others.
+func Bottlenecks(a *ticket.Analysis, n int) []string {
+	var ids []string
+	for id, u := range a.Unblocks {
+		if u > 0 {
+			ids = append(ids, id)
+		}
+	}
+	slices.SortFunc(ids, func(x, y string) int {
+		if d := a.Unblocks[y] - a.Unblocks[x]; d != 0 {
+			return d
+		}
+		return strings.Compare(x, y)
+	})
+	return ids[:min(n, len(ids))]
+}
+
+// Line renders a ticket as one line: P1 rp-1a2b3c [in_progress] title  @actor #labels
+func Line(t *ticket.Ticket) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s [%s] %s", t.PriorityLabel(), t.ID, t.Status, t.Title)
+	if t.Type != "task" {
+		fmt.Fprintf(&b, "  (%s)", t.Type)
+	}
+	if t.Assignee != "" {
+		fmt.Fprintf(&b, "  @%s", t.Assignee)
+	}
+	if len(t.Labels) > 0 {
+		fmt.Fprintf(&b, "  #%s", strings.Join(t.Labels, " #"))
+	}
+	return b.String()
+}
