@@ -703,7 +703,7 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)
 	}
-	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	m.Update(tea.WindowSizeMsg{Width: 400, Height: 40}) // the header names the temp dir: long on macOS
 	f2 := "f2"
 	m.pickScope(&f2)
 	header := strings.SplitN(ansi.Strip(m.View()), "\n", 2)[0]
