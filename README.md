@@ -42,7 +42,7 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Queries   | `next`, `ready`, `blocked`, `critical-path`, `list` (`-c` with closed), `show <id>`, `query` (all as JSON) |
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
-| Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers; `--replace-td` replaces td's section) |
+| Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |
 
 Ids can be abbreviated to any unique prefix or suffix. Every command takes `--json`.
 
@@ -199,27 +199,22 @@ leaves alone (and refuses to change tickets until the rebase is finished). Store
 | `edit` while somebody else changed the ticket | nothing is saved; your edit stays in the temp file |
 | two clones created the same id | `sync` stops instead of merging two tickets into one |
 
-## Importing from td
+## Importing
 
-```sh
-python3 -I tools/td2gtix.py path/to/.todos/issues.db > td.json   # opens the db read-only
-gtix import td.json
-```
-
-Issues, dependencies, parents, labels, logs, comments, handoffs, reviews and the status
-history (from td's action log, for cycle and review times) are carried over;
-td ids are kept. See the script header for the mapping.
+`gtix import tickets.json` adds tickets with their logs from a JSON array: each element is a
+ticket as `gtix query --json` prints it, plus a `log` array of entries. Tickets whose id
+exists already are skipped.
 
 ## Layout
 
 ```
-cmd/gtix          entry point
+cmd/gtix            entry point
 internal/ticket     model, file format, analysis (ready, next, blocked, critical path, epics)
 internal/store      files, locking, log, git worktree, sync and conflict resolution
 internal/render     terminal text shared by the CLI and the monitor
 internal/monitor    Bubble Tea dashboard and --once snapshot
 internal/cli        cobra commands
-tools/td2gtix.py  td importer
+site                gtix.dev pages (go-import tags), published by the pages workflow
 ```
 
 Dependencies: cobra, yaml.v3, Charm's bubbletea and lipgloss (and their transitive modules).

@@ -60,7 +60,7 @@ func importCmd() *cobra.Command {
 	var skip bool
 	c := &cobra.Command{
 		Use:   "import <file.json>",
-		Short: "Import tickets with their logs from a JSON array (see tools/td2gtix.py)",
+		Short: "Import tickets with their logs from a JSON array (as query --json prints them, plus log)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			data, err := os.ReadFile(args[0])

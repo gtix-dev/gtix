@@ -16,8 +16,6 @@ const (
 	agentsStart   = "<!-- gtix-agent-instructions:start -->"
 	agentsEnd     = "<!-- gtix-agent-instructions:end -->"
 	agentsVersion = "<!-- gtix-agent-instructions:version=1 -->"
-	tdStart       = "<!-- td-agent-instructions:start -->"
-	tdEnd         = "<!-- td-agent-instructions:end -->"
 )
 
 const agentsText = `## Working with gtix
@@ -46,7 +44,7 @@ func agentsBlock() string {
 }
 
 func agentsCmd() *cobra.Command {
-	var write, replaceTD bool
+	var write bool
 	c := &cobra.Command{
 		Use:   "agents [file...]",
 		Short: "Print the instructions for AI agents, or write them into AGENTS.md / CLAUDE.md",
@@ -54,12 +52,11 @@ func agentsCmd() *cobra.Command {
 
 --write puts it into the files given, by default AGENTS.md (created if missing) and CLAUDE.md
 (when it exists), between markers, so a later --write updates it in place and the rest of the
-file stays as it is. --replace-td puts it where the td section was, for a project moving from
-td; without it, a file that still has the td section is left alone.`,
+file stays as it is.`,
 		RunE: func(c *cobra.Command, args []string) error {
 			if !write {
-				if len(args) > 0 || replaceTD {
-					return errors.New("files and --replace-td go with --write")
+				if len(args) > 0 {
+					return errors.New("files go with --write")
 				}
 				fmt.Fprintln(c.OutOrStdout(), agentsBlock())
 				return nil
@@ -72,7 +69,7 @@ td; without it, a file that still has the td section is left alone.`,
 				}
 			}
 			for _, f := range files {
-				how, err := writeAgents(f, replaceTD)
+				how, err := writeAgents(f)
 				if err != nil {
 					return err
 				}
@@ -82,12 +79,11 @@ td; without it, a file that still has the td section is left alone.`,
 		},
 	}
 	c.Flags().BoolVarP(&write, "write", "w", false, "write the section into the files")
-	c.Flags().BoolVar(&replaceTD, "replace-td", false, "replace the td section instead of keeping both")
 	return c
 }
 
 // writeAgents puts the gtix block into a file and says what it did.
-func writeAgents(path string, replaceTD bool) (string, error) {
+func writeAgents(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", err
@@ -104,15 +100,6 @@ func writeAgents(path string, replaceTD bool) (string, error) {
 		if out == s {
 			return "up to date", nil
 		}
-	case strings.Contains(s, tdStart):
-		if !replaceTD {
-			return "", fmt.Errorf("%s has the td section: run with --replace-td to replace it, or give the file the gtix section by hand", path)
-		}
-		i, j := strings.Index(s, tdStart), strings.Index(s, tdEnd)
-		if j < i {
-			return "", fmt.Errorf("%s: the td section has no end marker %s", path, tdEnd)
-		}
-		out, how = s[:i]+block+s[j+len(tdEnd):], "replaced the td section"
 	case s == "":
 		out, how = block+"\n", "created"
 	default:
