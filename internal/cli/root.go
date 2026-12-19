@@ -3,6 +3,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -56,13 +57,16 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.AddCommand(initCmd(), syncCmd(), importCmd(), monCmd(), scopeCmd(), agentsCmd())
 	root.AddCommand(createCmd(), updateCmd(), editCmd(), renameCmd(), depCmd())
 	root.AddCommand(workflowCmds()...)
-	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd())
+	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd())
 	return root
 }
 
 // Main runs the CLI and returns the process exit code.
 func Main() int {
 	if err := Root().Execute(); err != nil {
+		if errors.Is(err, errFound) {
+			return 1
+		}
 		fmt.Fprintln(os.Stderr, "gtix:", err)
 		return 1
 	}

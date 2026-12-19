@@ -1,10 +1,14 @@
 package cli
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"gtix.dev/internal/ticket"
 )
 
 func repoWithStore(t *testing.T) string {
@@ -83,5 +87,57 @@ func TestEditorWithArguments(t *testing.T) {
 	gtix(t, dir, "edit", id)
 	if out, _ := gtix(t, dir, "show", id); !strings.Contains(out, "new title") {
 		t.Fatalf("edit not saved:\n%s", out)
+	}
+}
+
+// check lists the warnings with the commands that fix them, as text and JSON, and exits
+// with 1 only when it found something.
+func TestCheckListsIssuesWithFixes(t *testing.T) {
+	dir := repoWithStore(t)
+	if out, _, err := gtixErr(t, dir, "check"); err != nil || !strings.Contains(out, "no issues") {
+		t.Fatalf("empty store: %v %q", err, out)
+	}
+	id := func(out string) string { return strings.TrimSpace(out) }
+	epic := id(first(gtix(t, dir, "create", "epic", "-t", "epic")))
+	child := id(first(gtix(t, dir, "create", "child", "--parent", epic)))
+	p1 := id(first(gtix(t, dir, "create", "urgent", "-p", "P1")))
+	p4 := id(first(gtix(t, dir, "create", "someday", "-p", "P4")))
+	gtix(t, dir, "dep", "add", p1, p4)
+	gtix(t, dir, "close", epic, "-r", "done")
+
+	out, _, err := gtixErr(t, dir, "check")
+	if !errors.Is(err, errFound) {
+		t.Fatalf("check found something: exit 1 (%v)", err)
+	}
+	for _, want := range []string{"[closed-epic] " + epic, "under it: " + child, "gtix.dev reopen " + epic,
+		"[priority-inversion] " + p1, "gtix.dev update " + p4 + " -p P1", "gtix.dev dep rm " + p1 + " " + p4} {
+		if !strings.Contains(out, want) {
+			t.Errorf("check output lacks %q:\n%s", want, out)
+		}
+	}
+	js, _, _ := gtixErr(t, dir, "check", "--json")
+	var issues []ticket.Issue
+	if err := json.Unmarshal([]byte(js), &issues); err != nil || len(issues) != 2 {
+		t.Fatalf("json: %v %d\n%s", err, len(issues), js)
+	}
+
+	// an applied fix clears it; a label puts work off, and the fix takes it up again
+	gtix(t, dir, "update", p4, "-l", "x,optional")
+	js, _, _ = gtixErr(t, dir, "check", "--json")
+	json.Unmarshal([]byte(js), &issues)
+	var fix string
+	for _, is := range issues {
+		if is.Kind == ticket.IssueWaitsOnLater {
+			fix = is.Fixes[0]
+		}
+	}
+	if fix != "gtix.dev update "+p4+" -l x" {
+		t.Fatalf("take-up fix = %q", fix)
+	}
+	gtix(t, dir, "reopen", epic)
+	gtix(t, dir, strings.Fields(fix)[1:]...)
+	gtix(t, dir, "dep", "rm", p1, p4)
+	if out, _, err := gtixErr(t, dir, "check"); err != nil || !strings.Contains(out, "no issues") {
+		t.Fatalf("after the fixes: %v\n%s", err, out)
 	}
 }

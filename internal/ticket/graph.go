@@ -49,6 +49,7 @@ type Analysis struct {
 	Unblocks      map[string]int
 	Epics         []Epic
 	Warnings      []string
+	Issues        []Issue // the warnings, with the tickets and the commands that fix them
 
 	// Set by In: the view the lists above are restricted to, and its boundary.
 	View     View
@@ -103,7 +104,8 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	for _, t := range sorted {
 		for _, d := range t.Deps {
 			if _, ok := a.ByID[d]; !ok {
-				a.Warnings = append(a.Warnings, fmt.Sprintf("%s depends on missing %s", t.ID, d))
+				a.warn(Issue{Kind: IssueMissingDep, Tickets: []string{t.ID}, Safe: true,
+					Message: fmt.Sprintf("%s depends on missing %s", t.ID, d), Fixes: []string{cmdLine("dep", "rm", t.ID, d)}})
 				continue
 			}
 			if t.Status != Closed && unresolved(d) {
@@ -112,7 +114,8 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		}
 		if t.Parent != "" {
 			if _, ok := a.ByID[t.Parent]; !ok {
-				a.Warnings = append(a.Warnings, fmt.Sprintf("%s has missing parent %s", t.ID, t.Parent))
+				a.warn(Issue{Kind: IssueMissingParent, Tickets: []string{t.ID}, Safe: true,
+					Message: fmt.Sprintf("%s has missing parent %s", t.ID, t.Parent), Fixes: []string{cmdLine("update", t.ID, "--parent", "-")}})
 			}
 		}
 	}
@@ -122,7 +125,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		}
 	}
 
-	strayUnder := map[string]int{} // closed ticket -> how many unfinished tickets below it
+	strayUnder := map[string][]string{} // closed ticket -> the unfinished tickets below it
 	for _, t := range sorted {
 		var by []*Ticket
 		for _, d := range t.Deps {
@@ -133,7 +136,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		if t.Status != Closed {
 			if above := a.closedAncestor(t); above != nil {
 				a.Strays[t.ID] = true
-				strayUnder[above.ID]++
+				strayUnder[above.ID] = append(strayUnder[above.ID], t.ID)
 			}
 		}
 		switch {
@@ -151,14 +154,19 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		}
 		if t.Status == InProgress && lastActivity != nil && stale > 0 {
 			if last, ok := lastActivity[t.ID]; ok && now.Sub(last) > stale {
-				a.Warnings = append(a.Warnings, fmt.Sprintf("%s in progress with no activity for %s", t.ID, Age(now.Sub(last))))
+				a.warn(issueStale(t, Age(now.Sub(last))))
 			}
 		}
 	}
 
 	for _, t := range sorted {
-		if n := strayUnder[t.ID]; n > 0 {
-			a.Warnings = append(a.Warnings, fmt.Sprintf("%s is closed with %d unfinished ticket(s) under it: give them a new parent or close them", t.ID, n))
+		if under := strayUnder[t.ID]; len(under) > 0 {
+			is := Issue{Kind: IssueClosedEpic, Tickets: append([]string{t.ID}, under...),
+				Message: fmt.Sprintf("%s is closed with %d unfinished ticket(s) under it: give them a new parent or close them", t.ID, len(under)),
+				Fixes: []string{cmdLine("reopen", t.ID),
+					cmdLine("close", "<ticket>", "-r", "<why it is no longer needed>"),
+					cmdLine("update", "<ticket>", "--parent", "<open epic>")}}
+			a.warn(is)
 		}
 	}
 	a.rank(sorted, dependents)
@@ -184,7 +192,11 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return byPriority(x.T, y.T) })
 
 	a.sorted, a.unresolved = sorted, unresolved
-	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings, a.Wanted)
+	var cycles []string
+	a.Critical, cycles = criticalPath(sorted, a.ByID, unresolved, nil, a.Wanted)
+	for _, w := range cycles {
+		a.warn(a.cycleIssue(w))
+	}
 	a.Epics = epics(sorted, a.ByID)
 	return a
 }
@@ -281,13 +293,18 @@ func (a *Analysis) rank(sorted []*Ticket, dependents map[string][]string) {
 			d := a.ByID[id]
 			switch {
 			case d == nil || d.Status == Closed:
-			case a.Later[d.ID] && d.Type != "epic":
-				a.Warnings = append(a.Warnings, fmt.Sprintf("%s waits on %s, which is put off: take it up, or drop the dependency", t.ID, d.ID))
 			case a.Later[d.ID]:
-				a.Warnings = append(a.Warnings, fmt.Sprintf("%s waits on the epic %s, which is put off: take it up, or drop the dependency", t.ID, d.ID))
+				what := ""
+				if d.Type == "epic" {
+					what = "the epic "
+				}
+				a.warn(Issue{Kind: IssueWaitsOnLater, Tickets: []string{t.ID, d.ID},
+					Message: fmt.Sprintf("%s waits on %s%s, which is put off: take it up, or drop the dependency", t.ID, what, d.ID),
+					Fixes:   []string{a.takeUp(d), cmdLine("dep", "rm", t.ID, d.ID)}})
 			case d.Priority > t.Priority:
-				a.Warnings = append(a.Warnings, fmt.Sprintf("%s (P%d) waits on %s (P%d): raise %s, or drop the dependency",
-					t.ID, t.Priority, d.ID, d.Priority, d.ID))
+				a.warn(Issue{Kind: IssuePriority, Tickets: []string{t.ID, d.ID},
+					Message: fmt.Sprintf("%s (P%d) waits on %s (P%d): raise %s, or drop the dependency", t.ID, t.Priority, d.ID, d.Priority, d.ID),
+					Fixes:   []string{cmdLine("update", d.ID, "-p", prio(t.Priority)), cmdLine("dep", "rm", t.ID, d.ID)}})
 			}
 		}
 	}

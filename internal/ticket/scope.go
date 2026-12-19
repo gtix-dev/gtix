@@ -102,14 +102,11 @@ func (a *Analysis) In(v View) *Analysis {
 		}
 	}
 	out.Hidden = a.Total - out.Total
-	out.Warnings = nil
-	for _, w := range a.Warnings {
-		f := strings.Fields(w)
-		if len(f) == 0 {
-			continue
-		}
-		if t, ok := a.ByID[f[0]]; !ok || v.Shows(t) {
-			out.Warnings = append(out.Warnings, w)
+	out.Warnings, out.Issues = nil, nil
+	for _, is := range a.Issues { // those about a ticket of the view
+		if t, ok := a.ByID[is.Tickets[0]]; !ok || v.Shows(t) {
+			out.Issues = append(out.Issues, is)
+			out.Warnings = append(out.Warnings, is.Message)
 		}
 	}
 	out.Critical, _ = criticalPath(a.sorted, a.ByID, a.unresolved, nil, func(t *Ticket) bool { return v.Shows(t) && a.Wanted(t) })

@@ -47,6 +47,7 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Tickets   | `create <title>`, `update <id>`, `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
 | Queries   | `next`, `ready`, `blocked`, `critical-path`, `list` (`-c` with closed), `show <id>`, `query` (all as JSON) |
+| Upkeep    | `check`: what wants fixing, with the commands that fix it; exit 1 when it found something |
 
 `ready` lists the open tickets whose dependencies are closed, best first; `next` is the first:
 
@@ -66,6 +67,14 @@ The critical path (`critical-path`, the monitor panel, and the Insights forecast
 finish date) is the longest chain of the wanted work: a chain that only leads to work put
 off or left under a closed epic does not set it. Put-off tickets appear on it only when
 wanted work waits on them; they are marked, and the warnings name the dependency.
+
+`check` lists the warnings for agents and scripts: work left under a closed epic,
+high-priority work waiting on lower-priority or put-off work, in-progress work idle for
+longer than `--stale` (72h), references to missing tickets, dependency cycles, and store
+files that could not be read. Each comes with the tickets it is about and the commands that
+would fix it (`--json`: `kind`, `tickets`, `message`, `fixes`, `safe`). Only the missing
+references are marked safe to fix without asking; the rest are decisions for whoever owns
+the work. It exits with 1 when it found something, so it can gate a script or CI.
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
 | Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |

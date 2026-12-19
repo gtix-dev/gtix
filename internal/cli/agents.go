@@ -16,7 +16,7 @@ import (
 const (
 	agentsStart   = "<!-- gtix-agent-instructions:start -->"
 	agentsEnd     = "<!-- gtix-agent-instructions:end -->"
-	agentsVersion = "<!-- gtix-agent-instructions:version=1 -->"
+	agentsVersion = "<!-- gtix-agent-instructions:version=2 -->"
 )
 
 const agentsText = `## Working with gtix
@@ -25,6 +25,10 @@ gtix keeps tickets and their history in git (the ` + "`gtix.dev`" + ` branch), s
 across agent sessions and clones. The command, ` + "`gtix.dev`" + `, is also its website. At the start of a new context, run ` + "`gtix.dev sync`" + ` and then
 ` + "`gtix.dev next`" + ` (the best ticket to take) or ` + "`gtix.dev list`" + ` (the open tickets of this branch's scope).
 ` + "`gtix.dev show <id>`" + ` gives a ticket with its dependencies, log and last handoff.
+` + "`gtix.dev check`" + ` lists what wants fixing (work left under closed epics, high-priority work waiting
+on low-priority or put-off work, stale work, broken references), each with the commands that would
+fix it. Fix the issues marked safe; propose the others to the user (closing, re-prioritizing or
+re-parenting someone's work is their decision) rather than applying them on your own.
 
 Use your judgment about how much tracking the task needs. For substantive work:
 
