@@ -456,16 +456,52 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 func (m *model) insightsTap(x, y int) {
 	for _, t := range m.insTargets {
 		if y == t.line && x >= t.x0 && x < t.x1 {
-			act := t.act[2:]
-			if strings.HasPrefix(t.act, "t:") {
-				m.show(act)
-				return
-			}
-			m.insights, m.filter = false, act // the board, filtered, with what it found in front
-			m.followFilter()
+			m.insightsAct(t.act)
 			return
 		}
 	}
+}
+
+// insightsAct opens a ticket ("t:<id>") or shows the board filtered ("f:<filter>").
+func (m *model) insightsAct(act string) {
+	if id, ok := strings.CutPrefix(act, "t:"); ok {
+		m.show(id)
+		return
+	}
+	m.insights, m.filter = false, strings.TrimPrefix(act, "f:") // the board, filtered, with what it found in front
+	m.followFilter()
+}
+
+// insightsStep moves the keyboard selection to the next (+1) or previous (-1) tappable
+// part of the page and scrolls it into view.
+func (m *model) insightsStep(dir int) {
+	n := len(m.insAll)
+	if n == 0 {
+		return
+	}
+	switch {
+	case m.insSel < 0 && dir > 0:
+		m.insSel = 0
+		for i, t := range m.insAll { // start at the first one on screen
+			if t.line >= m.insOff {
+				m.insSel = i
+				break
+			}
+		}
+	case m.insSel < 0:
+		m.insSel = n - 1
+	default:
+		m.insSel = (m.insSel + dir + n) % n
+	}
+	line, view := m.insAll[m.insSel].line, max(m.insView, 1)
+	if line < m.insOff+1 || line >= m.insOff+view-1 {
+		m.insOff = max(0, line-view/3)
+	}
+}
+
+// highlight draws the columns x0..x1 of a styled line as the cursor.
+func highlight(l string, x0, x1 int) string {
+	return ansi.Truncate(l, x0, "") + sCursor.Render(ansi.Strip(ansi.Cut(l, x0, x1))) + ansi.TruncateLeft(l, x1, "")
 }
 
 func (m *model) insightsView() string {
@@ -478,16 +514,24 @@ func (m *model) insightsView() string {
 	view := max(m.h-headH-1, 1)
 	m.insOff = max(0, min(m.insOff, len(lines)-view))
 	end := min(len(lines), m.insOff+view)
+	m.insAll, m.insView = targets, view
+	if m.insSel >= len(targets) {
+		m.insSel = len(targets) - 1
+	}
 	m.insTargets = m.insTargets[:0]
-	for _, t := range targets { // to screen lines
+	shown := slices.Clone(lines[m.insOff:end])
+	for i, t := range targets { // to screen lines
 		if t.line >= m.insOff && t.line < end {
+			if i == m.insSel { // inside the box border
+				shown[t.line-m.insOff] = highlight(shown[t.line-m.insOff], t.x0+1, t.x1-1)
+			}
 			t.line += headH - m.insOff
 			m.insTargets = append(m.insTargets, t)
 		}
 	}
-	body := strings.Join(lines[m.insOff:end], "\n") + strings.Repeat("\n", view-(end-m.insOff))
+	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.insOff))
 	foot := m.buttonBar(headH+view, []string{"◀ board", "▲", "▼"}, []tea.KeyMsg{runeKey('i'), {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}},
-		fmt.Sprintf("insights · %d-%d/%d · tap a ticket to open it, a person, type or label to filter", m.insOff+1, end, len(lines)))
+		fmt.Sprintf("insights · %d-%d/%d · tab/enter or tap: a ticket opens, a person, type or label filters", m.insOff+1, end, len(lines)))
 	return head + "\n" + body + "\n" + foot
 }
 

@@ -804,3 +804,49 @@ func TestSearchFindsTicketsInEveryPanel(t *testing.T) {
 		}
 	}
 }
+
+// The Insights page is usable without a mouse: tab walks what can be tapped, enter acts.
+func TestInsightsKeyboardSelection(t *testing.T) {
+	s := fixture(t)
+	m := newModel(s, Options{Interval: time.Hour})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 40})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m.View()
+	if m.insSel != -1 {
+		t.Fatalf("nothing is selected at first: %d", m.insSel)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	m.View()
+	if m.insSel < 0 || m.insAll[m.insSel].line >= m.insOff+m.insView {
+		t.Fatalf("tab selected nothing on screen (sel %d)", m.insSel)
+	}
+	if got := highlight("│abc def│", 1, 4); ansi.Strip(got) != "│abc def│" {
+		t.Fatalf("highlight changed the text: %q", ansi.Strip(got))
+	}
+	first := m.insAll[m.insSel].act
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if want := strings.TrimPrefix(first, "t:"); m.detail != want {
+		t.Fatalf("enter opened %q, want %q", m.detail, want)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	for range len(m.insAll) - 1 { // walk to the last one: the page scrolls along
+		m.Update(tea.KeyMsg{Type: tea.KeyTab})
+		m.View()
+		if l := m.insAll[m.insSel].line; l < m.insOff || l >= m.insOff+m.insView {
+			t.Fatalf("selection on page line %d is off screen (offset %d)", l, m.insOff)
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	m.View()
+	if m.insSel != 0 {
+		t.Fatalf("tab wraps around: %d", m.insSel)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
+	if m.insSel != len(m.insAll)-1 {
+		t.Fatalf("shift+tab goes back: %d", m.insSel)
+	}
+}

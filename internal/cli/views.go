@@ -149,8 +149,13 @@ func nextCmd() *cobra.Command {
 			return printJSON(n)
 		}
 		fmt.Println(render.Line(n) + render.ScopeTag(n, a.View))
+		if from := a.InheritedFrom[n.ID]; from != "" {
+			fmt.Printf("  ranked as P%d: %s waits on it\n", a.Effective[n.ID], from)
+		}
 		if a.Strays[n.ID] {
 			fmt.Println("  nothing else is ready, and the epic above it is closed: check that it is still wanted")
+		} else if a.Later[n.ID] {
+			fmt.Println("  nothing else is ready; it is labelled for later")
 		}
 		if u := a.Unblocks[n.ID]; u > 0 {
 			fmt.Printf("  finishing it unblocks %d ticket(s)\n", u)

@@ -106,7 +106,7 @@ func Frame(s *store.Store, o Options, width, height int, focus string) (string, 
 }
 
 func newModel(s *store.Store, o Options) *model {
-	return &model{s: s, l: &store.Loader{S: s}, o: o, sel: map[string]int{}, off: map[string]int{}, span: map[string]int{}}
+	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, sel: map[string]int{}, off: map[string]int{}, span: map[string]int{}}
 }
 
 // notes collects what the store repaired while the TUI owns the terminal (sync runs in a
@@ -174,6 +174,9 @@ type model struct {
 	layout     int            // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
 	insights   bool           // the Insights page is shown ("i")
 	insTargets []itarget      // tappable parts of the Insights page, in screen lines
+	insAll     []itarget      // all of them, in page lines, for tab / enter
+	insSel     int            // selected one (tab), -1 for none
+	insView    int            // lines of the page on screen
 	insOff     int            // its scroll offset
 	links      []link         // tappable lines of the open ticket, relative to the screen
 	span       map[string]int // rows of each panel visible in the last frame
@@ -281,7 +284,7 @@ func (m *model) open(r row) {
 	case r.do != nil:
 		r.do(m)
 	case r.open == "insights":
-		m.insights, m.insOff = true, 0
+		m.insights, m.insOff, m.insSel = true, 0, -1
 	case r.open == "all":
 		m.toggleAll()
 	case r.open != "":
@@ -478,6 +481,12 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 			m.reload()
 		case "?":
 			m.help = true
+		case "tab", "shift+tab", "l", "h", "right", "left":
+			m.insightsStep(map[bool]int{true: 1, false: -1}[key == "tab" || key == "l" || key == "right"])
+		case "enter":
+			if m.insSel >= 0 && m.insSel < len(m.insAll) {
+				m.insightsAct(m.insAll[m.insSel].act)
+			}
 		default:
 			scrollKey(&m.insOff, key, max(1, m.h-4))
 		}
@@ -494,7 +503,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	}
 	switch key {
 	case "i":
-		m.insights, m.insOff = true, 0
+		m.insights, m.insOff, m.insSel = true, 0, -1
 	case "a":
 		m.toggleAll()
 	case "S":
@@ -573,8 +582,10 @@ const helpText = `gtix monitor
 
 Panels
   Ready          open, dependencies closed; first row is the next pick
-                 (priority, then how many tickets it unblocks, then age); tickets
-                 under a closed epic come last, marked "epic closed"
+                 (priority, raised to that of the work waiting on it; work of an
+                 epic in progress; earlier milestone label (m1, x-m2); how many
+                 tickets it unblocks; age). Put off ("later": deferred, optional,
+                 later, *-later ...) and "epic closed" work comes last
   In progress    who works on what, on which branch, last activity
   In review      waiting for a reviewer other than the implementer
   Critical path  the longest chain of unresolved dependencies, first step first

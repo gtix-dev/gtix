@@ -48,10 +48,19 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
 | Queries   | `next`, `ready`, `blocked`, `critical-path`, `list` (`-c` with closed), `show <id>`, `query` (all as JSON) |
 
-`ready` orders open tickets whose dependencies are closed by priority, then by how many
-tickets finishing them unblocks, then by age; `next` is the first. A ticket still open under
-a closed epic was probably left behind (moved out of scope, or forgotten): it comes last,
-is marked "epic closed", and the warnings name the epic so you can re-parent or close it.
+`ready` lists the open tickets whose dependencies are closed, best first; `next` is the first:
+
+1. work that is wanted now; then work put off: labelled `deferred`, `optional`, `later`,
+   `someday`, `icebox`, `parked`, `wontfix` or `*-later`, on the ticket or an epic above it;
+   last, work still open under a closed epic (probably left behind: moved out of scope or
+   forgotten; the warnings name the epic so you can re-parent or close it)
+2. priority, raised to the highest priority of the work waiting on it: a P4 that a P1
+   depends on ranks as P1 (and is warned about: raise it or drop the dependency)
+3. work of an epic or parent in progress before new work
+4. the earlier milestone, from labels like `m1` or `iceberg-m2`
+5. how many tickets finishing it unblocks, then age
+
+`next` says when a ticket was ranked up or is only there because nothing else is ready.
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
 | Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |

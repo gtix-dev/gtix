@@ -208,8 +208,14 @@ func (d *data) panels(filter string) []panel {
 		if u := a.Unblocks[t.ID]; u > 0 {
 			suffix = sWarn.Render(fmt.Sprintf("unblocks %d", u))
 		}
-		if a.Strays[t.ID] {
+		if from := a.InheritedFrom[t.ID]; from != "" {
+			suffix = strings.TrimSpace(sWarn.Render(fmt.Sprintf("P%d for %s", a.Effective[t.ID], from)) + " " + suffix)
+		}
+		switch {
+		case a.Strays[t.ID]:
 			suffix = strings.TrimSpace(suffix + " " + sBad.Render("epic closed"))
+		case a.Later[t.ID]:
+			suffix = strings.TrimSpace(suffix + " " + sDim.Render("later"))
 		}
 		mark := "  "
 		if i == 0 {

@@ -59,10 +59,12 @@ func TestReadyBlockedAndNext(t *testing.T) {
 		{ID: "ep", Status: Open, Type: "epic", Priority: 0, Created: t0},
 	}
 	a := Analyze(ts, nil, 0, t0)
-	if got := ids(a.Ready); got != "d,a,c,f" {
-		t.Errorf("ready = %s", got) // a before c: same priority, a unblocks b and e
+	// a is P2, but P1 work (b, e) waits on it: it ranks as P1, and before d because it
+	// unblocks two tickets; c before f by priority
+	if got := ids(a.Ready); got != "a,d,c,f" {
+		t.Errorf("ready = %s", got)
 	}
-	if a.Next().ID != "d" {
+	if a.Next().ID != "a" || a.Effective["a"] != 1 || a.InheritedFrom["a"] == "" {
 		t.Errorf("next = %s", a.Next().ID)
 	}
 	var blocked []*Ticket
@@ -75,7 +77,8 @@ func TestReadyBlockedAndNext(t *testing.T) {
 	if a.Unblocks["a"] != 2 {
 		t.Errorf("unblocks[a] = %d", a.Unblocks["a"])
 	}
-	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0], "missing") {
+	if w := strings.Join(a.Warnings, "\n"); len(a.Warnings) != 3 || !strings.Contains(w, "missing") ||
+		!strings.Contains(w, "b (P1) waits on a (P2)") {
 		t.Errorf("warnings = %v", a.Warnings)
 	}
 }
@@ -120,6 +123,38 @@ func TestEpicProgressCountsDescendants(t *testing.T) {
 func TestStaleInProgressIsWarned(t *testing.T) {
 	a := Analyze([]*Ticket{tk("a", InProgress, 1)}, map[string]time.Time{"a": t0}, time.Hour, t0.Add(3*time.Hour))
 	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0], "3h") {
+		t.Errorf("warnings = %v", a.Warnings)
+	}
+}
+
+// The selection for a real backlog: put-off work last, priority inherited from what waits,
+// work of an epic in progress before new work, the earlier milestone first.
+func TestReadyRanksWantedWorkFirst(t *testing.T) {
+	mk := func(id string, st Status, prio int, parent string, labels ...string) *Ticket {
+		x := tk(id, st, prio)
+		x.Parent, x.Labels = parent, labels
+		return x
+	}
+	ts := []*Ticket{
+		mk("optional-epic", Open, 2, "", "optional"),
+		mk("deferred", Open, 2, "", "review-finding", "deferred"),
+		mk("under-optional", Open, 1, "optional-epic"),
+		mk("running", InProgress, 2, ""),
+		mk("in-running", Open, 2, "running", "proj-m1"),
+		mk("fresh", Open, 2, "", "proj-m1"),
+		mk("m0", Open, 2, "", "proj-m0"),
+		mk("later-blocker", Open, 4, "", "proj-later"),
+		mk("p1", Open, 1, "", "proj-m1"),
+	}
+	ts[len(ts)-1].Deps = []string{"later-blocker"}
+	a := Analyze(ts, nil, 0, t0)
+	if got := ids(a.Ready); got != "in-running,m0,fresh,later-blocker,under-optional,deferred,optional-epic" {
+		t.Errorf("ready = %s", got)
+	}
+	if a.Effective["later-blocker"] != 1 || a.InheritedFrom["later-blocker"] != "p1" {
+		t.Errorf("the blocker of a P1 ranks as P1: %d from %q", a.Effective["later-blocker"], a.InheritedFrom["later-blocker"])
+	}
+	if !strings.Contains(strings.Join(a.Warnings, "\n"), "p1 (P1) waits on later-blocker (P4)") {
 		t.Errorf("warnings = %v", a.Warnings)
 	}
 }

@@ -3,7 +3,10 @@ package ticket
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -29,18 +32,23 @@ func (e Epic) Pct() int {
 
 // Analysis is everything the CLI queries and the monitor derive from a set of tickets.
 type Analysis struct {
-	ByID     map[string]*Ticket
-	Counts   map[Status]int
-	Total    int
-	Ready    []*Ticket       // open, not an epic, every dep closed; best first, strays last
-	Strays   map[string]bool // not closed, but a ticket above it is: left behind, wants a decision
-	Active   []*Ticket       // in_progress
-	Review   []*Ticket       // in_review
-	Blocked  []Blocked       // non-closed with at least one unresolved dep
-	Critical []*Ticket       // longest chain of unresolved deps: first to do ... last
-	Unblocks map[string]int
-	Epics    []Epic
-	Warnings []string
+	ByID   map[string]*Ticket
+	Counts map[Status]int
+	Total  int
+	Ready  []*Ticket       // open, not an epic, every dep closed; best first, strays last
+	Strays map[string]bool // not closed, but a ticket above it is: left behind, wants a decision
+	Later  map[string]bool // put off: a "not now" label on it or on an epic above it
+	// Effective is the priority a ticket is ranked by: its own, or the highest of the work
+	// that waits on it (InheritedFrom names that ticket).
+	Effective     map[string]int
+	InheritedFrom map[string]string
+	Active        []*Ticket // in_progress
+	Review        []*Ticket // in_review
+	Blocked       []Blocked // non-closed with at least one unresolved dep
+	Critical      []*Ticket // longest chain of unresolved deps: first to do ... last
+	Unblocks      map[string]int
+	Epics         []Epic
+	Warnings      []string
 
 	// Set by In: the view the lists above are restricted to, and its boundary.
 	View     View
@@ -75,7 +83,8 @@ func (a *Analysis) Dependents(id string) []*Ticket {
 // Analyze derives queue, graph and progress views. lastActivity may be nil; when given, an
 // in_progress ticket whose last activity is older than stale is reported as a warning.
 func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duration, now time.Time) *Analysis {
-	a := &Analysis{ByID: make(map[string]*Ticket, len(ts)), Counts: map[Status]int{}, Unblocks: map[string]int{}, Strays: map[string]bool{}}
+	a := &Analysis{ByID: make(map[string]*Ticket, len(ts)), Counts: map[Status]int{}, Unblocks: map[string]int{}, Strays: map[string]bool{},
+		Later: map[string]bool{}, Effective: map[string]int{}, InheritedFrom: map[string]string{}}
 	for _, t := range ts {
 		a.ByID[t.ID] = t
 		a.Counts[t.Status]++
@@ -152,16 +161,23 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 			a.Warnings = append(a.Warnings, fmt.Sprintf("%s is closed with %d unfinished ticket(s) under it: give them a new parent or close them", t.ID, n))
 		}
 	}
-	// Ready order: tickets left under a closed epic last; then priority, how much finishing it
+	a.rank(sorted, dependents)
+	// Ready order: work put off, then work left under a closed epic, last; then the effective
+	// priority, work of an epic in progress, the earlier milestone, how much finishing it
 	// unblocks, and age.
-	stray := func(t *Ticket) int {
-		if a.Strays[t.ID] {
+	tier := func(t *Ticket) int {
+		switch {
+		case a.Strays[t.ID]:
+			return 2
+		case a.Later[t.ID]:
 			return 1
 		}
 		return 0
 	}
 	slices.SortStableFunc(a.Ready, func(x, y *Ticket) int {
-		return cmp.Or(cmp.Compare(stray(x), stray(y)), cmp.Compare(x.Priority, y.Priority), cmp.Compare(a.Unblocks[y.ID], a.Unblocks[x.ID]), x.Created.Compare(y.Created))
+		return cmp.Or(cmp.Compare(tier(x), tier(y)), cmp.Compare(a.Effective[x.ID], a.Effective[y.ID]),
+			cmp.Compare(a.activeAbove(y), a.activeAbove(x)), cmp.Compare(Milestone(x), Milestone(y)),
+			cmp.Compare(a.Unblocks[y.ID], a.Unblocks[x.ID]), x.Created.Compare(y.Created))
 	})
 	slices.SortStableFunc(a.Active, byPriority)
 	slices.SortStableFunc(a.Review, byPriority)
@@ -171,6 +187,103 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings, nil)
 	a.Epics = epics(sorted, a.ByID)
 	return a
+}
+
+// laterLabels put a ticket off: ready ranks it after the work that is wanted now. A label
+// that ends in "-later" counts too (iceberg-later).
+var laterLabels = []string{"deferred", "optional", "later", "someday", "icebox", "wontfix", "parked"}
+
+// IsLater reports whether a ticket itself carries a "not now" label.
+func IsLater(t *Ticket) bool {
+	return slices.ContainsFunc(t.Labels, func(l string) bool {
+		l = strings.ToLower(l)
+		return slices.Contains(laterLabels, l) || strings.HasSuffix(l, "-later")
+	})
+}
+
+var milestoneLabel = regexp.MustCompile(`(?i)(?:^|[-_])m(\d+)$`)
+
+// Milestone is the number of a milestone label (m1, iceberg-m2), lowest if several, or a
+// large number for none.
+func Milestone(t *Ticket) int {
+	best := 1 << 30
+	for _, l := range t.Labels {
+		if m := milestoneLabel.FindStringSubmatch(l); m != nil {
+			if n, err := strconv.Atoi(m[1]); err == nil {
+				best = min(best, n)
+			}
+		}
+	}
+	return best
+}
+
+// ancestors walks t's parents, nearest first, stopping at a cycle.
+func (a *Analysis) ancestors(t *Ticket, fn func(*Ticket) bool) {
+	seen := map[string]bool{t.ID: true}
+	for p := a.ByID[t.Parent]; p != nil && !seen[p.ID]; p = a.ByID[p.Parent] {
+		if fn(p) {
+			return
+		}
+		seen[p.ID] = true
+	}
+}
+
+// activeAbove is 1 when an epic or parent above t is in progress: work under way gets done
+// before new work is started.
+func (a *Analysis) activeAbove(t *Ticket) int {
+	n := 0
+	a.ancestors(t, func(p *Ticket) bool {
+		if p.Status == InProgress {
+			n = 1
+		}
+		return n == 1
+	})
+	return n
+}
+
+// rank sets Later, Effective and InheritedFrom, and warns about high priority work that
+// waits on lower priority work. dependents are the reverse dependency edges among
+// unresolved tickets.
+func (a *Analysis) rank(sorted []*Ticket, dependents map[string][]string) {
+	for _, t := range sorted {
+		later := IsLater(t)
+		a.ancestors(t, func(p *Ticket) bool { later = later || IsLater(p); return later })
+		if later {
+			a.Later[t.ID] = true
+		}
+	}
+	wanted := func(t *Ticket) bool { return t.Status != Closed && !a.Later[t.ID] && !a.Strays[t.ID] }
+	for _, t := range sorted {
+		if t.Status == Closed {
+			continue
+		}
+		a.Effective[t.ID] = t.Priority
+		seen := map[string]bool{t.ID: true}
+		queue := slices.Clone(dependents[t.ID])
+		for len(queue) > 0 {
+			id := queue[0]
+			queue = queue[1:]
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			if d := a.ByID[id]; d != nil && wanted(d) && d.Priority < a.Effective[t.ID] {
+				a.Effective[t.ID], a.InheritedFrom[t.ID] = d.Priority, id
+			}
+			queue = append(queue, dependents[id]...)
+		}
+	}
+	for _, t := range sorted {
+		if !wanted(t) {
+			continue
+		}
+		for _, id := range t.Deps {
+			if d := a.ByID[id]; d != nil && d.Status != Closed && d.Priority > t.Priority {
+				a.Warnings = append(a.Warnings, fmt.Sprintf("%s (P%d) waits on %s (P%d): raise %s, or drop the dependency",
+					t.ID, t.Priority, d.ID, d.Priority, d.ID))
+			}
+		}
+	}
 }
 
 // closedAncestor is the nearest closed ticket among t's parents, or nil.
