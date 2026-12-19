@@ -125,6 +125,7 @@ func TestScopesFilterCreateAndInherit(t *testing.T) {
 func first(out, _ string) string { return out }
 
 func TestEditRefusesToOverwriteAConcurrentChange(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir()) // the kept edit lands here, not in /tmp
 	t.Setenv("GTIX_SCOPE", "")
 	store := t.TempDir()
 	t.Setenv("GTIX_DIR", store)

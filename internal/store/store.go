@@ -294,6 +294,9 @@ func (s *Store) Put(t *ticket.Ticket) error {
 	if err != nil {
 		return err
 	}
+	if len(data) > maxTicketSize { // readers refuse it: do not write what cannot be read back
+		return fmt.Errorf("ticket %s would be %d bytes, at most %d: shorten the description", t.ID, len(data), maxTicketSize)
+	}
 	tmp := s.path(t.ID, ".md.tmp")
 	if err := writeNew(tmp, data); err != nil {
 		return err
@@ -304,6 +307,9 @@ func (s *Store) Put(t *ticket.Ticket) error {
 // Append adds an entry to the ticket's log. Call it inside Mutate.
 func (s *Store) Append(e ticket.Entry) error {
 	if err := ValidateID(e.Ticket); err != nil {
+		return err
+	}
+	if _, err := s.Get(e.Ticket); err != nil { // no log for a missing or refused ticket file
 		return err
 	}
 	line, err := json.Marshal(e)
@@ -614,5 +620,17 @@ func (l *Loader) Load() (*Snapshot, error) {
 		}
 	}
 	l.cache = next
+	have := make(map[string]bool, len(sn.Tickets))
+	for _, t := range sn.Tickets {
+		have[t.ID] = true
+	}
+	for id := range sn.Logs {
+		if !have[id] && ValidateID(id) == nil {
+			if _, err := os.Lstat(l.S.path(id, ".md")); errors.Is(err, fs.ErrNotExist) {
+				sn.Errors = append(sn.Errors, id+".jsonl: a log without its ticket (renamed or deleted in another clone?)")
+			}
+		}
+	}
+	slices.Sort(sn.Errors)
 	return sn, nil
 }

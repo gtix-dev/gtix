@@ -73,6 +73,7 @@ func TestRenameMovesTheTicketAndItsReferences(t *testing.T) {
 
 // EDITOR may carry arguments, as for git ("code -w").
 func TestEditorWithArguments(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
 	dir := repoWithStore(t)
 	id, _ := gtix(t, dir, "create", "old title")
 	id = strings.TrimSpace(id)

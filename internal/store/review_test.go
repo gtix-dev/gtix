@@ -372,3 +372,22 @@ func TestIDCollisionWhoseSettlingCommitFails(t *testing.T) {
 		t.Fatalf("clean and pushed: %+v", st)
 	}
 }
+
+func TestOversizedTicketsAndOrphanLogs(t *testing.T) {
+	s, _ := freshStore(t)
+	tk, e := newTicket("gt-big", "big")
+	tk.Description = strings.Repeat("x", maxTicketSize)
+	if err := s.Mutate("big", func() error { return s.Put(tk) }); err == nil {
+		t.Fatal("a ticket the readers refuse was written")
+	}
+	tk, e = newTicket("gt-a", "a")
+	put(t, s, tk, e)
+	os.Remove(s.path("gt-a", ".md"))
+	if err := s.Mutate("log", func() error { return s.Append(e) }); err == nil {
+		t.Fatal("a log entry was written for a missing ticket")
+	}
+	sn, _ := (&Loader{S: s}).Load()
+	if len(sn.Errors) != 1 || !strings.Contains(sn.Errors[0], "without its ticket") {
+		t.Fatalf("the orphan log is not reported: %q", sn.Errors)
+	}
+}
