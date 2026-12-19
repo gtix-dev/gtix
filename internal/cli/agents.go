@@ -3,8 +3,8 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"gtix.dev/internal/store"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -66,8 +66,8 @@ file stays as it is.`,
 			files := args
 			if len(files) == 0 { // the repository's own files, wherever in it this runs
 				root := "."
-				if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
-					root = strings.TrimSpace(string(out))
+				if r, err := store.CodeRoot(); err == nil {
+					root = r
 				}
 				files = []string{filepath.Join(root, "AGENTS.md")}
 				if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err == nil {

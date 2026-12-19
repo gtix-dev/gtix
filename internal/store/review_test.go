@@ -219,3 +219,156 @@ func TestControlCharactersAreRemovedOnRead(t *testing.T) {
 		t.Fatal("descriptions keep their newlines")
 	}
 }
+
+// A link planted as the temp file of a write must not let the write escape the store.
+func TestWritesDoNotFollowAPlantedLink(t *testing.T) {
+	s, _ := freshStore(t)
+	tk, e := newTicket("gt-a", "a")
+	put(t, s, tk, e)
+	victim := filepath.Join(t.TempDir(), "victim.txt")
+	os.WriteFile(victim, []byte("keep\n"), 0o644)
+	if err := os.Symlink(victim, s.path("gt-a", ".md.tmp")); err != nil {
+		t.Fatal(err)
+	}
+	tk.Title = "changed"
+	put(t, s, tk, ticket.Entry{TS: time.Now(), Ticket: "gt-a", Actor: "a", Kind: "update"})
+	if data, _ := os.ReadFile(victim); string(data) != "keep\n" {
+		t.Fatalf("victim changed: %q", data)
+	}
+	if got, _ := s.Get("gt-a"); got.Title != "changed" {
+		t.Fatalf("the write did not land: %+v", got)
+	}
+}
+
+// A symbolic link pushed to the ticket branch is checked out as a plain file.
+func TestLinksFromTheBranchAreCheckedOutAsFiles(t *testing.T) {
+	a, b, dirA, dirB, _ := twoClones(t)
+	t.Chdir(dirA)
+	if err := os.Symlink("/etc/passwd", filepath.Join(a.Root, "tickets", "gt-link.jsonl")); err != nil {
+		t.Fatal(err)
+	}
+	run(t, a.Root, "git", "-c", "core.hooksPath=/dev/null", "add", "-A")
+	run(t, a.Root, "git", "commit", "-qm", "link")
+	if _, err := a.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dirB)
+	if _, err := b.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Lstat(filepath.Join(b.Root, "tickets", "gt-link.jsonl"))
+	if err != nil || info.Mode()&os.ModeSymlink != 0 {
+		t.Fatalf("checked out as a link: %v %v", info, err)
+	}
+}
+
+// File names and parse errors from the branch are shown without control characters.
+func TestFileNamesAndParseErrorsAreCleaned(t *testing.T) {
+	s, _ := freshStore(t)
+	os.WriteFile(filepath.Join(s.Root, "tickets", "gt-\x1b[31mx.md"), []byte("---\nid: x\n---\n"), 0o644)
+	os.WriteFile(s.path("gt-y", ".md"), []byte("---\nid: gt-y\npriority: \"\x1b]0;pwned\x07\"\n---\n"), 0o644)
+	sn, err := (&Loader{S: s}).Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sn.Errors) != 2 {
+		t.Fatalf("want both reported: %q", sn.Errors)
+	}
+	for _, e := range sn.Errors {
+		if strings.ContainsAny(e, "\x1b\x07") {
+			t.Fatalf("control characters in %q", e)
+		}
+	}
+	if _, err := s.Get("gt-y"); err == nil || strings.ContainsAny(err.Error(), "\x1b\x07") {
+		t.Fatalf("get: %q", err)
+	}
+}
+
+// GTIX_DIR may name a checkout of the ticket branch, also through a symlinked path.
+func TestGtixDirOnATicketBranchCheckoutCommits(t *testing.T) {
+	s, _ := freshStore(t)
+	link := filepath.Join(t.TempDir(), "via-link")
+	if err := os.Symlink(s.Root, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GTIX_DIR", link)
+	o, err := Open()
+	if err != nil || !o.Git {
+		t.Fatalf("a ticket branch checkout must be a git store: %+v %v", o, err)
+	}
+	tk, e := newTicket("gt-a", "a")
+	put(t, o, tk, e)
+	if !strings.Contains(gitOut(t, s.Root, "log", "--oneline", "-1"), "gt-a") {
+		t.Fatal("not committed")
+	}
+}
+
+// Both clones ran init before either synced: there is no common history to squash onto.
+func TestIDCollisionWithoutCommonHistory(t *testing.T) {
+	isolateGit(t)
+	base := t.TempDir()
+	remote := filepath.Join(base, "remote.git")
+	run(t, base, "git", "init", "-q", "--bare", remote)
+	a := clone(t, remote, "a")
+	b := clone(t, remote, "b") // inits its own branch: origin has none yet
+	tk, e := newTicket("gt-same", "from a")
+	put(t, a, tk, e)
+	t.Chdir(filepath.Join(base, "a"))
+	if _, err := a.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	tb, eb := newTicket("gt-same", "from b")
+	tb.Created = tb.Created.Add(time.Minute)
+	put(t, b, tb, eb)
+	t.Chdir(filepath.Join(base, "b"))
+	res, err := b.Sync()
+	if err != nil || len(res.Renamed) != 1 {
+		t.Fatalf("sync: %v %+v", err, res)
+	}
+	sn, _ := (&Loader{S: b}).Load()
+	titles := map[string]bool{}
+	for _, x := range sn.Tickets {
+		titles[x.Title] = true
+	}
+	if !titles["from a"] || !titles["from b"] || len(sn.Errors) > 0 {
+		t.Fatalf("both tickets must survive: %v %v", titles, sn.Errors)
+	}
+}
+
+// The commit that settles a collision fails (no signer): nothing is lost, and the next sync
+// finishes the job.
+func TestIDCollisionWhoseSettlingCommitFails(t *testing.T) {
+	a, b, dirA, dirB, _ := twoClones(t)
+	t.Chdir(dirA)
+	tk, e := newTicket("gt-same", "from a")
+	put(t, a, tk, e)
+	if _, err := a.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dirB)
+	tb, eb := newTicket("gt-same", "from b")
+	tb.Created = tb.Created.Add(time.Minute)
+	put(t, b, tb, eb)
+	signer := filepath.Join(t.TempDir(), "signer")
+	os.WriteFile(signer, []byte("#!/bin/sh\nexit 1\n"), 0o755)
+	run(t, dirB, "git", "config", "commit.gpgsign", "true")
+	run(t, dirB, "git", "config", "gpg.program", signer)
+	if _, err := b.Sync(); err == nil {
+		t.Fatal("want an error while commits cannot be signed")
+	}
+	run(t, dirB, "git", "config", "commit.gpgsign", "false")
+	if _, err := b.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	sn, _ := (&Loader{S: b}).Load()
+	titles := map[string]bool{}
+	for _, x := range sn.Tickets {
+		titles[x.Title] = true
+	}
+	if !titles["from a"] || !titles["from b"] {
+		t.Fatalf("both tickets must survive: %v %v", titles, sn.Errors)
+	}
+	if st := b.Status(); st.Dirty || st.Ahead != 0 {
+		t.Fatalf("clean and pushed: %+v", st)
+	}
+}

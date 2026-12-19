@@ -128,7 +128,7 @@ func Parse(data []byte) (*Ticket, error) {
 	}
 	var t Ticket
 	if err := yaml.Unmarshal(fm, &t); err != nil {
-		return nil, fmt.Errorf("frontmatter: %w", err)
+		return nil, fmt.Errorf("frontmatter: %s", Clean(err.Error(), false))
 	}
 	if t.ID == "" {
 		return nil, errors.New("frontmatter has no id")

@@ -44,7 +44,7 @@ func (s *Store) RenameTicket(old, new string) error {
 		return err
 	}
 	if data, err := readRegular(s.path(old, ".jsonl"), maxLogSize); err == nil {
-		if err := os.WriteFile(s.path(new, ".jsonl"), renameInLog(data, new), 0o644); err != nil {
+		if err := writeNew(s.path(new, ".jsonl"), renameInLog(data, new)); err != nil {
 			return err
 		}
 		if err := os.Remove(s.path(old, ".jsonl")); err != nil {

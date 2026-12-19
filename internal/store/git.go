@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"gtix.dev/internal/ticket"
 )
@@ -26,7 +27,9 @@ const trackSpec = "+refs/heads/" + Branch + ":refs/remotes/" + Remote + "/" + Br
 // git runs git inside dir. Repository hooks are disabled: they guard the code, and the
 // tickets branch must not run a code repository's lint or build hooks on every change.
 func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null"}, args...)...)
+	// core.symlinks=false: a link committed to the ticket branch is checked out as a plain
+	// file, so nothing in the store can point outside it
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false"}, args...)...)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	cmd.Env = append(storeEnv(), "GIT_EDITOR=true", "GIT_TERMINAL_PROMPT=0")
@@ -36,22 +39,50 @@ func git(dir string, args ...string) (string, error) {
 	return out.String(), nil
 }
 
-// repoLocalEnv are the variables git sets for hooks and aliases (git rev-parse
+// repoLocalEnv are the variables git sets for hooks and aliases (from git rev-parse
 // --local-env-vars) that pin a command to one repository, index or work tree. Run from a hook
 // of the code repository, they would point the store's git at the code branch and its index.
-var repoLocalEnv = []string{"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
-	"GIT_CONFIG_COUNT", "GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE",
-	"GIT_GRAFT_FILE", "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
-	"GIT_SHALLOW_FILE", "GIT_COMMON_DIR", "GIT_NAMESPACE"}
+// Config given with "git -c" (GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT) passes through, as
+// git passes it to submodules: sandboxes set credentials and safe.directory that way.
+var repoLocalEnv = []string{"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_OBJECT_DIRECTORY",
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE", "GIT_GRAFT_FILE", "GIT_INDEX_FILE",
+	"GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX", "GIT_SHALLOW_FILE",
+	"GIT_COMMON_DIR", "GIT_NAMESPACE"}
 
 // storeEnv is the environment without repoLocalEnv, for every git that gtix runs: the store's
-// own commands, and those that find the repository from the working directory.
+// own commands, and those that find the code repository from the working directory.
 func storeEnv() []string {
-	env := os.Environ()
-	return slices.DeleteFunc(env, func(kv string) bool {
+	return slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
-		return slices.Contains(repoLocalEnv, k) || strings.HasPrefix(k, "GIT_CONFIG_KEY_") || strings.HasPrefix(k, "GIT_CONFIG_VALUE_")
+		return slices.Contains(repoLocalEnv, k)
 	})
+}
+
+// codeCmd runs git in the working directory (the code repository) with storeEnv.
+func codeCmd(args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Env = storeEnv()
+	out, err := cmd.Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// CodeRoot is the top directory of the code repository around the working directory.
+func CodeRoot() (string, error) { return codeCmd("rev-parse", "--show-toplevel") }
+
+// writeNew replaces path with data, never through a symbolic link at path.
+func writeNew(path string, data []byte) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(data); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 // forgetWorktree removes git's record of the store worktree at root when its directory is
@@ -182,8 +213,11 @@ func (s *Store) commit(msg string) error {
 	if _, err := git(s.Root, "add", "-A", "--", "."); err != nil {
 		return err
 	}
-	if _, err := git(s.Root, "add", "-A", "-f", "--", "tickets", ":(exclude,glob)tickets/**/*.tmp"); err != nil {
-		return err
+	if found, _ := filepath.Glob(filepath.Join(s.Root, "tickets", "*.*")); len(found) > 0 {
+		if _, err := git(s.Root, "add", "-A", "-f", "--", ":(glob)tickets/*.md", ":(glob)tickets/*.jsonl"); err != nil &&
+			!strings.Contains(err.Error(), "did not match") {
+			return err
+		}
 	}
 	if _, err := git(s.Root, "diff", "--cached", "--quiet"); err == nil {
 		return nil // nothing staged
@@ -342,19 +376,21 @@ func (s *Store) rebase(res *SyncResult) error {
 			if _, derr := git(s.Root, "diff", "--cached", "--quiet", "HEAD"); derr != nil {
 				return abort(err) // changes are staged, so the commit itself failed
 			}
-			// the replayed commit became empty after taking upstream: drop it
-			_, err = git(s.Root, "rebase", "--skip")
-			if err != nil {
-				return abort(err)
+			// the replayed commit became empty after taking upstream: drop it. A failed skip
+			// that stopped on the next conflict goes round again; any other failure aborts.
+			if _, err = git(s.Root, "rebase", "--skip"); err != nil {
+				if out, _ := git(s.Root, "diff", "--name-only", "--diff-filter=U"); strings.TrimSpace(out) == "" {
+					return abort(err)
+				}
 			}
 			continue
 		}
 		for _, f := range files {
 			if rerr := s.resolve(f); rerr != nil {
 				_, _ = git(s.Root, "rebase", "--abort")
-				return fmt.Errorf("resolving %s: %w", f, rerr)
+				return fmt.Errorf("resolving %s: %w", ticket.Clean(f, false), rerr)
 			}
-			res.Resolved = append(res.Resolved, filepath.Base(f))
+			res.Resolved = append(res.Resolved, ticket.Clean(filepath.Base(f), false))
 		}
 		_, err = git(s.Root, "rebase", "--continue")
 	}
@@ -422,7 +458,7 @@ func (s *Store) resolve(file string) error {
 	default:
 		return errors.New("not a ticket file")
 	}
-	if err := os.WriteFile(filepath.Join(s.Root, file), merged, 0o644); err != nil {
+	if err := writeNew(filepath.Join(s.Root, file), merged); err != nil {
 		return err
 	}
 	_, err := git(s.Root, "add", "-f", "--", file)

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -33,8 +32,7 @@ type ScopeInfo struct {
 }
 
 func codeGit(args ...string) (string, error) {
-	out, err := exec.Command("git", args...).Output()
-	return strings.TrimSpace(string(out)), err
+	return codeCmd(args...)
 }
 
 // branchScope reads the binding of a branch: the scope and whether one is set at all.

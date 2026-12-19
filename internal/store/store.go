@@ -20,7 +20,6 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -71,10 +70,9 @@ func Open() (*Store, error) {
 		// GTIX_DIR is a plain store, or gtix would commit (and sync) the code branch
 		head, err := git(abs, "symbolic-ref", "-q", "--short", "HEAD")
 		isStore := err == nil && strings.TrimSpace(head) == Branch
-		if isStore {
-			if top, err := git(abs, "rev-parse", "--show-toplevel"); err != nil || filepath.Clean(strings.TrimSpace(top)) != abs {
-				isStore = false
-			}
+		if isStore { // and abs is the top of that checkout (paths may differ by symlinks)
+			prefix, err := git(abs, "rev-parse", "--show-prefix")
+			isStore = err == nil && strings.TrimSpace(prefix) == ""
 		}
 		return &Store{Root: abs, Git: isStore}, nil
 	}
@@ -135,13 +133,12 @@ func (s *Store) adminDir() string {
 
 // locate returns the store path of the repository around the working directory.
 func locate() (root, repo string, err error) {
-	cmd := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel")
-	cmd.Env = storeEnv() // from a hook: the working directory decides, not GIT_DIR
-	out, err := cmd.Output()
+	// from a hook: the working directory decides, not GIT_DIR
+	out, err := codeCmd("rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel")
 	if err != nil {
 		return "", "", ErrNotInitialized
 	}
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	lines := strings.Split(out, "\n")
 	if len(lines) < 2 {
 		return "", "", ErrNotInitialized
 	}
@@ -156,10 +153,8 @@ func Actor() string {
 	if a := os.Getenv("GTIX_ACTOR"); a != "" {
 		return a
 	}
-	if out, err := exec.Command("git", "config", "user.name").Output(); err == nil {
-		if n := strings.TrimSpace(string(out)); n != "" {
-			return n
-		}
+	if n, err := codeCmd("config", "user.name"); err == nil && n != "" {
+		return n
 	}
 	if u := os.Getenv("USER"); u != "" {
 		return u
@@ -169,11 +164,11 @@ func Actor() string {
 
 // CodeBranch is the branch checked out in the working directory, "" outside git.
 func CodeBranch() string {
-	out, err := exec.Command("git", "symbolic-ref", "-q", "--short", "HEAD").Output()
+	out, err := codeCmd("symbolic-ref", "-q", "--short", "HEAD")
 	if err != nil {
 		return "" // outside git, or a detached HEAD: no branch to record
 	}
-	return strings.TrimSpace(string(out))
+	return out
 }
 
 // NewID returns an unused id: <prefix>-<10 hex>, prefix from $GTIX_PREFIX (default "gt").
@@ -277,7 +272,7 @@ func (s *Store) Resolve(partial string) (string, error) {
 	var hits []string
 	for _, e := range entries {
 		id, ok := strings.CutSuffix(e.Name(), ".md")
-		if ok && (strings.HasPrefix(id, partial) || strings.HasSuffix(id, partial)) {
+		if ok && ValidateID(id) == nil && (strings.HasPrefix(id, partial) || strings.HasSuffix(id, partial)) {
 			hits = append(hits, id)
 		}
 	}
@@ -300,7 +295,7 @@ func (s *Store) Put(t *ticket.Ticket) error {
 		return err
 	}
 	tmp := s.path(t.ID, ".md.tmp")
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := writeNew(tmp, data); err != nil {
 		return err
 	}
 	return os.Rename(tmp, s.path(t.ID, ".md"))
@@ -608,13 +603,13 @@ func (l *Loader) Load() (*Snapshot, error) {
 		next[name] = c
 		switch {
 		case c.err != nil:
-			sn.Errors = append(sn.Errors, fmt.Sprintf("%s: %v", name, c.err))
+			sn.Errors = append(sn.Errors, ticket.Clean(fmt.Sprintf("%s: %v", name, c.err), false))
 		case isTicket:
 			sn.Tickets = append(sn.Tickets, c.t)
 		default:
 			sn.Logs[strings.TrimSuffix(name, ".jsonl")] = c.log
 			if c.warn != "" {
-				sn.Errors = append(sn.Errors, c.warn)
+				sn.Errors = append(sn.Errors, ticket.Clean(c.warn, false))
 			}
 		}
 	}
