@@ -2,6 +2,7 @@ package ticket
 
 import (
 	"cmp"
+	"math"
 	"slices"
 	"time"
 )
@@ -65,7 +66,10 @@ func Summarize(ds []time.Duration) Stats {
 	}
 	s := slices.Clone(ds)
 	slices.Sort(s)
-	at := func(p float64) time.Duration { return s[min(len(s)-1, int(p*float64(len(s))))] }
+	// nearest rank: the smallest value with at least p of the values at or below it
+	at := func(p float64) time.Duration {
+		return s[max(0, min(len(s)-1, int(math.Ceil(p*float64(len(s))))-1))]
+	}
 	return Stats{N: len(s), P50: at(0.50), P85: at(0.85), P95: at(0.95)}
 }
 

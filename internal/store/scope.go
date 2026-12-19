@@ -112,6 +112,11 @@ func BindScope(branch, name string) error {
 	if branch == "" {
 		return errors.New("not on a branch: check out the feature branch, or set GTIX_SCOPE")
 	}
+	if name != "" { // names can come from ticket files: never let one reach git as an option
+		if err := ticket.ValidateScope(name); err != nil {
+			return err
+		}
+	}
 	if _, err := codeGit("config", "branch."+branch+"."+scopeKey, name); err != nil {
 		return fmt.Errorf("bind %s to scope %q: %w", branch, name, err)
 	}

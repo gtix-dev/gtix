@@ -67,6 +67,11 @@ func listCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if parent != "" {
+				if parent, err = s.Resolve(parent); err != nil {
+					return err
+				}
+			}
 			want := map[ticket.Status]bool{}
 			for _, st := range splitList(statuses) {
 				p, err := ticket.ParseStatus(st)

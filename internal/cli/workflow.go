@@ -29,7 +29,7 @@ func workflowCmds() []*cobra.Command {
 		startTransition,
 		{use: "stop", short: "Stop work: in_progress -> open, unassigned",
 			from: []ticket.Status{ticket.InProgress}, to: ticket.Open,
-			edit: func(t *ticket.Ticket, _ *cobra.Command) error { t.Assignee = ""; return nil }},
+			edit: func(t *ticket.Ticket, _ *cobra.Command) error { t.Assignee, t.Claim = "", ""; return nil }},
 		{use: "review", short: "Submit for review: in_progress -> in_review",
 			from: []ticket.Status{ticket.InProgress}, to: ticket.InReview},
 		{use: "approve", short: "Approve a reviewed ticket: in_review -> closed (not by its implementer unless --self-review)",
@@ -66,7 +66,7 @@ func workflowCmds() []*cobra.Command {
 var startTransition = transition{use: "start", short: "Start work: open -> in_progress, assigned to you on the current branch",
 	from: []ticket.Status{ticket.Open}, to: ticket.InProgress,
 	edit: func(t *ticket.Ticket, _ *cobra.Command) error {
-		t.Assignee, t.Branch = store.Actor(), store.CodeBranch()
+		t.Assignee, t.Branch, t.Claim = store.Actor(), store.CodeBranch(), store.NewClaim()
 		return nil
 	}}
 
@@ -129,8 +129,9 @@ func claimCmd() *cobra.Command {
 		Short: "Sync, start the ticket if nobody took it meanwhile, and sync again",
 		Long: `claim is start for distributed teams: it pulls the latest tickets, refuses if the ticket was
 already started elsewhere, starts it, and pushes at once so other clones see the claim.
-If two clones claim the same ticket concurrently, the later update wins the merge; the
-loser sees the other assignee after the final sync and gets an error.`,
+If two clones claim the same ticket concurrently, the claim pushed first wins; the other
+sees it after the final sync and gets an error. Every start draws a claim token, so this
+also holds for two agents that act under the same name.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
@@ -147,7 +148,7 @@ loser sees the other assignee after the final sync and gets an error.`,
 			if _, err := s.Sync(); err != nil {
 				return fmt.Errorf("started locally but could not push the claim: %w", err)
 			}
-			if got, err := s.Get(t.ID); err == nil && got.Assignee != store.Actor() {
+			if got, err := s.Get(t.ID); err == nil && (got.Assignee != t.Assignee || got.Claim != t.Claim) {
 				return fmt.Errorf("%s was claimed concurrently by %s", t.ID, got.Assignee)
 			}
 			fmt.Println(render.Line(t))

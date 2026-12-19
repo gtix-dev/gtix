@@ -80,13 +80,16 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		t.Acceptance = f.acceptance
 	}
 	if set("assignee") {
-		t.Assignee = strings.TrimPrefix(f.assignee, "-")
+		t.Assignee = clearDash(f.assignee)
 	}
 	if set("parent") {
 		t.Parent = ""
 		if f.parent != "-" {
 			id, err := s.Resolve(f.parent)
 			if err != nil {
+				return nil, err
+			}
+			if err := checkParent(s, t.ID, id); err != nil {
 				return nil, err
 			}
 			t.Parent = id
@@ -96,7 +99,7 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		t.Labels = splitList(f.labels)
 	}
 	if set("set-scope") {
-		t.Scope = strings.TrimPrefix(f.scope, "-")
+		t.Scope = clearDash(f.scope)
 		if t.Scope != "" {
 			if err := ticket.ValidateScope(t.Scope); err != nil {
 				return nil, err
@@ -104,6 +107,29 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		}
 	}
 	return changed, nil
+}
+
+// clearDash turns the lone "-" of a flag value into "": the way to clear a field.
+func clearDash(v string) string {
+	if v == "-" {
+		return ""
+	}
+	return v
+}
+
+// checkParent refuses a parent that is the ticket itself or one of its descendants.
+func checkParent(s *store.Store, id, parent string) error {
+	for p, n := parent, 0; p != "" && n < 10000; n++ {
+		if p == id {
+			return fmt.Errorf("%s cannot be the parent of %s: that would make a cycle", parent, id)
+		}
+		t, err := s.Get(p)
+		if err != nil {
+			return nil
+		}
+		p = t.Parent
+	}
+	return nil
 }
 
 func readStdin() (string, error) {
@@ -245,10 +271,19 @@ func editCmd() *cobra.Command {
 			if editor == "" {
 				editor = "vi"
 			}
-			cmd := exec.Command(editor, tmp.Name())
+			// through the shell, as git does: EDITOR may carry arguments ("code -w")
+			cmd := exec.Command("sh", "-c", editor+` "$1"`, "editor", tmp.Name())
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 			if err := cmd.Run(); err != nil {
 				return err
+			}
+			keep = true // from here on, any failure keeps the edit
+			saved := func(err error) error {
+				if err != nil {
+					return fmt.Errorf("%w (nothing saved, your edit is in %s)", err, tmp.Name())
+				}
+				keep = false
+				return nil
 			}
 			edited, err := os.ReadFile(tmp.Name())
 			if err != nil {
@@ -260,10 +295,10 @@ func editCmd() *cobra.Command {
 				return fmt.Errorf("edited ticket is invalid, nothing saved, your edit is in %s: %w", tmp.Name(), err)
 			}
 			if after.ID != id {
-				return errors.New("the id cannot be changed")
+				return saved(fmt.Errorf("the id cannot be changed here: use `gtix.dev rename %s <new-id>`", id))
 			}
 			if _, err := ticket.ParseStatus(string(after.Status)); err != nil {
-				return err
+				return saved(err)
 			}
 			_, err = change(s, id, "edit", func(t *ticket.Ticket) ([]ticket.Entry, error) {
 				if !t.Updated.Equal(before.Updated) {
@@ -273,7 +308,10 @@ func editCmd() *cobra.Command {
 				*t = *after
 				return []ticket.Entry{entry(id, ticket.KindUpdate, "edited")}, nil
 			})
-			return err
+			if err != nil && strings.Contains(err.Error(), "your edit is in") {
+				return err
+			}
+			return saved(err)
 		},
 	}
 }
@@ -324,13 +362,20 @@ func depCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			var deps []string
+			for _, d := range args[1:] {
+				if id, err := s.Resolve(d); err == nil {
+					d = id
+				} // else: a dependency on a ticket that is gone, given in full
+				deps = append(deps, d)
+			}
 			_, err = change(s, args[0], "dep rm", func(t *ticket.Ticket) ([]ticket.Entry, error) {
 				n := len(t.Deps)
-				t.Deps = slices.DeleteFunc(t.Deps, func(d string) bool { return slices.Contains(args[1:], d) })
+				t.Deps = slices.DeleteFunc(t.Deps, func(d string) bool { return slices.Contains(deps, d) })
 				if len(t.Deps) == n {
-					return nil, errors.New("no such dependency (give full ids)")
+					return nil, errors.New("no such dependency")
 				}
-				return []ticket.Entry{entry(t.ID, ticket.KindUpdate, "no longer depends on "+strings.Join(args[1:], ", "))}, nil
+				return []ticket.Entry{entry(t.ID, ticket.KindUpdate, "no longer depends on "+strings.Join(deps, ", "))}, nil
 			})
 			return err
 		},
@@ -359,4 +404,36 @@ func reaches(ts []*ticket.Ticket, from, to string) bool {
 		stack = append(stack, byID[n].Deps...)
 	}
 	return false
+}
+
+func renameCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "rename <id> <new-id>",
+		Short: "Give a ticket a new id: its files, its log and every reference to it",
+		Long: `rename moves a ticket to a new id and updates the parent and dependency references of
+other tickets. Clones that synced the old id see the ticket disappear and the new one appear;
+sync renames a local ticket on its own when its id was taken upstream meanwhile.`,
+		Args: cobra.ExactArgs(2),
+		RunE: func(c *cobra.Command, args []string) error {
+			s, err := open()
+			if err != nil {
+				return err
+			}
+			id, err := s.Resolve(args[0])
+			if err != nil {
+				return err
+			}
+			err = s.Mutate(fmt.Sprintf("gtix: rename %s to %s by %s", id, args[1], store.Actor()), func() error {
+				if err := s.RenameTicket(id, args[1]); err != nil {
+					return err
+				}
+				return s.Append(entry(args[1], ticket.KindUpdate, "renamed from "+id))
+			})
+			if err != nil {
+				return err
+			}
+			fmt.Printf("%s is now %s\n", id, args[1])
+			return nil
+		},
+	}
 }

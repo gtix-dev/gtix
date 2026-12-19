@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -37,7 +38,8 @@ Use your judgment about how much tracking the task needs. For substantive work:
 - ` + "`gtix.dev sync`" + ` after changes, so the other clones see them.
 
 Lists show the scope the current branch is bound to (` + "`gtix.dev scope`" + `); ` + "`-A`" + ` shows every ticket.
-Add ` + "`--json`" + ` for machine-readable output. Run ` + "`gtix.dev <command> --help`" + ` for details.`
+Act under your own name: set ` + "`GTIX_ACTOR`" + ` (for example to your agent and session) when several
+agents share one git identity. Add ` + "`--json`" + ` to reading commands for machine-readable output. Run ` + "`gtix.dev <command> --help`" + ` for details.`
 
 func agentsBlock() string {
 	return agentsStart + "\n" + agentsVersion + "\n\n" + agentsText + "\n\n" + agentsEnd
@@ -62,10 +64,14 @@ file stays as it is.`,
 				return nil
 			}
 			files := args
-			if len(files) == 0 {
-				files = []string{"AGENTS.md"}
-				if _, err := os.Stat("CLAUDE.md"); err == nil {
-					files = append(files, "CLAUDE.md")
+			if len(files) == 0 { // the repository's own files, wherever in it this runs
+				root := "."
+				if out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output(); err == nil {
+					root = strings.TrimSpace(string(out))
+				}
+				files = []string{filepath.Join(root, "AGENTS.md")}
+				if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err == nil {
+					files = append(files, filepath.Join(root, "CLAUDE.md"))
 				}
 			}
 			for _, f := range files {

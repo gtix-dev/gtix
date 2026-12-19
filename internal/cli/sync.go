@@ -2,8 +2,10 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -75,42 +77,53 @@ func importCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var added, skipped int
-			err = s.Mutate(fmt.Sprintf("gtix: import %d ticket(s) by %s", len(in), store.Actor()), func() error {
-				for i := range in {
-					t := &in[i].Ticket
-					if err := store.ValidateID(t.ID); err != nil {
-						return err
+			// check everything before writing anything: a bad ticket must not leave half an
+			// import behind for the next command to commit
+			var todo []*ImportTicket
+			skipped := 0
+			seen := map[string]bool{}
+			for i := range in {
+				t := &in[i].Ticket
+				if err := validateImport(&in[i]); err != nil {
+					return fmt.Errorf("ticket %d (%s): %w", i+1, t.ID, err)
+				}
+				if seen[t.ID] {
+					return fmt.Errorf("ticket %s is in the file twice", t.ID)
+				}
+				seen[t.ID] = true
+				if s.Exists(t.ID) {
+					if skip {
+						skipped++
+						continue
 					}
-					if _, err := ticket.ParseStatus(string(t.Status)); err != nil {
-						return fmt.Errorf("%s: %w", t.ID, err)
-					}
-					if _, err := s.Get(t.ID); err == nil {
-						if skip {
-							skipped++
-							continue
-						}
-						return fmt.Errorf("ticket %s exists (use --skip-existing)", t.ID)
-					}
+					return fmt.Errorf("ticket %s exists (use --skip-existing)", t.ID)
+				}
+				todo = append(todo, &in[i])
+			}
+			err = s.Mutate(fmt.Sprintf("gtix: import %d ticket(s) by %s", len(todo), store.Actor()), func() error {
+				for _, it := range todo {
+					t := &it.Ticket
 					if t.Created.IsZero() {
 						t.Created = now()
 					}
 					if t.Updated.IsZero() {
 						t.Updated = t.Created
 					}
+					t.Clean()
 					if err := s.Put(t); err != nil {
 						return err
 					}
-					for _, e := range in[i].Log {
+					for _, e := range it.Log {
 						e.Ticket = t.ID
+						e.Clean()
 						if err := s.Append(e); err != nil {
 							return err
 						}
 					}
-					added++
 				}
 				return nil
 			})
+			added := len(todo)
 			if err != nil {
 				return err
 			}
@@ -120,4 +133,56 @@ func importCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&skip, "skip-existing", false, "skip tickets whose id exists")
 	return c
+}
+
+// validateImport checks what the store relies on: valid ids, statuses, types, priorities,
+// scopes and plausible times.
+func validateImport(it *ImportTicket) error {
+	t := &it.Ticket
+	if err := store.ValidateID(t.ID); err != nil {
+		return err
+	}
+	if _, err := ticket.ParseStatus(string(t.Status)); err != nil {
+		return err
+	}
+	if t.Type == "" {
+		t.Type = "task"
+	}
+	if err := ticket.ValidateType(t.Type); err != nil {
+		return err
+	}
+	if t.Priority < 0 || t.Priority > 4 {
+		return fmt.Errorf("invalid priority %d (want 0..4)", t.Priority)
+	}
+	if t.Scope != "" {
+		if err := ticket.ValidateScope(t.Scope); err != nil {
+			return err
+		}
+	}
+	for _, ref := range append([]string{t.Parent}, t.Deps...) {
+		if ref == "" {
+			continue
+		}
+		if err := store.ValidateID(ref); err != nil {
+			return err
+		}
+		if ref == t.ID {
+			return errors.New("a ticket cannot depend on or be the parent of itself")
+		}
+	}
+	latest := now().Add(24 * time.Hour)
+	for _, ts := range []time.Time{t.Created, t.Updated, t.ClosedAt} {
+		if ts.After(latest) {
+			return fmt.Errorf("time %s is in the future", ts.Format(time.RFC3339))
+		}
+	}
+	for _, e := range it.Log {
+		if e.TS.IsZero() || e.TS.After(latest) {
+			return fmt.Errorf("log entry %q has no or a future time", e.Kind)
+		}
+		if e.Kind == "" {
+			return errors.New("log entry without a kind")
+		}
+	}
+	return nil
 }

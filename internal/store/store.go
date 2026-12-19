@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -55,7 +56,7 @@ type Store struct {
 	Repo string // the code repository the store belongs to, "" in plain mode
 }
 
-// Open finds the store: $GTIX_DIR if set, else <git-common-dir>/gtix of the repository
+// Open finds the store: $GTIX_DIR if set, else <git-common-dir>/gtix.dev of the repository
 // that contains the working directory.
 func Open() (*Store, error) {
 	if dir := os.Getenv("GTIX_DIR"); dir != "" {
@@ -66,8 +67,16 @@ func Open() (*Store, error) {
 		if _, err := os.Stat(filepath.Join(abs, "tickets")); err != nil {
 			return nil, fmt.Errorf("GTIX_DIR %s has no tickets/ directory: run `gtix.dev init`", abs)
 		}
-		_, gitErr := os.Stat(filepath.Join(abs, ".git"))
-		return &Store{Root: abs, Git: gitErr == nil}, nil
+		// git mode only for a checkout of the ticket branch: a code repository given as
+		// GTIX_DIR is a plain store, or gtix would commit (and sync) the code branch
+		head, err := git(abs, "symbolic-ref", "-q", "--short", "HEAD")
+		isStore := err == nil && strings.TrimSpace(head) == Branch
+		if isStore {
+			if top, err := git(abs, "rev-parse", "--show-toplevel"); err != nil || filepath.Clean(strings.TrimSpace(top)) != abs {
+				isStore = false
+			}
+		}
+		return &Store{Root: abs, Git: isStore}, nil
 	}
 	root, repo, err := locate()
 	if err != nil {
@@ -126,7 +135,9 @@ func (s *Store) adminDir() string {
 
 // locate returns the store path of the repository around the working directory.
 func locate() (root, repo string, err error) {
-	out, err := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel").Output()
+	cmd := exec.Command("git", "rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel")
+	cmd.Env = storeEnv() // from a hook: the working directory decides, not GIT_DIR
+	out, err := cmd.Output()
 	if err != nil {
 		return "", "", ErrNotInitialized
 	}
@@ -158,9 +169,9 @@ func Actor() string {
 
 // CodeBranch is the branch checked out in the working directory, "" outside git.
 func CodeBranch() string {
-	out, err := exec.Command("git", "rev-parse", "--abbrev-ref", "HEAD").Output()
+	out, err := exec.Command("git", "symbolic-ref", "-q", "--short", "HEAD").Output()
 	if err != nil {
-		return ""
+		return "" // outside git, or a detached HEAD: no branch to record
 	}
 	return strings.TrimSpace(string(out))
 }
@@ -189,7 +200,7 @@ func (s *Store) Get(id string) (*ticket.Ticket, error) {
 	if err := ValidateID(id); err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(s.path(id, ".md"))
+	data, err := readRegular(s.path(id, ".md"), maxTicketSize)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("ticket %s not found", id)
 	}
@@ -197,10 +208,58 @@ func (s *Store) Get(id string) (*ticket.Ticket, error) {
 		return nil, err
 	}
 	t, err := ticket.Parse(data)
+	if err == nil {
+		err = checkID(t, id)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", id, err)
 	}
 	return t, nil
+}
+
+// checkID rejects a ticket file whose id is not its file name: working on it would write to
+// the other ticket.
+func checkID(t *ticket.Ticket, stem string) error {
+	if t.ID != stem {
+		return fmt.Errorf("its id is %q, not the file name: fix one of them", t.ID)
+	}
+	return nil
+}
+
+// Size limits for reading ticket files: a broken or hostile file must not exhaust memory.
+const (
+	maxTicketSize = 4 << 20
+	maxLogSize    = 64 << 20
+)
+
+// readRegular reads a regular file, never through a symbolic link (the ticket branch comes
+// from other clones, and a link could point anywhere), and refuses files over max bytes.
+func readRegular(path string, max int64) ([]byte, error) {
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		if errors.Is(err, syscall.ELOOP) {
+			return nil, errors.New("is a symbolic link, not a ticket file")
+		}
+		return nil, err
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	if info.Size() > max {
+		return nil, fmt.Errorf("too large (%d bytes, at most %d)", info.Size(), max)
+	}
+	return io.ReadAll(io.LimitReader(f, max+1))
+}
+
+// Exists reports whether a ticket file is there, readable or not.
+func (s *Store) Exists(id string) bool {
+	_, err := os.Lstat(s.path(id, ".md"))
+	return err == nil
 }
 
 // Resolve expands a unique id prefix or suffix to a full id.
@@ -256,9 +315,16 @@ func (s *Store) Append(e ticket.Entry) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(s.path(e.Ticket, ".jsonl"), os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o644)
+	f, err := os.OpenFile(s.path(e.Ticket, ".jsonl"), os.O_CREATE|os.O_APPEND|os.O_RDWR|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o644)
 	if err != nil {
+		if errors.Is(err, syscall.ELOOP) {
+			return fmt.Errorf("log of %s is a symbolic link: refusing to write through it", e.Ticket)
+		}
 		return err
+	}
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		_ = f.Close()
+		return fmt.Errorf("log of %s is not a regular file", e.Ticket)
 	}
 	// A write cut short by a crash leaves a last line without its newline: end it, so the
 	// new entry is not glued onto it and both become unreadable.
@@ -277,7 +343,10 @@ func (s *Store) Append(e ticket.Entry) error {
 
 // Log reads a ticket's log in time order.
 func (s *Store) Log(id string) ([]ticket.Entry, error) {
-	data, err := os.ReadFile(s.path(id, ".jsonl"))
+	if err := ValidateID(id); err != nil {
+		return nil, err
+	}
+	data, err := readRegular(s.path(id, ".jsonl"), maxLogSize)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
@@ -300,6 +369,7 @@ func parseLog(data []byte) ([]ticket.Entry, int) {
 		switch {
 		case len(bytes.TrimSpace(sc.Bytes())) == 0:
 		case json.Unmarshal(sc.Bytes(), &e) == nil:
+			e.Clean()
 			out = append(out, e)
 		default:
 			bad++
@@ -513,12 +583,21 @@ func (l *Loader) Load() (*Snapshot, error) {
 		c, ok := l.cache[name]
 		if !ok || !c.mod.Equal(info.ModTime()) || c.size != info.Size() {
 			c = cached{mod: info.ModTime(), size: info.Size()}
-			data, err := os.ReadFile(filepath.Join(l.S.ticketsDir(), name))
+			max := int64(maxLogSize)
+			if isTicket {
+				max = maxTicketSize
+			}
+			data, err := readRegular(filepath.Join(l.S.ticketsDir(), name), max)
+			stem := strings.TrimSuffix(strings.TrimSuffix(name, ".md"), ".jsonl")
 			switch {
 			case err != nil:
 				c.err = err
+			case ValidateID(stem) != nil:
+				c.err = errors.New("not a valid ticket file name")
 			case isTicket:
-				c.t, c.err = ticket.Parse(data)
+				if c.t, c.err = ticket.Parse(data); c.err == nil {
+					c.err = checkID(c.t, stem)
+				}
 			default:
 				var bad int
 				if c.log, bad = parseLog(data); bad > 0 {

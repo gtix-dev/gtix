@@ -1,7 +1,6 @@
 package store
 
 import (
-	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -144,6 +143,13 @@ func TestPlainStoreHasNoGit(t *testing.T) {
 }
 
 func TestPushedClaimSurvivesALaterConcurrentClaim(t *testing.T) {
+	for _, sameName := range []bool{false, true} {
+		t.Run(map[bool]string{false: "two names", true: "one name"}[sameName], func(t *testing.T) { testConcurrentClaim(t, sameName) })
+	}
+}
+
+// Two agents under one name are told apart by their claim tokens.
+func testConcurrentClaim(t *testing.T, sameName bool) {
 	isolateGit(t)
 	base := t.TempDir()
 	remote := filepath.Join(base, "remote.git")
@@ -161,7 +167,10 @@ func TestPushedClaimSurvivesALaterConcurrentClaim(t *testing.T) {
 	// ticket file changes, so b's commit becomes empty once upstream is taken.
 	claim := func(s *Store, who string, at time.Time) {
 		c := *tk
-		c.Status, c.Assignee, c.Updated = ticket.InProgress, who, at
+		if sameName {
+			who = "agent"
+		}
+		c.Status, c.Assignee, c.Updated, c.Claim = ticket.InProgress, who, at, NewClaim()
 		if err := s.Mutate("claim", func() error { return s.Put(&c) }); err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +186,7 @@ func TestPushedClaimSurvivesALaterConcurrentClaim(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := b.Get("rp-1"); got.Assignee != "a" {
+	if got, _ := b.Get("rp-1"); got.Assignee != map[bool]string{false: "a", true: "agent"}[sameName] || got.Claim != firstClaim(t, a) {
 		t.Fatalf("the pushed claim must survive, got assignee %q (%+v)", got.Assignee, res)
 	}
 	if st := b.Status(); st.Ahead != 0 || st.Behind != 0 || st.Dirty {
@@ -264,33 +273,69 @@ func TestLocalStopIsNotUndoneByUpstreamClaimRule(t *testing.T) {
 	}
 }
 
-func TestIDCollisionStopsSyncInsteadOfLosingATicket(t *testing.T) {
+func TestIDCollisionRenamesTheLocalTicket(t *testing.T) {
 	a, b, dirA, dirB, _ := twoClones(t)
 	now := time.Now().UTC().Truncate(time.Second)
-	mk := func(title string, created time.Time) *ticket.Ticket {
-		return &ticket.Ticket{ID: "rp-2", Title: title, Status: ticket.Open, Type: "task", Created: created, Updated: created}
+	mk := func(id, title string, created time.Time, deps ...string) *ticket.Ticket {
+		return &ticket.Ticket{ID: id, Title: title, Status: ticket.Open, Type: "task", Created: created, Updated: created, Deps: deps}
 	}
 	t.Chdir(dirA)
-	edit(t, a, mk("fix parser", now), func(*ticket.Ticket) {})
+	put(t, a, mk("rp-2", "fix parser", now), ticket.Entry{TS: now, Ticket: "rp-2", Actor: "a", Kind: ticket.KindCreate})
 	if _, err := a.Sync(); err != nil {
 		t.Fatal(err)
 	}
 	t.Chdir(dirB)
-	edit(t, b, mk("update docs", now.Add(time.Second)), func(*ticket.Ticket) {})
-	if _, err := b.Sync(); !errors.Is(err, ErrIDCollision) {
-		t.Fatalf("want an id collision error, got %v", err)
+	later := now.Add(time.Second)
+	put(t, b, mk("rp-2", "update docs", later), ticket.Entry{TS: later, Ticket: "rp-2", Actor: "b", Kind: ticket.KindCreate})
+	put(t, b, mk("rp-3", "release", later, "rp-2"), ticket.Entry{TS: later, Ticket: "rp-3", Actor: "b", Kind: ticket.KindCreate})
+	edit(t, b, mk("rp-2", "update the docs", later), func(tk *ticket.Ticket) { tk.Updated = later.Add(time.Second) })
+	res, err := b.Sync()
+	if err != nil || len(res.Renamed) != 1 {
+		t.Fatalf("sync: %v %+v", err, res)
 	}
-	if got, _ := b.Get("rp-2"); got == nil || got.Title != "update docs" {
-		t.Fatalf("the local ticket must survive the aborted sync, got %+v", got)
+	newID := strings.TrimPrefix(res.Renamed[0], "rp-2 → ")
+	if got, _ := b.Get("rp-2"); got == nil || got.Title != "fix parser" {
+		t.Fatalf("rp-2 must be the upstream ticket, got %+v", got)
 	}
-	if st := b.Status(); st.Dirty {
-		t.Fatalf("aborted sync must leave a clean store: %+v", st)
+	got, err := b.Get(newID)
+	if err != nil || got.Title != "update the docs" {
+		t.Fatalf("the local ticket must survive as %s with its last edit: %+v %v", newID, got, err)
 	}
-	// and no rebase or marker that would block the next change
-	if _, err := os.Stat(filepath.Join(b.adminDir(), busyFile)); err == nil || b.rebasing() {
-		t.Fatal("the stopped sync left a rebase or its marker behind")
+	if log, _ := b.Log(newID); len(log) != 1 || log[0].Ticket != newID || log[0].Actor != "b" {
+		t.Fatalf("its log moves with it: %+v", log)
 	}
-	edit(t, b, mk("update docs again", now.Add(2*time.Second)), func(*ticket.Ticket) {})
+	if dep, _ := b.Get("rp-3"); len(dep.Deps) != 1 || dep.Deps[0] != newID {
+		t.Fatalf("a local dependency follows the rename: %+v", dep.Deps)
+	}
+	if st := b.Status(); st.Dirty || st.Ahead != 0 {
+		t.Fatalf("all pushed and clean: %+v", st)
+	}
+	t.Chdir(dirA)
+	if _, err := a.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := a.Get(newID); got == nil || got.Title != "update the docs" {
+		t.Fatalf("the other clone gets the renamed ticket: %+v", got)
+	}
+}
+
+// One import run in two clones creates the same tickets twice: that is no collision.
+func TestTheSameTicketCreatedInTwoClonesIsNoCollision(t *testing.T) {
+	a, b, dirA, dirB, _ := twoClones(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	mk := func(created time.Time) *ticket.Ticket {
+		return &ticket.Ticket{ID: "imp-1", Title: "one", Description: "same", Status: ticket.Open, Type: "task", Created: created, Updated: created}
+	}
+	t.Chdir(dirA)
+	put(t, a, mk(now), ticket.Entry{TS: now, Ticket: "imp-1", Actor: "a", Kind: ticket.KindCreate})
+	if _, err := a.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dirB)
+	put(t, b, mk(now.Add(time.Minute)), ticket.Entry{TS: now.Add(time.Minute), Ticket: "imp-1", Actor: "b", Kind: ticket.KindCreate})
+	if res, err := b.Sync(); err != nil || len(res.Renamed) != 0 {
+		t.Fatalf("sync: %v %+v", err, res)
+	}
 }
 
 func TestMovedRepositoryRepairsTheStoreWorktree(t *testing.T) {
@@ -331,4 +376,13 @@ func TestInitNamesTheBranchAndWorktreeGtixDev(t *testing.T) {
 	if err != nil || !strings.Contains(string(out), "https://gtix.dev") || !strings.Contains(string(out), "go install gtix.dev@latest") {
 		t.Fatalf("branch README: %v\n%s", err, out)
 	}
+}
+
+func firstClaim(t *testing.T, a *Store) string {
+	t.Helper()
+	got, err := a.Get("rp-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got.Claim
 }

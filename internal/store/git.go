@@ -2,6 +2,8 @@ package store
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -27,11 +29,29 @@ func git(dir string, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null"}, args...)...)
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
-	cmd.Env = append(os.Environ(), "GIT_EDITOR=true", "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = append(storeEnv(), "GIT_EDITOR=true", "GIT_TERMINAL_PROMPT=0")
 	if err := cmd.Run(); err != nil {
 		return out.String(), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
 	return out.String(), nil
+}
+
+// repoLocalEnv are the variables git sets for hooks and aliases (git rev-parse
+// --local-env-vars) that pin a command to one repository, index or work tree. Run from a hook
+// of the code repository, they would point the store's git at the code branch and its index.
+var repoLocalEnv = []string{"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
+	"GIT_CONFIG_COUNT", "GIT_OBJECT_DIRECTORY", "GIT_DIR", "GIT_WORK_TREE", "GIT_IMPLICIT_WORK_TREE",
+	"GIT_GRAFT_FILE", "GIT_INDEX_FILE", "GIT_NO_REPLACE_OBJECTS", "GIT_REPLACE_REF_BASE", "GIT_PREFIX",
+	"GIT_SHALLOW_FILE", "GIT_COMMON_DIR", "GIT_NAMESPACE"}
+
+// storeEnv is the environment without repoLocalEnv, for every git that gtix runs: the store's
+// own commands, and those that find the repository from the working directory.
+func storeEnv() []string {
+	env := os.Environ()
+	return slices.DeleteFunc(env, func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return slices.Contains(repoLocalEnv, k) || strings.HasPrefix(k, "GIT_CONFIG_KEY_") || strings.HasPrefix(k, "GIT_CONFIG_VALUE_")
+	})
 }
 
 // forgetWorktree removes git's record of the store worktree at root when its directory is
@@ -155,9 +175,14 @@ func remoteBranchExists(dir string) bool {
 	return err == nil
 }
 
-// commit records every pending change of the store, if any.
+// commit records every pending change of the store, if any. Ticket files are added with
+// -f: an ignore rule of the user (core.excludesFile) or on the branch must not keep them, or
+// their logs, out of the history without a word.
 func (s *Store) commit(msg string) error {
-	if _, err := git(s.Root, "add", "-A"); err != nil {
+	if _, err := git(s.Root, "add", "-A", "--", "."); err != nil {
+		return err
+	}
+	if _, err := git(s.Root, "add", "-A", "-f", "--", "tickets", ":(exclude,glob)tickets/**/*.tmp"); err != nil {
 		return err
 	}
 	if _, err := git(s.Root, "diff", "--cached", "--quiet"); err == nil {
@@ -204,12 +229,16 @@ func (s *Store) Status() SyncStatus {
 type SyncResult struct {
 	Pulled, Pushed int
 	Resolved       []string // files whose conflicts were resolved automatically
+	Renamed        []string // local tickets that got a new id: "old → new"
 }
 
 func (r SyncResult) String() string {
 	s := fmt.Sprintf("pulled %d, pushed %d commit(s)", r.Pulled, r.Pushed)
 	if len(r.Resolved) > 0 {
 		s += "; auto-resolved " + strings.Join(r.Resolved, ", ")
+	}
+	if len(r.Renamed) > 0 {
+		s += "; renamed " + strings.Join(r.Renamed, ", ") + " (the id was taken upstream)"
 	}
 	return s
 }
@@ -244,7 +273,7 @@ func (s *Store) Sync() (SyncResult, error) {
 			st := s.Status()
 			res.Pulled += st.Behind
 			if st.Behind > 0 && st.Ahead > 0 {
-				if err := s.rebase(&res); err != nil {
+				if err := s.rebaseSettling(&res); err != nil {
 					return res, err
 				}
 			} else if st.Behind > 0 {
@@ -272,23 +301,53 @@ func (s *Store) Sync() (SyncResult, error) {
 	}
 }
 
-func (s *Store) rebase(res *SyncResult) error {
-	_, err := git(s.Root, "rebase", "-q", Remote+"/"+Branch)
-	for step := 0; err != nil; step++ {
-		out, lerr := git(s.Root, "diff", "--name-only", "--diff-filter=U")
-		files := strings.Fields(out)
-		if lerr == nil && len(files) == 0 && step < 1000 && s.rebasing() {
-			// the replayed commit became empty after taking upstream: drop it
-			if _, serr := git(s.Root, "rebase", "--skip"); serr == nil {
-				return nil
-			} else {
-				err = serr
-				continue
-			}
+// rebaseSettling rebases; when a local ticket's id was taken upstream meanwhile, it gives the
+// local ticket a new id and rebases again.
+func (s *Store) rebaseSettling(res *SyncResult) error {
+	for range 20 {
+		err := s.rebase(res)
+		var c *IDCollision
+		if !errors.As(err, &c) {
+			return err
 		}
-		if lerr != nil || len(files) == 0 || step > 1000 {
-			_, _ = git(s.Root, "rebase", "--abort")
-			return fmt.Errorf("rebase failed and was aborted: %w", err)
+		id, serr := s.settleCollision(c)
+		if serr != nil {
+			return fmt.Errorf("%w; settling it failed: %v", err, serr)
+		}
+		res.Renamed = append(res.Renamed, c.ID+" → "+id)
+		Notify(fmt.Sprintf("%s (%q) was also created in another clone: the local one is now %s", c.ID, c.Local, id))
+	}
+	return errors.New("too many id collisions")
+}
+
+// rebase replays the local commits onto upstream, resolving ticket conflicts. Any stop it
+// cannot explain (a failed commit: signing, a lock) aborts the rebase, so a local commit is
+// never dropped: only a replayed commit that became empty is skipped.
+func (s *Store) rebase(res *SyncResult) error {
+	_, err := git(s.Root, "-c", "rebase.backend=merge", "rebase", "-q", Remote+"/"+Branch)
+	abort := func(err error) error {
+		_, _ = git(s.Root, "rebase", "--abort")
+		return fmt.Errorf("rebase failed and was aborted, nothing was lost: %w", err)
+	}
+	for step := 0; err != nil; step++ {
+		if step > 1000 || !s.rebasing() {
+			return abort(err)
+		}
+		out, lerr := git(s.Root, "diff", "--name-only", "-z", "--diff-filter=U")
+		if lerr != nil {
+			return abort(lerr)
+		}
+		files := strings.FieldsFunc(out, func(r rune) bool { return r == 0 })
+		if len(files) == 0 {
+			if _, derr := git(s.Root, "diff", "--cached", "--quiet", "HEAD"); derr != nil {
+				return abort(err) // changes are staged, so the commit itself failed
+			}
+			// the replayed commit became empty after taking upstream: drop it
+			_, err = git(s.Root, "rebase", "--skip")
+			if err != nil {
+				return abort(err)
+			}
+			continue
 		}
 		for _, f := range files {
 			if rerr := s.resolve(f); rerr != nil {
@@ -303,7 +362,8 @@ func (s *Store) rebase(res *SyncResult) error {
 }
 
 // keepsClaim reports whether the upstream ticket holds a claim that the local side would take
-// over with a competing claim: both are in progress or in review, for different people. A
+// over with a competing claim: both are in progress or in review, by different people or by
+// different starts (two agents under one name; every start draws a new claim token). A
 // pushed claim is never overwritten by a later sync, so the clone that syncs second loses the
 // race and `claim` notices it. A local release or hand-over (stop, reassignment to nobody)
 // is not a competing claim and follows the newer-update rule.
@@ -311,7 +371,14 @@ func keepsClaim(upstream, local *ticket.Ticket) bool {
 	active := func(t *ticket.Ticket) bool {
 		return (t.Status == ticket.InProgress || t.Status == ticket.InReview) && t.Assignee != ""
 	}
-	return active(upstream) && active(local) && local.Assignee != upstream.Assignee
+	return active(upstream) && active(local) && (local.Assignee != upstream.Assignee || local.Claim != upstream.Claim)
+}
+
+// NewClaim returns a token that tells one start of a ticket from any other.
+func NewClaim() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }
 
 // ErrIDCollision means two clones created different tickets with the same id.
@@ -325,6 +392,11 @@ func (s *Store) resolve(file string) error {
 	theirs, okTheirs := stage(s.Root, 3, file)
 	var merged []byte
 	switch {
+	case !strings.HasPrefix(file, "tickets/"): // the branch's own files: upstream wins
+		merged = ours
+		if !okOurs {
+			merged = theirs
+		}
 	case strings.HasSuffix(file, ".jsonl"):
 		merged = unionLines(ours, theirs)
 	case !okOurs || !okTheirs: // deleted on one side: keep the surviving ticket
@@ -338,9 +410,8 @@ func (s *Store) resolve(file string) error {
 		switch {
 		case errA != nil && errB != nil:
 			return fmt.Errorf("neither side parses: %v / %v", errA, errB)
-		case errA == nil && errB == nil && !a.Created.Equal(b.Created):
-			return fmt.Errorf("%w: %s was created independently in two clones (%q and %q); "+
-				"rename one with `gtix.dev edit` on its clone and sync again", ErrIDCollision, a.ID, a.Title, b.Title)
+		case errA == nil && errB == nil && !a.Created.Equal(b.Created) && !sameTicket(a, b):
+			return &IDCollision{ID: a.ID, Upstream: a.Title, Local: b.Title}
 		case errA != nil:
 			merged = theirs
 		case errB != nil, keepsClaim(a, b), !b.Updated.After(a.Updated):
@@ -354,22 +425,32 @@ func (s *Store) resolve(file string) error {
 	if err := os.WriteFile(filepath.Join(s.Root, file), merged, 0o644); err != nil {
 		return err
 	}
-	_, err := git(s.Root, "add", file)
+	_, err := git(s.Root, "add", "-f", "--", file)
 	return err
 }
 
-// rebasing reports whether a rebase is stopped in the store worktree.
+// sameTicket tells a ticket created twice from the same source (one import in two clones)
+// from two different tickets that got the same id: the same title and description.
+func sameTicket(a, b *ticket.Ticket) bool {
+	return a.Title == b.Title && a.Description == b.Description && a.Type == b.Type
+}
+
+// rebasing reports whether a rebase is stopped in the store worktree, by either backend.
 func (s *Store) rebasing() bool {
-	out, err := git(s.Root, "rev-parse", "--git-path", "rebase-merge")
-	if err != nil {
-		return false
+	for _, dir := range []string{"rebase-merge", "rebase-apply"} {
+		out, err := git(s.Root, "rev-parse", "--git-path", dir)
+		if err != nil {
+			continue
+		}
+		p := strings.TrimSpace(out)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(s.Root, p)
+		}
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
 	}
-	p := strings.TrimSpace(out)
-	if !filepath.IsAbs(p) {
-		p = filepath.Join(s.Root, p)
-	}
-	_, err = os.Stat(p)
-	return err == nil
+	return false
 }
 
 func stage(dir string, n int, file string) ([]byte, bool) {

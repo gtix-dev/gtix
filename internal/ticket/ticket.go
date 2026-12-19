@@ -72,6 +72,7 @@ type Ticket struct {
 	Assignee   string    `yaml:"assignee,omitempty" json:"assignee,omitempty"`
 	Reviewer   string    `yaml:"reviewer,omitempty" json:"reviewer,omitempty"`
 	Branch     string    `yaml:"branch,omitempty" json:"branch,omitempty"`
+	Claim      string    `yaml:"claim,omitempty" json:"claim,omitempty"` // random token of the start that holds it
 	Created    time.Time `yaml:"created" json:"created"`
 	Updated    time.Time `yaml:"updated" json:"updated"`
 	ClosedAt   time.Time `yaml:"closed_at,omitempty" json:"closed_at,omitzero"`
@@ -133,6 +134,7 @@ func Parse(data []byte) (*Ticket, error) {
 		return nil, errors.New("frontmatter has no id")
 	}
 	t.Description = strings.TrimSpace(string(body))
+	t.Clean()
 	return &t, nil
 }
 

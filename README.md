@@ -35,6 +35,7 @@ gtix.dev mon                         # live dashboard
 ```
 
 `gtix.dev init --dir PATH` (or `GTIX_DIR=PATH`) uses a plain directory instead: no git, no sync.
+(`GTIX_DIR` may also name a checkout of the `gtix.dev` branch, which then commits and syncs as usual.)
 
 gtix runs on Linux and macOS and needs git 2.42 or newer.
 
@@ -43,22 +44,25 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Area      | Commands |
 |-----------|----------|
 | Store     | `init`, `sync`, `import <json>` |
-| Tickets   | `create <title>`, `update <id>`, `edit <id>`, `dep add/rm <id> <dep>...` |
+| Tickets   | `create <title>`, `update <id>`, `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
 | Queries   | `next`, `ready`, `blocked`, `critical-path`, `list` (`-c` with closed), `show <id>`, `query` (all as JSON) |
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
 | Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |
 
-Ids can be abbreviated to any unique prefix or suffix. Every command takes `--json`.
+Ids can be abbreviated to any unique prefix or suffix. The reading commands (`list`, `show`,
+`ready`, `next`, `query`, ...) take `--json`.
 
 Lifecycle: `open → in_progress → in_review → closed`, with `reject` back to `in_progress`,
 `stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`.
 
 Environment: `GTIX_ACTOR` (who acts; default `git config user.name`), `GTIX_DIR`,
-`GTIX_PREFIX` (id prefix; default `gt`), `GTIX_SCOPE` (scope; overrides the branch binding). Ids are `<prefix>-` plus 10 random hex digits, so clones
-that work offline do not collide; if they ever do, `sync` stops with an error instead of
-merging two tickets into one.
+`GTIX_PREFIX` (id prefix; default `gt`), `GTIX_SCOPE` (scope; overrides the branch binding).
+Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents
+under one name still cannot both win a `claim`: every start draws its own claim token.)
+Ids are `<prefix>-` plus 10 random hex digits, so clones that work offline do not collide;
+if they ever do, `sync` gives the local ticket a new id instead of merging two tickets into one.
 
 ## Scopes: a feature per team
 
@@ -204,13 +208,17 @@ leaves alone (and refuses to change tickets until the rebase is finished). Store
 | `.git/gtix.dev` deleted | checked out again from the `gtix.dev` branch on the next command; other worktrees are untouched |
 | the repository moved or copied | the worktree links are repaired inside this repository; a copy gets its own store and never writes into the original |
 | `edit` while somebody else changed the ticket | nothing is saved; your edit stays in the temp file |
-| two clones created the same id | `sync` stops instead of merging two tickets into one |
+| two clones created the same id | `sync` gives the local ticket a new id (its log and the references to it follow) and says so; the same ticket imported in both clones is merged |
+| a ticket file names another id, or is a symbolic link | it is reported and never read or written through |
+| gtix runs from a git hook or alias | the hook's `GIT_DIR`/`GIT_INDEX_FILE` are ignored: only the ticket branch is touched |
+| a commit fails during `sync` (signing, a lock) | the rebase is aborted and nothing is lost; the next `sync` retries |
 
 ## Importing
 
 `gtix.dev import tickets.json` adds tickets with their logs from a JSON array: each element is a
-ticket as `gtix.dev query --json` prints it, plus a `log` array of entries. Tickets whose id
-exists already are skipped.
+ticket as `gtix.dev query --json` prints it, plus a `log` array of entries. The whole file is
+checked first (ids, statuses, types, priorities, scopes, times), and nothing is written when
+something is wrong. A ticket whose id exists stops the import; `--skip-existing` skips it.
 
 ## Layout
 
