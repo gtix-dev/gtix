@@ -286,6 +286,11 @@ func TestIDCollisionStopsSyncInsteadOfLosingATicket(t *testing.T) {
 	if st := b.Status(); st.Dirty {
 		t.Fatalf("aborted sync must leave a clean store: %+v", st)
 	}
+	// and no rebase or marker that would block the next change
+	if _, err := os.Stat(filepath.Join(b.adminDir(), busyFile)); err == nil || b.rebasing() {
+		t.Fatal("the stopped sync left a rebase or its marker behind")
+	}
+	edit(t, b, mk("update docs again", now.Add(2*time.Second)), func(*ticket.Ticket) {})
 }
 
 func TestMovedRepositoryRepairsTheStoreWorktree(t *testing.T) {

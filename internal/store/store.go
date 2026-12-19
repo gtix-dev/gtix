@@ -367,8 +367,25 @@ func (s *Store) busy() func() {
 		return func() {} // an earlier crash is not cleaned up yet: keep its marker
 	}
 	_ = os.WriteFile(p, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)
-	return func() { _ = os.Remove(p) }
+	return func() {
+		// A git child that died leaves its lock, a failed abort its rebase: keep the marker,
+		// so the next change cleans them up.
+		if !s.rebasing() && !slices.ContainsFunc(s.gitLocks(), exists) {
+			_ = os.Remove(p)
+		}
+	}
 }
+
+// gitLocks are the lock files git takes while committing in the store worktree.
+func (s *Store) gitLocks() []string {
+	admin := s.adminDir()
+	return []string{
+		filepath.Join(admin, "index.lock"), filepath.Join(admin, "HEAD.lock"),
+		filepath.Join(filepath.Dir(s.Root), "refs", "heads", Branch+".lock"),
+	}
+}
+
+func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 // recover clears what a crashed rrplan left in the hidden store worktree, before the next
 // change. It runs under the store lock, and acts only when the busy marker shows that an
@@ -378,17 +395,17 @@ func (s *Store) busy() func() {
 // anything until it is finished. Stores in RRPLAN_DIR belong to their owners and are left as
 // they are.
 func (s *Store) recover() error {
-	if s.Repo == "" {
+	if s.Repo == "" { // RRPLAN_DIR: the owner's repository, only never change it mid-rebase
+		if s.rebasing() {
+			return fmt.Errorf("a rebase is in progress in %s: finish it first", s.Root)
+		}
 		return nil
 	}
 	admin := s.adminDir()
 	marker := filepath.Join(admin, busyFile)
 	if _, err := os.Stat(marker); err == nil {
 		clean := true
-		for _, lock := range []string{
-			filepath.Join(admin, "index.lock"), filepath.Join(admin, "HEAD.lock"),
-			filepath.Join(filepath.Dir(s.Root), "refs", "heads", Branch+".lock"),
-		} {
+		for _, lock := range s.gitLocks() {
 			info, err := os.Stat(lock)
 			switch {
 			case err != nil:

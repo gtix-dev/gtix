@@ -185,6 +185,13 @@ func TestWorktreesInheritWithoutCheckoutsAndNotByGuess(t *testing.T) {
 	if info := scopeIn(filepath.Join(wts, "child")); info.Name != "f1" || info.From != "base1" {
 		t.Fatalf("worktree add -b from a worktree made by worktree add -b: %+v", info)
 	}
+	// worktrees made one after another from main: all candidates are in scope f0
+	run(t, repo, "git", "worktree", "add", "-q", "-b", "a1", filepath.Join(wts, "a1"))
+	time.Sleep(1100 * time.Millisecond)
+	run(t, repo, "git", "worktree", "add", "-q", "-b", "a2", filepath.Join(wts, "a2"))
+	if info := scopeIn(filepath.Join(wts, "a2")); info.Name != "f0" {
+		t.Fatalf("parallel worktrees of one scope must inherit it: %+v", info)
+	}
 	// base2 still on main's commit: made from base2's worktree, the parent cannot be told
 	run(t, repo, "git", "worktree", "add", "-q", "-b", "base2", filepath.Join(wts, "base2"))
 	if err := BindScope("base2", "f2"); err != nil {

@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -64,24 +65,46 @@ func CurrentScope() (ScopeInfo, error) {
 		}
 		return ScopeInfo{Name: name, Branch: branch, How: "bound"}, nil
 	}
-	seen := map[string]bool{branch: true}
-	for b := branch; ; {
-		parent := createdFrom(b)
-		if parent == "" || seen[parent] || len(seen) > 8 {
-			return ScopeInfo{Branch: branch, How: "unbound"}, nil
-		}
-		seen[parent] = true
-		if name, ok := branchScope(parent); ok {
-			if name == "" {
-				return ScopeInfo{Branch: branch, How: "unbound"}, nil
-			}
-			if err := BindScope(branch, name); err != nil {
-				return ScopeInfo{}, err
-			}
-			return ScopeInfo{Name: name, Branch: branch, How: "inherited", From: parent}, nil
-		}
-		b = parent
+	name, from, ok := inheritScope(branch, map[string]bool{branch: true})
+	if !ok {
+		return ScopeInfo{Branch: branch, How: "unbound"}, nil
 	}
+	if err := BindScope(branch, name); err != nil {
+		return ScopeInfo{}, err
+	}
+	return ScopeInfo{Name: name, Branch: branch, How: "inherited", From: from}, nil
+}
+
+// inheritScope finds the scope an unbound branch gets from the branches it may have been
+// created from, following unbound ones up (path holds the branches on the way, against
+// cycles). Every candidate must come to the same scope; a candidate bound to no scope, or
+// one that is unbound all the way up, counts as no scope.
+func inheritScope(b string, path map[string]bool) (name, from string, ok bool) {
+	if len(path) > 8 {
+		return "", "", false
+	}
+	n := 0
+	for _, c := range createdFrom(b) {
+		if path[c] {
+			continue
+		}
+		cn, cf, cok := "", c, false
+		if s, bound := branchScope(c); bound {
+			cn, cok = s, s != ""
+		} else {
+			next := maps.Clone(path)
+			next[c] = true
+			cn, cf, cok = inheritScope(c, next)
+		}
+		if !cok {
+			cn = ""
+		}
+		if n > 0 && cn != name {
+			return "", "", false
+		}
+		name, from, n = cn, cf, n+1
+	}
+	return name, from, name != ""
 }
 
 // BindScope binds a branch to a scope; "" binds it to no scope.
@@ -129,7 +152,7 @@ func (e reflogEntry) checkout() (from, to string, ok bool) {
 	return strings.Cut(rest, " to ")
 }
 
-// createdFrom finds the local branch a branch was created from, or "", in the reflogs.
+// createdFrom finds the local branches a branch may have been created from, in the reflogs.
 //   - "git branch b base", "git switch -c b base": the branch's reflog names the parent.
 //   - "git switch -c b", "git checkout -b b" record "Created from HEAD" and, in the same
 //     second, a HEAD checkout from the parent into b.
@@ -139,22 +162,22 @@ func (e reflogEntry) checkout() (from, to string, ok bool) {
 //
 // Every worktree's HEAD log is read, so a branch created in another worktree is found too.
 // Two of these within the same second can be mistaken for each other.
-func createdFrom(branch string) string {
+func createdFrom(branch string) []string {
 	common, err := codeGit("rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
-		return ""
+		return nil
 	}
 	log := readReflog(filepath.Join(common, "logs", "refs", "heads", filepath.FromSlash(branch)))
 	if len(log) == 0 {
-		return ""
+		return nil
 	}
 	created := log[0]
 	from, ok := strings.CutPrefix(created.msg, "branch: Created from ")
 	if !ok {
-		return ""
+		return nil
 	}
 	if from != "HEAD" {
-		return localBranch(from)
+		return onlyIf(localBranch(from))
 	}
 	// every worktree: its HEAD log and the file naming its branch now
 	type wt struct {
@@ -181,13 +204,13 @@ func createdFrom(branch string) string {
 		}
 	}
 	if parent != "" {
-		return localBranch(parent)
+		return onlyIf(localBranch(parent))
 	}
 	// Created without a checkout (git branch x, git worktree add -b x): the branch of the
 	// worktree that was on the creation commit. A worktree's branch at that moment is where its
 	// last checkout before went, or where its next checkout after came from, or, without
-	// checkouts, the branch it is on now. When worktrees on different branches were all on that
-	// commit, the parent cannot be told: none.
+	// checkouts, the branch it is on now. When worktrees on several branches were all on that
+	// commit, each of them is a candidate.
 	found := map[string]bool{}
 	for _, h := range heads {
 		on, next, sha := "", "", ""
@@ -217,12 +240,14 @@ func createdFrom(branch string) string {
 			}
 		}
 	}
-	if len(found) == 1 {
-		for b := range found {
-			return b
-		}
+	return slices.Sorted(maps.Keys(found))
+}
+
+func onlyIf(b string) []string {
+	if b == "" {
+		return nil
 	}
-	return ""
+	return []string{b}
 }
 
 // localBranch returns name if it is a local branch.

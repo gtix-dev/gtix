@@ -169,7 +169,7 @@ func TestRebaseAndStaleLockTogetherLoseNothing(t *testing.T) {
 	put(t, s, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress"})
 	tk.Title = "second"
 	put(t, s, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress"})
-	if out(t, s.Root, "symbolic-ref", "--short", "HEAD") != Branch || !strings.Contains(out(t, s.Root, "log", "--format=%s", "-3"), "") {
+	if out(t, s.Root, "symbolic-ref", "--short", "HEAD") != Branch {
 		t.Fatal("not back on the branch")
 	}
 	log := out(t, s.Root, "log", "-p", "--format=", "-2", "--", "tickets/rp-1.md")
@@ -240,5 +240,36 @@ func TestRestoringTheStoreKeepsOtherMissingWorktrees(t *testing.T) {
 	os.Rename(away+".unmounted", away)
 	if b := out(t, away, "branch", "--show-current"); b != "work" {
 		t.Fatalf("the other worktree was pruned: %q", b)
+	}
+}
+
+func TestLockOfAGitThatDiedUnderARunningRrplanIsCleanedUpLater(t *testing.T) {
+	s, tk, _ := one(t)
+	lock := out(t, s.Root, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
+	tk.Title = "kept"
+	err := s.Mutate("x", func() error {
+		if err := s.Put(tk); err != nil {
+			return err
+		}
+		return os.WriteFile(lock, nil, 0o644) // git died during this change, rrplan did not
+	})
+	if err == nil {
+		t.Fatal("the commit must fail on the lock")
+	}
+	old := time.Now().Add(-2 * time.Minute)
+	os.Chtimes(lock, old, old)
+	put(t, s, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress"})
+	if !strings.Contains(out(t, s.Root, "show", "HEAD:tickets/rp-1.md"), "title: kept") {
+		t.Fatal("the change was not committed after the lock was cleaned up")
+	}
+}
+
+func TestRrplanDirStoreIsNotChangedDuringARebase(t *testing.T) {
+	s, tk, _ := one(t)
+	conflictingRebase(t, s)
+	crashed(t, s)
+	d := &Store{Root: s.Root, Git: true} // the same worktree opened as RRPLAN_DIR
+	if err := d.Mutate("x", func() error { return d.Put(tk) }); err == nil || !d.rebasing() {
+		t.Fatalf("must refuse and leave the rebase alone: %v", err)
 	}
 }
