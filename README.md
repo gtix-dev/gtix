@@ -47,6 +47,11 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Tickets   | `create <title>`, `update <id>`, `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
 | Queries   | `next`, `ready`, `blocked`, `critical-path`, `list` (`-c` with closed), `show <id>`, `query` (all as JSON) |
+
+`ready` orders open tickets whose dependencies are closed by priority, then by how many
+tickets finishing them unblocks, then by age; `next` is the first. A ticket still open under
+a closed epic was probably left behind (moved out of scope, or forgotten): it comes last,
+is marked "epic closed", and the warnings name the epic so you can re-parent or close it.
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
 | Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |
@@ -117,8 +122,9 @@ tab / shift+tab, [ / ]       panels (tabs)        1..9            jump to a pane
 j / k, ↑ / ↓                 one row              g / G           first / last
 ctrl+d / ctrl+u (d / u)      half page            pgdn / pgup, f / b, space   page
 enter                        open                 esc             back / clear filter
-/                            filter every panel   s  sync   r  reload   v  layout   ?  help   q  quit
-                             (words all match: text, @person, #label, type:bug, p1)
+/                            search               s  sync   r  reload   v  layout   ?  help   q  quit
+                             (a Found panel lists every match, any status or scope, and every
+                             panel is filtered; words all match: text, @person, #label, type:bug, p1)
 i                            Insights page (charts and forecast), esc back
 a                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
 S                            Scopes panel: enter views a scope, b binds the branch to it

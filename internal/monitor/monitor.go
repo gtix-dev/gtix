@@ -194,6 +194,17 @@ func (m *model) back() {
 	}
 }
 
+// followFilter shows the search results while there is a filter, and leaves them when it
+// is cleared.
+func (m *model) followFilter() {
+	switch {
+	case m.filter != "":
+		m.focus = "found"
+	case m.focus == "found":
+		m.focus = "ready"
+	}
+}
+
 // show opens a ticket; from an open ticket it remembers where to go back to.
 func (m *model) show(id string) {
 	if m.detail != "" && m.detail != id {
@@ -225,7 +236,7 @@ func (m *model) screen() ([]panel, []int) {
 	}
 	menu := panel{key: "more", short: "More", n: -1, title: "More panels", empty: ""}
 	for _, p := range ps {
-		if slices.Contains(primary, p.key) {
+		if slices.Contains(tabbedKeys, p.key) {
 			continue
 		}
 		count := ""
@@ -244,7 +255,7 @@ func (m *model) screen() ([]panel, []int) {
 	}
 	ps = append(ps, menu)
 	var order []int
-	for _, k := range append(append([]string{}, primary...), "more", "scopes", "boundary", "blocked", "critical", "epics", "activity", "warnings") {
+	for _, k := range append(append([]string{}, tabbedKeys...), "more", "scopes", "boundary", "blocked", "critical", "epics", "activity", "warnings") {
 		for i, p := range ps {
 			if p.key == k {
 				order = append(order, i)
@@ -436,6 +447,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 			m.filter += string(k.Runes)
 		}
 		m.sel, m.off = map[string]int{}, map[string]int{}
+		m.followFilter()
 		return nil
 	}
 	if key == "ctrl+c" {
@@ -494,10 +506,11 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	case "/":
 		m.filtering = true
 	case "esc":
-		if m.filter == "" && m.tabbed() && !slices.Contains(primary, m.focus) {
+		if m.filter == "" && m.tabbed() && !slices.Contains(tabbedKeys, m.focus) {
 			m.focus = "more"
 		}
 		m.filter = ""
+		m.followFilter()
 	case "m":
 		if m.tabbed() {
 			m.focus = "more"
@@ -543,7 +556,8 @@ const helpText = `gtix monitor
   j / k, ↑ / ↓             one row                   g / G     first / last
   ctrl+d / ctrl+u (d / u)  half page                 pgdn / pgup, f / b, space   page
   enter                    open the ticket          esc / q   back
-  /                        filter all panels         esc       clear filter
+  /                        search: a Found panel lists every match (any status or
+                           scope) first; the other panels are filtered too   esc  clear
                            words: text, @person, #label, type:bug, p1 (all must match)
   s                        sync with origin now      r         reload now
   v                        layout: auto / tabs / dashboard   m   "More" menu (tabs)
@@ -559,7 +573,8 @@ const helpText = `gtix monitor
 
 Panels
   Ready          open, dependencies closed; first row is the next pick
-                 (priority, then how many tickets it unblocks, then age)
+                 (priority, then how many tickets it unblocks, then age); tickets
+                 under a closed epic come last, marked "epic closed"
   In progress    who works on what, on which branch, last activity
   In review      waiting for a reviewer other than the implementer
   Critical path  the longest chain of unresolved dependencies, first step first

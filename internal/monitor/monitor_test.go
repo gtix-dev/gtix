@@ -767,3 +767,40 @@ func TestFilterWords(t *testing.T) {
 		}
 	}
 }
+
+// A search lists what it finds from every panel, status and scope in one place, first.
+func TestSearchFindsTicketsInEveryPanel(t *testing.T) {
+	s := fixture(t)
+	for _, size := range [][2]int{{160, 40}, {60, 30}} {
+		m := newModel(s, Options{Interval: time.Hour})
+		var err error
+		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+			t.Fatal(err)
+		}
+		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+		for _, r := range "step" {
+			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		if m.focus != "found" {
+			t.Fatalf("%v: focus %q, want the search results", size, m.focus)
+		}
+		view := ansi.Strip(m.View())
+		for _, want := range []string{"Found (3)", "First step", "Second step", "Third step", "blocked"} {
+			if !strings.Contains(view, want) {
+				t.Fatalf("%v: results lack %q:\n%s", size, want, view)
+			}
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+		m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		if m.detail == "" {
+			t.Fatalf("%v: enter on a result opened nothing", size)
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		if m.filter != "" || m.focus == "found" {
+			t.Fatalf("%v: esc must clear the search: filter %q focus %q", size, m.filter, m.focus)
+		}
+	}
+}

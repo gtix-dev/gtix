@@ -32,11 +32,12 @@ type Analysis struct {
 	ByID     map[string]*Ticket
 	Counts   map[Status]int
 	Total    int
-	Ready    []*Ticket // open, not an epic, every dep closed; best first
-	Active   []*Ticket // in_progress
-	Review   []*Ticket // in_review
-	Blocked  []Blocked // non-closed with at least one unresolved dep
-	Critical []*Ticket // longest chain of unresolved deps: first to do ... last
+	Ready    []*Ticket       // open, not an epic, every dep closed; best first, strays last
+	Strays   map[string]bool // not closed, but a ticket above it is: left behind, wants a decision
+	Active   []*Ticket       // in_progress
+	Review   []*Ticket       // in_review
+	Blocked  []Blocked       // non-closed with at least one unresolved dep
+	Critical []*Ticket       // longest chain of unresolved deps: first to do ... last
 	Unblocks map[string]int
 	Epics    []Epic
 	Warnings []string
@@ -74,7 +75,7 @@ func (a *Analysis) Dependents(id string) []*Ticket {
 // Analyze derives queue, graph and progress views. lastActivity may be nil; when given, an
 // in_progress ticket whose last activity is older than stale is reported as a warning.
 func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duration, now time.Time) *Analysis {
-	a := &Analysis{ByID: make(map[string]*Ticket, len(ts)), Counts: map[Status]int{}, Unblocks: map[string]int{}}
+	a := &Analysis{ByID: make(map[string]*Ticket, len(ts)), Counts: map[Status]int{}, Unblocks: map[string]int{}, Strays: map[string]bool{}}
 	for _, t := range ts {
 		a.ByID[t.ID] = t
 		a.Counts[t.Status]++
@@ -112,11 +113,18 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		}
 	}
 
+	strayUnder := map[string]int{} // closed ticket -> how many unfinished tickets below it
 	for _, t := range sorted {
 		var by []*Ticket
 		for _, d := range t.Deps {
 			if unresolved(d) {
 				by = append(by, a.ByID[d])
+			}
+		}
+		if t.Status != Closed {
+			if above := a.closedAncestor(t); above != nil {
+				a.Strays[t.ID] = true
+				strayUnder[above.ID]++
 			}
 		}
 		switch {
@@ -139,9 +147,21 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		}
 	}
 
-	// Ready order: priority, then how much finishing it unblocks, then age.
+	for _, t := range sorted {
+		if n := strayUnder[t.ID]; n > 0 {
+			a.Warnings = append(a.Warnings, fmt.Sprintf("%s is closed with %d unfinished ticket(s) under it: give them a new parent or close them", t.ID, n))
+		}
+	}
+	// Ready order: tickets left under a closed epic last; then priority, how much finishing it
+	// unblocks, and age.
+	stray := func(t *Ticket) int {
+		if a.Strays[t.ID] {
+			return 1
+		}
+		return 0
+	}
 	slices.SortStableFunc(a.Ready, func(x, y *Ticket) int {
-		return cmp.Or(cmp.Compare(x.Priority, y.Priority), cmp.Compare(a.Unblocks[y.ID], a.Unblocks[x.ID]), x.Created.Compare(y.Created))
+		return cmp.Or(cmp.Compare(stray(x), stray(y)), cmp.Compare(x.Priority, y.Priority), cmp.Compare(a.Unblocks[y.ID], a.Unblocks[x.ID]), x.Created.Compare(y.Created))
 	})
 	slices.SortStableFunc(a.Active, byPriority)
 	slices.SortStableFunc(a.Review, byPriority)
@@ -151,6 +171,18 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings, nil)
 	a.Epics = epics(sorted, a.ByID)
 	return a
+}
+
+// closedAncestor is the nearest closed ticket among t's parents, or nil.
+func (a *Analysis) closedAncestor(t *Ticket) *Ticket {
+	seen := map[string]bool{t.ID: true}
+	for p := a.ByID[t.Parent]; p != nil && !seen[p.ID]; p = a.ByID[p.Parent] {
+		if p.Status == Closed {
+			return p
+		}
+		seen[p.ID] = true
+	}
+	return nil
 }
 
 func byPriority(x, y *Ticket) int {

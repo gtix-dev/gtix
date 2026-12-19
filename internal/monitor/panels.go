@@ -3,6 +3,7 @@
 package monitor
 
 import (
+	"cmp"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -176,6 +177,10 @@ func match(t *ticket.Ticket, f string) bool {
 // primary panels get their own tab in the compact layout, the rest share "More".
 var primary = []string{"active", "review", "ready"}
 
+// tabbedKeys are the panels with a tab of their own: the search results while filtering,
+// then the primary panels.
+var tabbedKeys = append([]string{"found"}, primary...)
+
 func (d *data) panels(filter string) []panel {
 	f := strings.ToLower(filter)
 	a := d.a
@@ -202,6 +207,9 @@ func (d *data) panels(filter string) []panel {
 		suffix := ""
 		if u := a.Unblocks[t.ID]; u > 0 {
 			suffix = sWarn.Render(fmt.Sprintf("unblocks %d", u))
+		}
+		if a.Strays[t.ID] {
+			suffix = strings.TrimSpace(suffix + " " + sBad.Render("epic closed"))
 		}
 		mark := "  "
 		if i == 0 {
@@ -268,6 +276,9 @@ func (d *data) panels(filter string) []panel {
 	}
 
 	ps := []panel{active, review, ready, blocked, crit, epics, activity}
+	if f != "" {
+		ps = append([]panel{d.found(f)}, ps...)
+	}
 	if sc, ok := d.scopes(); ok {
 		ps = append(ps, sc)
 	}
@@ -282,6 +293,37 @@ func (d *data) panels(filter string) []panel {
 		ps = append(ps, w)
 	}
 	return ps
+}
+
+// found lists every ticket the filter matches, whatever its status or scope, so a search
+// finds a ticket without visiting every panel: work in progress first, closed last.
+func (d *data) found(f string) panel {
+	var hits []*ticket.Ticket
+	for _, t := range d.full.ByID {
+		if match(t, f) {
+			hits = append(hits, t)
+		}
+	}
+	rank := map[ticket.Status]int{ticket.InProgress: 0, ticket.InReview: 1, ticket.Open: 2, ticket.Closed: 3}
+	slices.SortFunc(hits, func(x, y *ticket.Ticket) int {
+		return cmp.Or(cmp.Compare(rank[x.Status], rank[y.Status]), cmp.Compare(x.Priority, y.Priority), cmp.Compare(x.ID, y.ID))
+	})
+	blocked := map[string]bool{}
+	for _, b := range d.full.Blocked {
+		blocked[b.T.ID] = true
+	}
+	p := panel{key: "found", short: "Found", n: len(hits), title: fmt.Sprintf("Found (%d) · every status and scope · esc clears", len(hits)), empty: "no ticket matches"}
+	for _, t := range hits {
+		where := sDim.Render(strings.ReplaceAll(string(t.Status), "_", " "))
+		switch {
+		case blocked[t.ID]:
+			where = sBad.Render("blocked")
+		case d.full.Strays[t.ID]:
+			where += " " + sBad.Render("epic closed")
+		}
+		p.rows = append(p.rows, d.trow(t, "", where+d.tag(t)))
+	}
+	return p
 }
 
 // scopes lists every scope like lazygit lists branches: the one in view first marked ▶,
@@ -594,10 +636,10 @@ func makeLayout(ps []panel, width int) layout {
 		return out
 	}
 	if width < 110 {
-		return layout{cols: [][]int{pick("ready", "active", "review", "scopes", "boundary", "critical", "blocked", "epics", "warnings", "activity")}}
+		return layout{cols: [][]int{pick("found", "ready", "active", "review", "scopes", "boundary", "critical", "blocked", "epics", "warnings", "activity")}}
 	}
 	return layout{
-		cols:   [][]int{pick("ready", "active", "review"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
+		cols:   [][]int{pick("found", "ready", "active", "review"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
 		bottom: pick("activity"),
 	}
 }

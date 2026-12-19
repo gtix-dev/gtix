@@ -461,7 +461,8 @@ func (m *model) insightsTap(x, y int) {
 				m.show(act)
 				return
 			}
-			m.insights, m.filter = false, act // the board, filtered
+			m.insights, m.filter = false, act // the board, filtered, with what it found in front
+			m.followFilter()
 			return
 		}
 	}

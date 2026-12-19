@@ -149,6 +149,9 @@ func nextCmd() *cobra.Command {
 			return printJSON(n)
 		}
 		fmt.Println(render.Line(n) + render.ScopeTag(n, a.View))
+		if a.Strays[n.ID] {
+			fmt.Println("  nothing else is ready, and the epic above it is closed: check that it is still wanted")
+		}
 		if u := a.Unblocks[n.ID]; u > 0 {
 			fmt.Printf("  finishing it unblocks %d ticket(s)\n", u)
 		}

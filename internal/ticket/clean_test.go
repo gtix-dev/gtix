@@ -1,6 +1,7 @@
 package ticket
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -30,5 +31,27 @@ func TestPercentilesUseTheNearestRank(t *testing.T) {
 	}
 	if one := Summarize([]time.Duration{time.Minute}); one.P50 != time.Minute || one.P95 != time.Minute {
 		t.Fatalf("one value: %+v", one)
+	}
+}
+
+// An open ticket under a closed epic was left behind: it comes last, and its epic is warned about.
+func TestTicketsUnderAClosedEpicAreNotReady(t *testing.T) {
+	now := time.Now()
+	mk := func(id, parent string, st Status, typ string) *Ticket {
+		return &Ticket{ID: id, Parent: parent, Status: st, Type: typ, Priority: 1, Created: now}
+	}
+	ts := []*Ticket{
+		mk("old", "", Closed, "epic"),
+		mk("mid", "old", Open, "epic"),
+		mk("left", "mid", Open, "task"), // closed epic two levels up
+		mk("live", "", Open, "epic"),
+		mk("pick", "live", Open, "task"),
+	}
+	a := Analyze(ts, nil, 0, now)
+	if n := a.Next(); n == nil || n.ID != "pick" || len(a.Ready) != 2 || a.Ready[1].ID != "left" {
+		t.Fatalf("the stray must stay ready but come last: %v", a.Ready)
+	}
+	if len(a.Strays) != 2 || !strings.Contains(strings.Join(a.Warnings, "\n"), "old is closed with 2 unfinished ticket(s) under it") {
+		t.Fatalf("strays %v warnings %v", a.Strays, a.Warnings)
 	}
 }

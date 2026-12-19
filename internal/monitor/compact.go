@@ -91,7 +91,7 @@ func (m *model) tabbedView() string {
 	var labels []string
 	var keys []tea.KeyMsg
 	active := -1
-	for _, k := range primary {
+	for _, k := range tabbedKeys {
 		for _, q := range ps {
 			if q.key == k {
 				if q.key == p.key {
@@ -103,13 +103,13 @@ func (m *model) tabbedView() string {
 		}
 	}
 	more := "More ▾"
-	if !slices.Contains(primary, p.key) && p.key != "more" {
+	if !slices.Contains(tabbedKeys, p.key) && p.key != "more" {
 		more = p.short + " ▾"
 	}
 	if slices.ContainsFunc(ps, func(q panel) bool { return q.key == "warnings" }) {
 		more = sBad.Render("!") + more
 	}
-	if !slices.Contains(primary, p.key) {
+	if !slices.Contains(tabbedKeys, p.key) {
 		active = len(labels)
 	}
 	labels = append(labels, more)
