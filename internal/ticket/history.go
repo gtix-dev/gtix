@@ -349,27 +349,38 @@ func (in *Insights) schedule(a *Analysis, tl map[string][]Change) {
 	for _, id := range ids {
 		place(id, 0)
 	}
+	// The finish and the critical chain are those of the wanted work: a chain that ends in
+	// work put off (optional, later) or left under a closed epic does not set the finish.
+	wanted := func(id string) bool { return a.Wanted(a.ByID[id]) }
+	if !slices.ContainsFunc(ids, wanted) {
+		wanted = func(string) bool { return true }
+	}
 	last := ""
 	for _, id := range ids {
-		if s := slots[id]; last == "" || s.End.After(slots[last].End) {
+		if s := slots[id]; wanted(id) && (last == "" || s.End.After(slots[last].End)) {
 			last = id
 		}
 	}
 	for id, n := last, 0; id != "" && n < len(ids); id, n = via[id], n+1 {
 		slots[id].Critical = true
 	}
-	for _, s := range slots {
+	for id, s := range slots {
 		in.Schedule = append(in.Schedule, *s)
-		in.Finish = maxTime(in.Finish, s.End)
+		if wanted(id) || s.Critical {
+			in.Finish = maxTime(in.Finish, s.End)
+		}
 	}
-	slices.SortFunc(in.Schedule, func(x, y Slot) int {
-		if x.Critical != y.Critical {
-			if x.Critical {
-				return -1
-			}
+	rank := func(s Slot) int {
+		switch {
+		case s.Critical:
+			return 0
+		case wanted(s.T.ID):
 			return 1
 		}
-		return cmp.Or(x.Start.Compare(y.Start), cmp.Compare(x.T.ID, y.T.ID))
+		return 2
+	}
+	slices.SortFunc(in.Schedule, func(x, y Slot) int {
+		return cmp.Or(cmp.Compare(rank(x), rank(y)), x.Start.Compare(y.Start), cmp.Compare(x.T.ID, y.T.ID))
 	})
 }
 

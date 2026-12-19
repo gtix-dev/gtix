@@ -833,20 +833,42 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 		t.Fatalf("enter opened %q, want %q", m.detail, want)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	right := tea.KeyMsg{Type: tea.KeyRight}
 	for range len(m.insAll) - 1 { // walk to the last one: the page scrolls along
-		m.Update(tea.KeyMsg{Type: tea.KeyTab})
+		m.Update(right)
 		m.View()
 		if l := m.insAll[m.insSel].line; l < m.insOff || l >= m.insOff+m.insView {
 			t.Fatalf("selection on page line %d is off screen (offset %d)", l, m.insOff)
 		}
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	m.Update(right)
 	m.View()
 	if m.insSel != 0 {
-		t.Fatalf("tab wraps around: %d", m.insSel)
+		t.Fatalf("→ wraps around: %d", m.insSel)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	if m.insSel != len(m.insAll)-1 {
+		t.Fatalf("← goes back: %d", m.insSel)
+	}
+	// tab jumps from box to box, to the first item of each, whatever is selected in it
+	boxes := map[int]bool{}
+	for _, x := range m.insAll {
+		boxes[x.box] = true
+	}
+	m.insSel = 1
+	start := m.insAll[0].box
+	for i := range len(boxes) {
+		m.Update(tea.KeyMsg{Type: tea.KeyTab})
+		sel := m.insSel
+		if sel > 0 && m.insAll[sel-1].box == m.insAll[sel].box {
+			t.Fatalf("tab %d stopped inside a box at %d", i, sel)
+		}
+		if (m.insAll[sel].box == start) != (i == len(boxes)-1) {
+			t.Fatalf("tab %d: box %d, want each box once, then back to the first", i, m.insAll[sel].box)
+		}
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
-	if m.insSel != len(m.insAll)-1 {
-		t.Fatalf("shift+tab goes back: %d", m.insSel)
+	if m.insAll[m.insSel].box == start {
+		t.Fatalf("shift+tab goes to the box before")
 	}
 }

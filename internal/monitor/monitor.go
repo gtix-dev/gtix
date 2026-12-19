@@ -481,8 +481,10 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 			m.reload()
 		case "?":
 			m.help = true
-		case "tab", "shift+tab", "l", "h", "right", "left":
-			m.insightsStep(map[bool]int{true: 1, false: -1}[key == "tab" || key == "l" || key == "right"])
+		case "tab", "shift+tab":
+			m.insightsBox(map[bool]int{true: 1, false: -1}[key == "tab"])
+		case "l", "h", "right", "left", "n", "p":
+			m.insightsStep(map[bool]int{true: 1, false: -1}[key == "l" || key == "right" || key == "n"])
 		case "enter":
 			if m.insSel >= 0 && m.insSel < len(m.insAll) {
 				m.insightsAct(m.insAll[m.insSel].act)
@@ -571,7 +573,8 @@ const helpText = `gtix monitor
   s                        sync with origin now      r         reload now
   v                        layout: auto / tabs / dashboard   m   "More" menu (tabs)
   i                        Insights: burn-down, throughput, forecast Gantt, flow, cycle time;
-                           tap a ticket there to open it, a person, type or label to filter
+                           tap a ticket there to open it, a person, type or label to filter;
+                           tab / shift+tab next / previous box, ←/→ (h/l) item, enter acts
   a                        scope / all scopes (in a scope; also in the More menu)
   S                        Scopes panel: enter views a scope (this session only), b binds
                            the current branch to it, the first row goes back to the branch's

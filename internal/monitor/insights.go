@@ -171,8 +171,12 @@ func (d *data) ganttPanel(w int) ([]string, []string) {
 			bar[x] = '█'
 		}
 		st := sAccent
-		if s.Critical {
+		putOff := !d.a.Wanted(s.T) && !s.Critical // drawn dim, after the wanted work
+		switch {
+		case s.Critical:
 			st = sWarn
+		case putOff:
+			st = sDim
 		}
 		var line strings.Builder
 		for x, r := range bar {
@@ -188,7 +192,14 @@ func (d *data) ganttPanel(w int) ([]string, []string) {
 			}
 		}
 		label := statusMark(s.T.Status) + " " + sLink.Render(s.T.ID) + strings.Repeat(" ", idW-len(s.T.ID))
-		if titleW > 0 {
+		if titleW > 0 && putOff && !d.foreign(s.T) {
+			tag := "later "
+			if d.a.Strays[s.T.ID] {
+				tag = "epic closed "
+			}
+			rest := max(0, titleW-1-len(tag))
+			label += " " + sDim.Render(tag+ansi.Truncate(fmt.Sprintf("%-*s", rest, s.T.Title), rest, "…"))
+		} else if titleW > 0 {
 			title := ansi.Truncate(fmt.Sprintf("%-*s", titleW-1, s.T.Title), titleW-1, "…")
 			if d.foreign(s.T) {
 				tag := ansi.Truncate("◇"+ticket.ScopeLabel(s.T), max(1, (titleW-1)/2), "…") + " "
@@ -395,6 +406,7 @@ func (d *data) flowLine() string {
 type itarget struct {
 	line, x0, x1 int
 	act          string
+	box          int // which panel it is in
 }
 
 // plain adapts a panel without tappable lines.
@@ -417,11 +429,13 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 	mix := p{"Workload & open mix · tap to filter", d.mixPanel}
 	out := strings.Split(ansi.Wrap(d.flowLine(), w, " "), "\n")
 	var targets []itarget
+	box := 0
 	// a box draws its top border and title above the panel's lines
 	mark := func(base, x0, x1 int, acts []string) {
+		box++
 		for i, a := range acts {
 			if a != "" {
-				targets = append(targets, itarget{line: base + 2 + i, x0: x0, x1: x1, act: a})
+				targets = append(targets, itarget{line: base + 2 + i, x0: x0, x1: x1, act: a, box: box})
 			}
 		}
 	}
@@ -472,6 +486,29 @@ func (m *model) insightsAct(act string) {
 	m.followFilter()
 }
 
+// insightsBox moves the keyboard selection to the first tappable part of the next (+1) or
+// previous (-1) panel that has one.
+func (m *model) insightsBox(dir int) {
+	n := len(m.insAll)
+	if n == 0 {
+		return
+	}
+	if m.insSel < 0 {
+		m.insightsStep(dir) // the first one on screen, or the last one
+	} else {
+		cur, i := m.insAll[m.insSel].box, m.insSel
+		for range n {
+			if i = (i + dir + n) % n; m.insAll[i].box != cur {
+				break
+			}
+		}
+		m.insSel = i
+	}
+	for b := m.insAll[m.insSel].box; m.insSel > 0 && m.insAll[m.insSel-1].box == b; m.insSel-- { // its first
+	}
+	m.insReveal()
+}
+
 // insightsStep moves the keyboard selection to the next (+1) or previous (-1) tappable
 // part of the page and scrolls it into view.
 func (m *model) insightsStep(dir int) {
@@ -493,6 +530,11 @@ func (m *model) insightsStep(dir int) {
 	default:
 		m.insSel = (m.insSel + dir + n) % n
 	}
+	m.insReveal()
+}
+
+// insReveal scrolls the selection into view.
+func (m *model) insReveal() {
 	line, view := m.insAll[m.insSel].line, max(m.insView, 1)
 	if line < m.insOff+1 || line >= m.insOff+view-1 {
 		m.insOff = max(0, line-view/3)
@@ -531,7 +573,7 @@ func (m *model) insightsView() string {
 	}
 	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.insOff))
 	foot := m.buttonBar(headH+view, []string{"◀ board", "▲", "▼"}, []tea.KeyMsg{runeKey('i'), {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}},
-		fmt.Sprintf("insights · %d-%d/%d · tab/enter or tap: a ticket opens, a person, type or label filters", m.insOff+1, end, len(lines)))
+		fmt.Sprintf("insights · %d-%d/%d · tab: next box · ←→: item · enter or tap: a ticket opens, a person, type or label filters", m.insOff+1, end, len(lines)))
 	return head + "\n" + body + "\n" + foot
 }
 

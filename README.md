@@ -61,6 +61,11 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 5. how many tickets finishing it unblocks, then age
 
 `next` says when a ticket was ranked up or is only there because nothing else is ready.
+
+The critical path (`critical-path`, the monitor panel, and the Insights forecast with its
+finish date) is the longest chain of the wanted work: a chain that only leads to work put
+off or left under a closed epic does not set it. Put-off tickets appear on it only when
+wanted work waits on them; they are marked, and the warnings name the dependency.
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
 | Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |
@@ -191,7 +196,9 @@ rejected reviews.
 
 Everything named on the page leads on: tap a ticket id in the forecast or the aging chart
 to open it (esc comes back to the page), and a person, priority, type or label in the
-workload panel to see the board filtered to it (`@ada`, `p1`, `type:bug`, `#ui`).
+workload panel to see the board filtered to it (`@ada`, `p1`, `type:bug`, `#ui`). Without a
+mouse: `tab` / `shift+tab` jump to the next / previous box, `←` / `→` (or `h` / `l`) move
+within it, `enter` acts.
 
 Ids changed in the last two minutes are underlined. The monitor reloads every `--interval`
 (2s) and only re-parses files whose size or mtime changed.

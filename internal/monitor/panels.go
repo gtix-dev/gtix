@@ -238,7 +238,14 @@ func (d *data) panels(filter string) []panel {
 
 	crit := panel{key: "critical", short: "Critical", n: len(a.Critical), title: fmt.Sprintf("Critical path (%d)", len(a.Critical)), empty: "no dependency chains"}
 	for i, t := range a.Critical {
-		r := d.trow(t, sDim.Render(fmt.Sprintf("%2d. ", i+1)), d.tag(t))
+		mark := ""
+		switch {
+		case a.Later[t.ID]:
+			mark = " " + sBad.Render("later")
+		case a.Strays[t.ID]:
+			mark = " " + sBad.Render("epic closed")
+		}
+		r := d.trow(t, sDim.Render(fmt.Sprintf("%2d. ", i+1)), d.tag(t)+mark)
 		if d.foreign(t) {
 			r.title = sDim.Render(t.Title)
 		}

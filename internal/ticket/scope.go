@@ -112,7 +112,7 @@ func (a *Analysis) In(v View) *Analysis {
 			out.Warnings = append(out.Warnings, w)
 		}
 	}
-	out.Critical, _ = criticalPath(a.sorted, a.ByID, a.unresolved, nil, v.Shows)
+	out.Critical, _ = criticalPath(a.sorted, a.ByID, a.unresolved, nil, func(t *Ticket) bool { return v.Shows(t) && a.Wanted(t) })
 	out.WaitsOn, out.NeededBy = nil, nil
 	for _, t := range a.sorted {
 		if t.Status == Closed {

@@ -184,7 +184,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return byPriority(x.T, y.T) })
 
 	a.sorted, a.unresolved = sorted, unresolved
-	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings, nil)
+	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings, a.Wanted)
 	a.Epics = epics(sorted, a.ByID)
 	return a
 }
@@ -252,7 +252,7 @@ func (a *Analysis) rank(sorted []*Ticket, dependents map[string][]string) {
 			a.Later[t.ID] = true
 		}
 	}
-	wanted := func(t *Ticket) bool { return t.Status != Closed && !a.Later[t.ID] && !a.Strays[t.ID] }
+	wanted := a.Wanted
 	for _, t := range sorted {
 		if t.Status == Closed {
 			continue
@@ -278,12 +278,25 @@ func (a *Analysis) rank(sorted []*Ticket, dependents map[string][]string) {
 			continue
 		}
 		for _, id := range t.Deps {
-			if d := a.ByID[id]; d != nil && d.Status != Closed && d.Priority > t.Priority {
+			d := a.ByID[id]
+			switch {
+			case d == nil || d.Status == Closed:
+			case a.Later[d.ID] && d.Type != "epic":
+				a.Warnings = append(a.Warnings, fmt.Sprintf("%s waits on %s, which is put off: take it up, or drop the dependency", t.ID, d.ID))
+			case a.Later[d.ID]:
+				a.Warnings = append(a.Warnings, fmt.Sprintf("%s waits on the epic %s, which is put off: take it up, or drop the dependency", t.ID, d.ID))
+			case d.Priority > t.Priority:
 				a.Warnings = append(a.Warnings, fmt.Sprintf("%s (P%d) waits on %s (P%d): raise %s, or drop the dependency",
 					t.ID, t.Priority, d.ID, d.Priority, d.ID))
 			}
 		}
 	}
+}
+
+// Wanted reports whether a ticket is unfinished work that is wanted now: not put off and not
+// left under a closed epic. The critical path and the forecast finish are taken over it.
+func (a *Analysis) Wanted(t *Ticket) bool {
+	return t.Status != Closed && !a.Later[t.ID] && !a.Strays[t.ID]
 }
 
 // closedAncestor is the nearest closed ticket among t's parents, or nil.

@@ -210,7 +210,14 @@ func criticalCmd() *cobra.Command {
 			return nil
 		}
 		for i, t := range a.Critical {
-			fmt.Printf("%2d. %s%s\n", i+1, render.Line(t), render.ScopeTag(t, a.View))
+			note := ""
+			switch {
+			case a.Later[t.ID]:
+				note = "  (put off, but wanted work waits on it)"
+			case a.Strays[t.ID]:
+				note = "  (its epic is closed)"
+			}
+			fmt.Printf("%2d. %s%s%s\n", i+1, render.Line(t), render.ScopeTag(t, a.View), note)
 		}
 		var top []string
 		for _, id := range render.Bottlenecks(a, 5) {

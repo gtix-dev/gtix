@@ -154,7 +154,25 @@ func TestReadyRanksWantedWorkFirst(t *testing.T) {
 	if a.Effective["later-blocker"] != 1 || a.InheritedFrom["later-blocker"] != "p1" {
 		t.Errorf("the blocker of a P1 ranks as P1: %d from %q", a.Effective["later-blocker"], a.InheritedFrom["later-blocker"])
 	}
-	if !strings.Contains(strings.Join(a.Warnings, "\n"), "p1 (P1) waits on later-blocker (P4)") {
+	if !strings.Contains(strings.Join(a.Warnings, "\n"), "p1 waits on later-blocker, which is put off") {
 		t.Errorf("warnings = %v", a.Warnings)
+	}
+}
+
+// A longer chain that ends in optional work does not take the critical path from the
+// wanted work.
+func TestCriticalPathIgnoresPutOffChains(t *testing.T) {
+	opt := func(id string, deps ...string) *Ticket {
+		x := tk(id, Open, 3, deps...)
+		x.Labels = []string{"optional"}
+		return x
+	}
+	ts := []*Ticket{
+		tk("w1", Open, 2), tk("w2", Open, 2, "w1"),
+		tk("o1", Open, 3), tk("o2", Open, 3, "o1"), opt("o3", "o2"), opt("o4", "o3"),
+	}
+	a := Analyze(ts, nil, 0, t0)
+	if got := ids(a.Critical); got != "w1,w2" {
+		t.Errorf("critical = %s, want the wanted chain w1,w2", got)
 	}
 }
