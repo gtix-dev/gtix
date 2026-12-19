@@ -133,8 +133,10 @@ func TestEditRefusesToOverwriteAConcurrentChange(t *testing.T) {
 	id := strings.TrimSpace(first(gtix(t, dir, "create", "Original")))
 	// the "editor" changes the title, while somebody else updates the ticket meanwhile
 	editor := filepath.Join(t.TempDir(), "editor.sh")
-	script := "#!/bin/sh\nsed -i 's/^title: .*/title: Mine/' \"$1\"\n" +
-		"sed -i 's/^updated: .*/updated: 2031-01-01T00:00:00Z/' '" + filepath.Join(store, "tickets", id+".md") + "'\n"
+	// sed -i.bak works with GNU and BSD (macOS) sed alike
+	other := filepath.Join(store, "tickets", id+".md")
+	script := "#!/bin/sh\nsed -i.bak 's/^title: .*/title: Mine/' \"$1\" && rm -f \"$1.bak\"\n" +
+		"sed -i.bak 's/^updated: .*/updated: 2031-01-01T00:00:00Z/' '" + other + "' && rm -f '" + other + ".bak'\n"
 	os.WriteFile(editor, []byte(script), 0o755)
 	t.Setenv("EDITOR", editor)
 	_, _, err := gtixErr(t, dir, "edit", id)
@@ -150,7 +152,7 @@ func TestEditRefusesToOverwriteAConcurrentChange(t *testing.T) {
 	}
 	// without a concurrent change the edit is saved
 	editor2 := filepath.Join(t.TempDir(), "editor2.sh")
-	os.WriteFile(editor2, []byte("#!/bin/sh\nsed -i 's/^title: .*/title: Saved/' \"$1\"\n"), 0o755)
+	os.WriteFile(editor2, []byte("#!/bin/sh\nsed -i.bak 's/^title: .*/title: Saved/' \"$1\" && rm -f \"$1.bak\"\n"), 0o755)
 	t.Setenv("EDITOR", editor2)
 	gtix(t, dir, "edit", id)
 	if show, _ := gtix(t, dir, "show", id); !strings.Contains(show, "Saved") {
