@@ -58,7 +58,7 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.AddCommand(createCmd(), updateCmd(), editCmd(), renameCmd(), depCmd())
 	root.AddCommand(workflowCmds()...)
 	root.AddCommand(deferCmds()...)
-	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd(), linkCmd(), approvableCmd())
+	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd(), linkCmd(), approvableCmd(), searchCmd(), contextCmd())
 	return root
 }
 
@@ -77,6 +77,12 @@ func Main() int {
 func open() (*store.Store, error) { return store.Open() }
 
 func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
+
+// atHead records the checked-out commit in an entry.
+func atHead(e ticket.Entry) ticket.Entry {
+	e.Commit, e.Dirty = store.HeadCommit()
+	return e
+}
 
 func entry(id, kind, msg string) ticket.Entry {
 	return ticket.Entry{TS: now(), Ticket: id, Actor: store.Actor(), Branch: store.CodeBranch(), Kind: kind, Msg: msg}

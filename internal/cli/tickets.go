@@ -18,7 +18,9 @@ import (
 
 type fields struct {
 	title, typ, prio, desc, parent, acceptance, assignee, scope, branch string
+	descFile, accFile                                                   string
 	labels, deps, addLabels, rmLabels                                   []string
+	appendText                                                          bool
 }
 
 func (f *fields) register(c *cobra.Command, create bool) {
@@ -36,6 +38,11 @@ func (f *fields) register(c *cobra.Command, create bool) {
 	fl.StringVarP(&f.desc, "description", "d", "", "description (markdown; - reads stdin)")
 	fl.StringVar(&f.parent, "parent", "", "parent ticket (epic); - clears")
 	fl.StringVar(&f.acceptance, "acceptance", "", "acceptance criteria (markdown)")
+	fl.StringVar(&f.descFile, "description-file", "", "description from a file (- reads stdin)")
+	fl.StringVar(&f.accFile, "acceptance-file", "", "acceptance criteria from a file (- reads stdin)")
+	if !create {
+		fl.BoolVar(&f.appendText, "append", false, "add the description / acceptance criteria to the end instead of replacing them")
+	}
 	labelHelp := "labels (repeatable or comma separated)"
 	if !create {
 		labelHelp = "set the labels, replacing all others (see --add-label, --rm-label)"
@@ -72,19 +79,26 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		}
 		t.Priority = p
 	}
-	if set("description") {
-		d := f.desc
-		if d == "-" {
-			data, err := readStdin()
-			if err != nil {
-				return nil, err
-			}
-			d = data
+	join := func(old, add string) string {
+		add = strings.TrimSpace(add)
+		if f.appendText && strings.TrimSpace(old) != "" {
+			return strings.TrimSpace(old) + "\n\n" + add
 		}
-		t.Description = strings.TrimSpace(d)
+		return add
 	}
-	if set("acceptance") {
-		t.Acceptance = f.acceptance
+	if set("description") || set("description-file") {
+		d, err := f.text(c, "description", f.desc, f.descFile)
+		if err != nil {
+			return nil, err
+		}
+		t.Description = join(t.Description, d)
+	}
+	if set("acceptance") || set("acceptance-file") {
+		d, err := f.text(c, "acceptance", f.acceptance, f.accFile)
+		if err != nil {
+			return nil, err
+		}
+		t.Acceptance = join(t.Acceptance, d)
 	}
 	if set("assignee") {
 		t.Assignee = clearDash(f.assignee)
@@ -128,6 +142,48 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		}
 	}
 	return changed, nil
+}
+
+// text is the value of a text field: the flag itself ("-" reads stdin) or the file flag.
+func (f *fields) text(c *cobra.Command, name, val, file string) (string, error) {
+	if c.Flags().Changed(name + "-file") {
+		if c.Flags().Changed(name) {
+			return "", fmt.Errorf("give --%s or --%s-file, not both", name, name)
+		}
+		if file == "-" {
+			return readStdin()
+		}
+		data, err := os.ReadFile(file)
+		return string(data), err
+	}
+	if val == "-" {
+		return readStdin()
+	}
+	return val, nil
+}
+
+// readStdinOnce replaces a "-" of a text field by stdin, so that several tickets get it.
+func (f *fields) readStdinOnce(c *cobra.Command) error {
+	for _, x := range []struct {
+		flag string
+		val  *string
+	}{{"description", &f.desc}, {"description-file", &f.descFile}, {"acceptance", &f.acceptance}, {"acceptance-file", &f.accFile}} {
+		if c.Flags().Changed(x.flag) && *x.val == "-" {
+			d, err := readStdin()
+			if err != nil {
+				return err
+			}
+			if strings.HasSuffix(x.flag, "-file") { // the text itself now
+				name := strings.TrimSuffix(x.flag, "-file")
+				c.Flags().Set(name, d)
+				*x.val = ""
+				c.Flags().Lookup(x.flag).Changed = false
+				continue
+			}
+			*x.val = d
+		}
+	}
+	return nil
 }
 
 // clearDash turns the lone "-" of a flag value into "": the way to clear a field.
@@ -236,12 +292,8 @@ one commit; if it fails for any of them, none is changed. --log adds the same lo
 			if len(args) > 1 && c.Flags().Changed("title") {
 				return errors.New("--title with several tickets would give them all the same title")
 			}
-			if c.Flags().Changed("description") && f.desc == "-" { // once, for every ticket
-				d, err := readStdin()
-				if err != nil {
-					return err
-				}
-				f.desc = d
+			if err := f.readStdinOnce(c); err != nil { // once, for every ticket
+				return err
 			}
 			s, err := open()
 			if err != nil {

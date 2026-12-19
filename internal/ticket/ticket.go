@@ -169,6 +169,10 @@ type Entry struct {
 	From    Status    `json:"from,omitempty"`
 	To      Status    `json:"to,omitempty"`
 	Handoff *Handoff  `json:"handoff,omitempty"`
+	// Commit is the code commit checked out when work started or was handed off, and Dirty
+	// how many files had uncommitted changes then.
+	Commit string `json:"commit,omitempty"`
+	Dirty  int    `json:"dirty,omitempty"`
 }
 
 // JSON is a ticket as the --json output gives it: every field, always (lists empty rather

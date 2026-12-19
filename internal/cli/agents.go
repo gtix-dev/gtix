@@ -16,15 +16,17 @@ import (
 const (
 	agentsStart   = "<!-- gtix-agent-instructions:start -->"
 	agentsEnd     = "<!-- gtix-agent-instructions:end -->"
-	agentsVersion = "<!-- gtix-agent-instructions:version=3 -->"
+	agentsVersion = "<!-- gtix-agent-instructions:version=4 -->"
 )
 
 const agentsText = `## Working with gtix
 
 gtix keeps tickets and their history in git (the ` + "`gtix.dev`" + ` branch), so task context survives
 across agent sessions and clones. The command, ` + "`gtix.dev`" + `, is also its website. At the start of a new context, run ` + "`gtix.dev sync`" + ` and then
-` + "`gtix.dev next`" + ` (the best ticket to take) or ` + "`gtix.dev list`" + ` (the open tickets of this branch's scope).
-` + "`gtix.dev show <id>`" + ` gives a ticket with its dependencies, log and last handoff.
+` + "`gtix.dev context`" + `: your work in progress with its last handoff, what awaits your review, and what is
+next (` + "`gtix.dev next`" + ` is the best ticket to take). ` + "`gtix.dev show <id>`" + ` gives a ticket with its
+dependencies, log and last handoff; ` + "`gtix.dev search <words>`" + ` finds tickets of any status by text.
+Before you end a session, ` + "`gtix.dev context --check-handoff`" + ` says which tickets need a handoff.
 ` + "`gtix.dev check`" + ` lists what wants fixing (work left under closed parents, high-priority work waiting
 on low-priority or put-off work, stale work, broken references), each with the commands that would
 fix it. Fix the issues marked safe; propose the others to the user (closing, re-prioritizing or

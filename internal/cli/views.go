@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"gtix.dev/internal/render"
+	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
 
@@ -50,6 +51,7 @@ func showCmd() *cobra.Command {
 			if w, _, err := term.GetSize(os.Stdout.Fd()); err == nil {
 				o.Width = w
 			}
+			o.Since = store.CommitsSince
 			fmt.Print(render.Detail(t, a, log, o))
 			return nil
 		},

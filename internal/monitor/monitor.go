@@ -610,6 +610,7 @@ Actions, on the selected row or the open ticket (also buttons in the ticket view
 they commit locally, like the commands, and reach origin with the next sync
   a  approve (in review)       x  reject (in review, asks why)    R  submit for review
   C  close (asks why)          O  reopen (closed)                 e  edit in $EDITOR
+  n  new ticket (asks the title; under the selected epic), then e edits it
   y  copy the id               Y  copy the ticket as markdown (terminal clipboard)
   enter confirms, esc cancels
   S                        Scopes panel: enter views a scope (this session only), b binds

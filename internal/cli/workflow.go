@@ -115,6 +115,9 @@ func doTransition(s *store.Store, id string, tr transition, reason string, c *co
 		}
 		t.Status = tr.to
 		e := entry(t.ID, ticket.KindStatus, reason)
+		if tr.to == ticket.InProgress && from == ticket.Open {
+			e = atHead(e)
+		}
 		e.From, e.To = from, tr.to
 		if tr.use == "approve" || tr.use == "reject" {
 			e.Kind = ticket.KindReview
@@ -202,7 +205,7 @@ func handoffCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			e := entry(id, ticket.KindHandoff, "")
+			e := atHead(entry(id, ticket.KindHandoff, ""))
 			e.Handoff = &h
 			return s.Mutate(fmt.Sprintf("gtix: handoff %s by %s", id, store.Actor()), func() error { return s.Append(e) })
 		},

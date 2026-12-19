@@ -298,3 +298,34 @@ func OnCurrentBranch(sha string) bool {
 	_, err := codeGit("merge-base", "--is-ancestor", sha, "HEAD")
 	return err == nil
 }
+
+// HeadCommit is the commit checked out in the code repository and how many files differ
+// from it (uncommitted changes); "" when there is none.
+func HeadCommit() (string, int) {
+	sha, err := codeGit("rev-parse", "--verify", "--quiet", "HEAD")
+	if err != nil {
+		return "", 0
+	}
+	out, _ := codeGit("status", "--porcelain", "--untracked-files=normal")
+	n := 0
+	for _, l := range strings.Split(out, "\n") {
+		if strings.TrimSpace(l) != "" {
+			n++
+		}
+	}
+	return sha, n
+}
+
+// CommitsSince counts the commits of HEAD that are not in sha, or -1 when sha is unknown.
+func CommitsSince(sha string) int {
+	if !OnCurrentBranch(sha) { // another branch: a count would mix in unrelated work
+		return -1
+	}
+	out, err := codeGit("rev-list", "--count", sha+"..HEAD")
+	if err != nil {
+		return -1
+	}
+	n := 0
+	fmt.Sscan(out, &n)
+	return n
+}

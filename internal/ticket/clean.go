@@ -47,7 +47,7 @@ func (t *Ticket) Clean() {
 
 // Clean applies Clean to every text field of a parsed log entry.
 func (e *Entry) Clean() {
-	for _, f := range []*string{&e.Ticket, &e.Actor, &e.Branch, &e.Kind} {
+	for _, f := range []*string{&e.Ticket, &e.Actor, &e.Branch, &e.Kind, &e.Commit} {
 		*f = Clean(*f, false)
 	}
 	e.Msg = Clean(e.Msg, true)

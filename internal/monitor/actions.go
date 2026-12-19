@@ -39,9 +39,10 @@ func (a action) fits(t *ticket.Ticket) bool {
 
 // ask is an action waiting for its confirmation (and reason) in the footer.
 type ask struct {
-	a     action
-	id    string
-	input string
+	a      action
+	id     string // the ticket it acts on; for create, the epic the new ticket goes under
+	input  string
+	create bool // input is the title of a new ticket
 }
 
 type actDoneMsg struct {
@@ -79,6 +80,17 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		}
 		m.flash(sOK.Render(fmt.Sprintf("copied the %s of %s", what, t.ID)))
 		return copyCmd(text), true
+	case "n":
+		if m.o.Act == nil {
+			m.flash(sBad.Render("this monitor cannot change tickets"))
+			return nil, true
+		}
+		q := &ask{a: action{key: "n", verb: "create", reason: 2}, create: true}
+		if t := m.selected(); t != nil && t.Type == "epic" && t.Status != ticket.Closed {
+			q.id = t.ID
+		}
+		m.ask = q
+		return nil, true
 	case "e":
 		t := m.selected()
 		if t == nil || m.o.Edit == nil {
@@ -119,12 +131,18 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 	case tea.KeyEnter:
 		reason := strings.TrimSpace(q.input)
 		if q.a.reason == 2 && reason == "" {
-			m.flash(sBad.Render(q.a.verb + " needs a reason"))
+			m.flash(sBad.Render(q.a.verb + " needs " + map[bool]string{true: "a title", false: "a reason"}[q.create]))
 			return nil
 		}
 		m.ask = nil
 		args := []string{q.a.verb, q.id}
-		if reason != "" {
+		switch {
+		case q.create:
+			args = []string{"create", reason}
+			if q.id != "" {
+				args = append(args, "--parent", q.id)
+			}
+		case reason != "":
 			args = append(args, "--reason", reason)
 		}
 		act, verb, id := m.o.Act, q.a.verb, q.id
@@ -153,6 +171,17 @@ func (m *model) done(msg actDoneMsg) {
 		m.flash(sBad.Render(msg.verb + " failed: " + firstLine(msg.err.Error())))
 	case msg.verb == "edit":
 		m.flash(sOK.Render("edited " + msg.id))
+	case msg.verb == "create":
+		id := ""
+		for _, l := range strings.Split(msg.out, "\n") { // the id; notes start with gtix:
+			if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "gtix:") {
+				id = l
+			}
+		}
+		if m.d.full.ByID[id] != nil {
+			m.show(id) // the new ticket, to check it or edit it (e)
+		}
+		m.flash(sOK.Render("created " + id + " · local until sync · e edits it"))
 	default:
 		st := ""
 		if t := m.d.full.ByID[msg.id]; t != nil {
@@ -186,7 +215,14 @@ func pastTense(verb string) string {
 func (m *model) askLine() string {
 	q := m.ask
 	need := map[int]string{0: "", 1: " · reason (optional): ", 2: " · reason: "}[q.a.reason]
-	line := sTitle.Render(q.a.verb+" "+q.id) + need
+	head := q.a.verb + " " + q.id
+	if q.create {
+		head, need = "new ticket", " · title: "
+		if q.id != "" {
+			head += " under " + q.id
+		}
+	}
+	line := sTitle.Render(head) + need
 	if q.a.reason > 0 {
 		line += q.input + "█"
 	}

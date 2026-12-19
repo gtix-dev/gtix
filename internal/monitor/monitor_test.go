@@ -977,3 +977,36 @@ func TestMonitorActions(t *testing.T) {
 		t.Fatal("a read-only monitor asked to approve")
 	}
 }
+
+// n creates a ticket through the command, under the selected epic, and opens it.
+func TestMonitorCreatesTickets(t *testing.T) {
+	s := fixture(t)
+	var ran [][]string
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+		ran = append(ran, args)
+		return "gtix: a joins scope x\na\n", nil // an id the fixture has
+	}})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
+	m.show("ep")
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	if m.ask == nil || !strings.Contains(m.View(), "new ticket under ep · title:") {
+		t.Fatal("n did not ask for a title")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.ask == nil || len(ran) != 0 {
+		t.Fatal("created a ticket without a title")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("New work")})
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(cmd())
+	if len(ran) != 1 || strings.Join(ran[0], "|") != "create|New work|--parent|ep" {
+		t.Fatalf("ran %q", ran)
+	}
+	if m.detail != "a" || !strings.Contains(m.note, "created a") {
+		t.Fatalf("the new ticket is not open: %q %q", m.detail, m.note)
+	}
+}

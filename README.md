@@ -46,7 +46,8 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Store     | `init`, `sync`, `import <json>` |
 | Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
-| Queries   | `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
+| Agents    | `context` (your work, its last handoff, what to review, what is next; `--check-handoff` exits 1 when one is due), `agents` (instructions for AGENTS.md / CLAUDE.md) |
+| Queries   | `search <words>` (any status and scope; description and log too), `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
 | Upkeep    | `check`: what wants fixing, with the commands that fix it; exit 1 when it found something |
 
 `ready` lists the open tickets whose dependencies are closed, best first; `next` is the first:
@@ -64,6 +65,11 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 `next` says when a ticket was ranked up or is only there because nothing else is ready.
 `defer <id> -r why` puts work off (the `deferred` label and a log entry), `undefer` takes it
 up again; a note in the log alone does not.
+
+`start` and `handoff` record the code commit checked out (and how many files were
+uncommitted); `show` says where work started and how many commits followed on the current
+branch. `create` and `update` take `--description-file` / `--acceptance-file` (`-` for
+stdin); `update --append` adds to the text instead of replacing it.
 
 `approvable` lists the tickets in review whose tickets below are all closed, deepest first:
 approving those can make their parents approvable. `link <id> <commit|#PR|url>` records where
@@ -160,6 +166,7 @@ i                            Insights page (charts and forecast), esc back
 c                            recently closed tickets
 a / x / R                    approve / reject / submit for review the selected ticket
 C / O / e                    close / reopen / edit it;  y / Y  copy its id / it as markdown
+n                            new ticket (under the selected epic), opened to edit with e
 A                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
 S                            Scopes panel: enter views a scope, b binds the branch to it
 ```
