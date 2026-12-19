@@ -28,7 +28,7 @@ phones get tabs and cards.</sub>
 ## Install and start
 
 ```sh
-go install gtix.dev/gtix/cmd/gtix@latest   # Go 1.24 or newer; or: make build (bin/gtix)
+go install gtix.dev/gtix@latest  # Go 1.24 or newer; or: make build (bin/gtix)
 cd your-repo && gtix init        # creates (or fetches) the gtix branch
 gtix create "Fix the parser" -p P1 -t bug -l parser
 gtix mon                         # live dashboard
@@ -214,7 +214,7 @@ exists already are skipped.
 ## Layout
 
 ```
-cmd/gtix            entry point
+main.go             entry point
 internal/ticket     model, file format, analysis (ready, next, blocked, critical path, epics)
 internal/store      files, locking, log, git worktree, sync and conflict resolution
 internal/render     terminal text shared by the CLI and the monitor
