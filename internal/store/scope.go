@@ -11,22 +11,22 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // Scopes bind code branches to a scope (a feature) in the local git config of the clone,
-// branch.<name>.rrplanScope: git never commits, pushes or merges it, renaming a branch
+// branch.<name>.gtixScope: git never commits, pushes or merges it, renaming a branch
 // carries it along and deleting the branch removes it. A branch without a binding inherits
 // the scope of the branch it was created from, found in the reflog, and is bound to it on
 // first use. An empty value binds a branch to no scope, which also stops inheritance.
 
-const scopeKey = "rrplanScope"
+const scopeKey = "gtixScope"
 
 // ScopeInfo is the scope in effect and where it comes from.
 type ScopeInfo struct {
 	Name   string `json:"scope"`
 	Branch string `json:"branch,omitempty"`
-	// How: "RRPLAN_SCOPE", "bound", "inherited" (just now, from From), "none" (bound to no
+	// How: "GTIX_SCOPE", "bound", "inherited" (just now, from From), "none" (bound to no
 	// scope), "unbound", "detached" or "no git".
 	How  string `json:"how"`
 	From string `json:"from,omitempty"`
@@ -46,11 +46,11 @@ func branchScope(branch string) (string, bool) {
 // CurrentScope resolves the scope for the working directory, binding the current branch
 // when it inherits one.
 func CurrentScope() (ScopeInfo, error) {
-	if s := os.Getenv("RRPLAN_SCOPE"); s != "" {
+	if s := os.Getenv("GTIX_SCOPE"); s != "" {
 		if err := ticket.ValidateScope(s); err != nil && s != ticket.NoScope {
-			return ScopeInfo{}, fmt.Errorf("RRPLAN_SCOPE: %w", err)
+			return ScopeInfo{}, fmt.Errorf("GTIX_SCOPE: %w", err)
 		}
-		return ScopeInfo{Name: s, How: "RRPLAN_SCOPE"}, nil
+		return ScopeInfo{Name: s, How: "GTIX_SCOPE"}, nil
 	}
 	if _, err := codeGit("rev-parse", "--git-dir"); err != nil {
 		return ScopeInfo{How: "no git"}, nil
@@ -110,7 +110,7 @@ func inheritScope(b string, path map[string]bool) (name, from string, ok bool) {
 // BindScope binds a branch to a scope; "" binds it to no scope.
 func BindScope(branch, name string) error {
 	if branch == "" {
-		return errors.New("not on a branch: check out the feature branch, or set RRPLAN_SCOPE")
+		return errors.New("not on a branch: check out the feature branch, or set GTIX_SCOPE")
 	}
 	if _, err := codeGit("config", "branch."+branch+"."+scopeKey, name); err != nil {
 		return fmt.Errorf("bind %s to scope %q: %w", branch, name, err)

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // one makes a git store with one ticket and a remote, and collects what it repairs.
@@ -37,7 +37,7 @@ func out(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// crashed leaves the marker of an rrplan that died while changing git state.
+// crashed leaves the marker of an gtix that died while changing git state.
 func crashed(t *testing.T, s *Store) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(s.adminDir(), busyFile), []byte("1\n"), 0o644); err != nil {
@@ -195,13 +195,13 @@ func TestSomebodysOwnRebaseAndLockAreLeftAlone(t *testing.T) {
 		t.Fatal("must fail on the lock")
 	}
 	if _, err := os.Stat(lock); err != nil || len(*notes) != 0 {
-		t.Fatalf("a lock rrplan did not leave was removed: %v %v", err, *notes)
+		t.Fatalf("a lock gtix did not leave was removed: %v %v", err, *notes)
 	}
 }
 
 func TestCopiedRepositoryGetsItsOwnStore(t *testing.T) {
 	s, tk, _ := one(t)
-	orig := filepath.Dir(filepath.Dir(s.Root)) // the clone around .git/rrplan
+	orig := filepath.Dir(filepath.Dir(s.Root)) // the clone around .git/gtix
 	cp := orig + "-copy"
 	run(t, filepath.Dir(orig), "cp", "-a", orig, cp)
 	t.Chdir(cp)
@@ -243,7 +243,7 @@ func TestRestoringTheStoreKeepsOtherMissingWorktrees(t *testing.T) {
 	}
 }
 
-func TestLockOfAGitThatDiedUnderARunningRrplanIsCleanedUpLater(t *testing.T) {
+func TestLockOfAGitThatDiedUnderARunningGtixIsCleanedUpLater(t *testing.T) {
 	s, tk, _ := one(t)
 	lock := out(t, s.Root, "rev-parse", "--path-format=absolute", "--git-path", "index.lock")
 	tk.Title = "kept"
@@ -251,7 +251,7 @@ func TestLockOfAGitThatDiedUnderARunningRrplanIsCleanedUpLater(t *testing.T) {
 		if err := s.Put(tk); err != nil {
 			return err
 		}
-		return os.WriteFile(lock, nil, 0o644) // git died during this change, rrplan did not
+		return os.WriteFile(lock, nil, 0o644) // git died during this change, gtix did not
 	})
 	if err == nil {
 		t.Fatal("the commit must fail on the lock")
@@ -264,11 +264,11 @@ func TestLockOfAGitThatDiedUnderARunningRrplanIsCleanedUpLater(t *testing.T) {
 	}
 }
 
-func TestRrplanDirStoreIsNotChangedDuringARebase(t *testing.T) {
+func TestGtixDirStoreIsNotChangedDuringARebase(t *testing.T) {
 	s, tk, _ := one(t)
 	conflictingRebase(t, s)
 	crashed(t, s)
-	d := &Store{Root: s.Root, Git: true} // the same worktree opened as RRPLAN_DIR
+	d := &Store{Root: s.Root, Git: true} // the same worktree opened as GTIX_DIR
 	if err := d.Mutate("x", func() error { return d.Put(tk) }); err == nil || !d.rebasing() {
 		t.Fatalf("must refuse and leave the rebase alone: %v", err)
 	}

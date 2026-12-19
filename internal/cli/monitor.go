@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/rrplan/internal/monitor"
-	"github.com/rrusinov/rrplan/internal/store"
+	"github.com/rrusinov/gtix/internal/monitor"
+	"github.com/rrusinov/gtix/internal/store"
 )
 
 func monCmd() *cobra.Command {
@@ -70,7 +70,7 @@ func monCmd() *cobra.Command {
 	c.Flags().DurationVar(&o.SyncEvery, "sync", 0, "also sync with origin this often (e.g. 1m; 0 = only on 's')")
 	c.Flags().DurationVar(&o.Stale, "stale", 72*time.Hour, "warn about in-progress tickets idle for longer")
 	c.Flags().BoolVar(&once, "once", false, "print one plain snapshot and exit")
-	c.Flags().BoolVar(&o.InvertScroll, "invert-scroll", os.Getenv("RRPLAN_INVERT_SCROLL") != "", "flip the wheel/swipe direction (also RRPLAN_INVERT_SCROLL=1)")
+	c.Flags().BoolVar(&o.InvertScroll, "invert-scroll", os.Getenv("GTIX_INVERT_SCROLL") != "", "flip the wheel/swipe direction (also GTIX_INVERT_SCROLL=1)")
 	c.Flags().IntVar(&width, "width", 0, "snapshot width (default: terminal width or 120)")
 	c.Flags().IntVar(&rows, "rows", 8, "snapshot rows per panel")
 	c.Flags().IntVar(&height, "height", 0, "with --once: render one interactive screen of this height (small sizes use tabs)")

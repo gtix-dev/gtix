@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/rrplan/internal/render"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/render"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 func showCmd() *cobra.Command {

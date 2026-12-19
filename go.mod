@@ -1,4 +1,4 @@
-module github.com/rrusinov/rrplan
+module github.com/rrusinov/gtix
 
 go 1.27.5
 

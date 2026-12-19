@@ -10,7 +10,7 @@ import (
 
 func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
 	isolateGit(t)
-	t.Setenv("RRPLAN_SCOPE", "")
+	t.Setenv("GTIX_SCOPE", "")
 	base := t.TempDir()
 	remote := filepath.Join(base, "remote.git")
 	run(t, base, "git", "init", "-q", "--bare", remote)
@@ -118,7 +118,7 @@ func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
 	}
 
 	// the environment overrides everything
-	t.Setenv("RRPLAN_SCOPE", "other")
+	t.Setenv("GTIX_SCOPE", "other")
 	if info := scope(); info.Name != "other" {
 		t.Fatalf("env: %+v", info)
 	}
@@ -151,7 +151,7 @@ func codeGitIn(t *testing.T, dir string, args ...string) (string, error) {
 
 func TestWorktreesInheritWithoutCheckoutsAndNotByGuess(t *testing.T) {
 	isolateGit(t)
-	t.Setenv("RRPLAN_SCOPE", "")
+	t.Setenv("GTIX_SCOPE", "")
 	repo := filepath.Join(t.TempDir(), "r")
 	run(t, filepath.Dir(repo), "git", "init", "-q", "-b", "main", repo) // main never checked out
 	run(t, repo, "git", "commit", "-q", "--allow-empty", "-m", "one")

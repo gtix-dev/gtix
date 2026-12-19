@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Convert a td issue database into rrplan import JSON.
+"""Convert a td issue database into gtix import JSON.
 
-    python3 -I tools/td2rrplan.py path/to/.todos/issues.db > td.json
-    rrplan import td.json
+    python3 -I tools/td2gtix.py path/to/.todos/issues.db > td.json
+    gtix import td.json
 
 The database is opened read-only. Mapping:
     issues            -> tickets (ids kept; soft-deleted issues skipped)
@@ -55,7 +55,7 @@ def status_of(data):
     return d.get("status") or (d.get("issue") or {}).get("status")
 
 
-def as_rrplan(status):
+def as_gtix(status):
     """td-only states such as blocked count as open, as for the current status."""
     if not status:
         return None
@@ -98,7 +98,7 @@ def main(path):
             continue
         if r["action_type"] == "approve" and not after:
             after = "closed"
-        before, after = as_rrplan(before), as_rrplan(after)
+        before, after = as_gtix(before), as_gtix(after)
         if before and after and before != after:
             add(r["entity_id"], r["timestamp"], r["session_id"], "status", r["action_type"], **{"from": before, "to": after})
 
@@ -131,7 +131,7 @@ def main(path):
         }
         if closed := ts(r["closed_at"]):
             t["closed_at"] = closed
-        # td's updated_at can lag behind the newest log entry; rrplan's "updated" is the
+        # td's updated_at can lag behind the newest log entry; gtix's "updated" is the
         # conflict tie-breaker, so make it at least the last activity.
         if t["log"] and when(t["log"][-1]["ts"]) > when(t["updated"]):
             t["updated"] = t["log"][-1]["ts"]

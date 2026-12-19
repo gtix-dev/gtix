@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // Options configure the monitor.
@@ -536,7 +536,7 @@ func (m *model) focusIndex(ps []panel, order []int) int {
 	return 0
 }
 
-const helpText = `rrplan monitor
+const helpText = `gtix monitor
 
   tab / shift+tab, [ / ]   move between panels      1..9   jump to panel
   j / k, ↑ / ↓             one row                   g / G     first / last

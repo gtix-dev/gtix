@@ -14,8 +14,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 func fixture(t *testing.T) *store.Store {
@@ -581,13 +581,13 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 
 	// no scope: no hint unless the branch is unbound, and "a" does nothing
-	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: rrplan scope <name>" }})
+	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: gtix scope <name>" }})
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · rrplan scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · gtix scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
 		t.Errorf("unbound branch:\n%s", v)
 	}
 }
@@ -634,7 +634,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	os.WriteFile(cfg, []byte("[user]\n\tname = t\n\temail = t@example.invalid\n[commit]\n\tgpgsign = false\n"), 0o644)
 	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	for _, args := range [][]string{{"init", "-q", "-b", "f1-base"}, {"commit", "-q", "--allow-empty", "-m", "x"}, {"config", "branch.f1-base.rrplanScope", "f1"}} {
+	for _, args := range [][]string{{"init", "-q", "-b", "f1-base"}, {"commit", "-q", "--allow-empty", "-m", "x"}, {"config", "branch.f1-base.gtixScope", "f1"}} {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = repo
 		if out, err := cmd.CombinedOutput(); err != nil {

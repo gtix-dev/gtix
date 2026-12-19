@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // Detail renders a ticket for reading in a terminal.
@@ -169,7 +169,7 @@ func ScopeTag(t *ticket.Ticket, v ticket.View) string {
 	return ""
 }
 
-// Line renders a ticket as one line: P1 rp-1a2b3c [in_progress] title  @actor #labels
+// Line renders a ticket as one line: P1 gt-1a2b3c [in_progress] title  @actor #labels
 func Line(t *ticket.Ticket) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s [%s] %s", t.PriorityLabel(), t.ID, t.Status, t.Title)

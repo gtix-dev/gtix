@@ -1,4 +1,4 @@
-# rrplan
+# gtix
 
 A git-distributed ticket tracker for humans and AI agents, with a live terminal monitor.
 It is a mix of two small tools: the plain-file format of `tk` (one markdown file per ticket)
@@ -6,9 +6,9 @@ and the agent workflow of `td` (review, handoffs, typed logs, actors and branche
 
 ## Why another one
 
-- **Distributed through git, not a database.** Tickets live on their own branch, `rrplan`,
-  checked out in a hidden worktree at `.git/rrplan`. Every change is a commit, and
-  `rrplan sync` exchanges commits through `origin`. Every clone, every worktree and every code
+- **Distributed through git, not a database.** Tickets live on their own branch, `gtix`,
+  checked out in a hidden worktree at `.git/gtix`. Every change is a commit, and
+  `gtix sync` exchanges commits through `origin`. Every clone, every worktree and every code
   branch sees the same tickets, and code diffs never contain ticket churn.
 - **Merges without conflicts where it matters.** Each ticket's log is an append-only JSONL file
   merged by git's `union` driver, so concurrent notes from different clones never conflict.
@@ -22,13 +22,13 @@ and the agent workflow of `td` (review, handoffs, typed logs, actors and branche
 ## Install and start
 
 ```sh
-make build                       # bin/rrplan
-cd your-repo && rrplan init      # creates (or fetches) the rrplan branch
-rrplan create "Fix the parser" -p P1 -t bug -l parser
-rrplan mon                       # live dashboard
+make build                       # bin/gtix
+cd your-repo && gtix init        # creates (or fetches) the gtix branch
+gtix create "Fix the parser" -p P1 -t bug -l parser
+gtix mon                         # live dashboard
 ```
 
-`rrplan init --dir PATH` (or `RRPLAN_DIR=PATH`) uses a plain directory instead: no git, no sync.
+`gtix init --dir PATH` (or `GTIX_DIR=PATH`) uses a plain directory instead: no git, no sync.
 
 ## Commands
 
@@ -46,8 +46,8 @@ Ids can be abbreviated to any unique prefix or suffix. Every command takes `--js
 Lifecycle: `open → in_progress → in_review → closed`, with `reject` back to `in_progress`,
 `stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`.
 
-Environment: `RRPLAN_ACTOR` (who acts; default `git config user.name`), `RRPLAN_DIR`,
-`RRPLAN_PREFIX` (id prefix; default `rp`), `RRPLAN_SCOPE` (scope; overrides the branch binding). Ids are `<prefix>-` plus 10 random hex digits, so clones
+Environment: `GTIX_ACTOR` (who acts; default `git config user.name`), `GTIX_DIR`,
+`GTIX_PREFIX` (id prefix; default `gt`), `GTIX_SCOPE` (scope; overrides the branch binding). Ids are `<prefix>-` plus 10 random hex digits, so clones
 that work offline do not collide; if they ever do, `sync` stops with an error instead of
 merging two tickets into one.
 
@@ -59,23 +59,23 @@ see everything. A **scope** gives each team its own default view of it: a name o
 
 ```sh
 git switch -c rr.master.feature1-base
-rrplan scope feature1                 # bind this branch; the scope exists once tickets use it
-rrplan create "Parser" -p P1          # joins feature1
+gtix scope feature1                 # bind this branch; the scope exists once tickets use it
+gtix create "Parser" -p P1          # joins feature1
 git switch -c rr.master.feature1-parser
-rrplan next                           # "branch rr.master.feature1-parser joins scope feature1
-                                      #  (inherited from rr.master.feature1-base)", then the pick
+gtix next                           # "branch rr.master.feature1-parser joins scope feature1
+                                    #  (inherited from rr.master.feature1-base)", then the pick
 ```
 
 - **Binding is local and never merged.** It lives in the clone's git config
-  (`branch.<name>.rrplanScope`): never committed, pushed or merged into master; it follows
+  (`branch.<name>.gtixScope`): never committed, pushed or merged into master; it follows
   `git branch -m` and goes away with `git branch -d`. Teammates bind their own clones to the
-  same name; `rrplan scope` lists the scopes of the plan with their ticket counts.
+  same name; `gtix scope` lists the scopes of the plan with their ticket counts.
 - **Automatic for new branches.** An unbound branch inherits the scope of the branch it was
   created from (from the reflogs: `git switch -c`, `git checkout -b`, `git branch x base`,
   `git worktree add -b`) and is bound on first use, so it keeps the scope after the reflog
   expires. When the parent cannot be told (`git branch x` while worktrees on different
-  branches share that commit), the branch stays unbound: run `rrplan scope <name>` in it.
-  `rrplan scope --clear` binds a branch to no scope, which also stops inheritance; an
+  branches share that commit), the branch stays unbound: run `gtix scope <name>` in it.
+  `gtix scope --clear` binds a branch to no scope, which also stops inheritance; an
   unbound branch with no scoped parent (like `main`) shows every ticket.
 - **In a scope** `list`, `ready`, `next`, `blocked`, `critical-path`, `query`, `mon` and the
   Insights page show its tickets only. Unscoped tickets and other scopes need `-A/--all`.
@@ -86,9 +86,9 @@ rrplan next                           # "branch rr.master.feature1-parser joins 
   tagged `◇feature2`: as dependencies in Blocked and in a ticket's relations, as steps of
   the critical path and the forecast, and in the **Boundary** panel (*we wait on* / *waiting
   on us*). `blocked` on the command line lists both directions too.
-- `--scope <name>` (or `RRPLAN_SCOPE`) works in another scope for one command without
+- `--scope <name>` (or `GTIX_SCOPE`) works in another scope for one command without
   touching the binding (`--scope -` selects the unscoped tickets);
-  `rrplan update <id> --set-scope <name>` moves a ticket.
+  `gtix update <id> --set-scope <name>` moves a ticket.
 - **The Scopes panel** of the monitor (`S`, or More ▾ → Scopes) lists every scope like
   lazygit lists branches: progress, ○●◎✓ counts, ready ▶ and blocked ⟵ tickets, how many of
   its tickets block us or wait on us, and the local branches bound to it. `enter` (or a tap)
@@ -118,15 +118,15 @@ phone, 3 lines in a ticket — and the selection keeps a margin of context from 
 On a phone or any terminal under 110×30 the monitor switches to tabs: one panel at full
 height, rows as cards with the title wrapped, the primary panels **Now** (in progress),
 **Review** and **Next** as tabs, and **More ▾** for the rest. Tap a tab, a card or a menu entry to open it, and swipe to scroll (`--invert-scroll` or
-`RRPLAN_INVERT_SCROLL=1` if your terminal sends the opposite direction). The footer labels are
+`GTIX_INVERT_SCROLL=1` if your terminal sends the opposite direction). The footer labels are
 buttons. In a ticket, tap a parent, dependency, blocked ticket or child to open it, and `[◀ …]`
 to go back. `v` cycles the layout
-(auto, tabs, dashboard). `rrplan mon --once --width 48 --height 45 [--focus ready]` prints
+(auto, tabs, dashboard). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
 exactly one such screen.
 
 | Panel         | Shows |
 |---------------|-------|
-| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `rrplan next`: priority, then how many tickets finishing it unblocks, then age |
+| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority, then how many tickets finishing it unblocks, then age |
 | In progress   | assignee, branch, time since the last activity; idle longer than `--stale` (72h) is warned |
 | In review     | tickets waiting for a reviewer |
 | Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
@@ -145,7 +145,7 @@ is not bound.
 `i` (on a phone: **More ▾ → Insights**, or the `i stats` button) opens a scrollable page of
 charts drawn from the ticket history: the creation and close times plus every logged status
 change. On wide terminals (≥120 columns) the panels sit in two columns.
-`rrplan mon --once --width 200 --height 54 --focus insights` prints it.
+`gtix mon --once --width 200 --height 54 --focus insights` prints it.
 
 | Chart                  | Shows |
 |------------------------|-------|
@@ -166,32 +166,32 @@ Ids changed in the last two minutes are underlined. The monitor reloads every `-
 ## Storage format
 
 ```
-.git/rrplan/                 worktree of branch rrplan
+.git/gtix/                 worktree of branch gtix
   .gitattributes             *.jsonl merge=union
   tickets/<id>.md            YAML frontmatter (all fields) + markdown description
   tickets/<id>.jsonl         append-only log: create, status, review, handoff, progress, ...
 ```
 
-Commits on the `rrplan` branch run without the repository's hooks (they guard code, not
+Commits on the `gtix` branch run without the repository's hooks (they guard code, not
 tickets); your signing configuration applies as usual.
 
 ### Recovery
 
-rrplan repairs what a crash or a hand edit leaves behind, says so on stderr (in the monitor:
+gtix repairs what a crash or a hand edit leaves behind, says so on stderr (in the monitor:
 in the footer), and never guesses where data could be lost. It cleans up git state only after
 its own crash: while it changes the store it keeps a marker in the worktree's git directory,
-and a rebase or lock found without that marker is somebody's own git work, which rrplan
+and a rebase or lock found without that marker is somebody's own git work, which gtix
 leaves alone (and refuses to change tickets until the rebase is finished). Stores in
-`RRPLAN_DIR` are never cleaned up.
+`GTIX_DIR` are never cleaned up.
 
 | Left behind | What happens |
 |-------------|--------------|
 | a sync killed in the middle of a rebase | the rebase is aborted before the next change or sync; if that fails, nothing is changed |
-| git lock files (`index.lock`, `HEAD.lock`, the branch's ref lock) left by a crashed rrplan | removed when older than a minute (a fresh one may belong to a running git: the change fails, and is retried later) |
+| git lock files (`index.lock`, `HEAD.lock`, the branch's ref lock) left by a crashed gtix | removed when older than a minute (a fresh one may belong to a running git: the change fails, and is retried later) |
 | files written but not committed | committed by the next change or sync |
 | a log line cut short, or not JSON | skipped and reported as a warning; the next entry is written on a line of its own |
 | a ticket file that does not parse (conflict markers, bad YAML) | skipped and listed under Warnings; `show` names the error |
-| `.git/rrplan` deleted | checked out again from the `rrplan` branch on the next command; other worktrees are untouched |
+| `.git/gtix` deleted | checked out again from the `gtix` branch on the next command; other worktrees are untouched |
 | the repository moved or copied | the worktree links are repaired inside this repository; a copy gets its own store and never writes into the original |
 | `edit` while somebody else changed the ticket | nothing is saved; your edit stays in the temp file |
 | two clones created the same id | `sync` stops instead of merging two tickets into one |
@@ -199,8 +199,8 @@ leaves alone (and refuses to change tickets until the rebase is finished). Store
 ## Importing from td
 
 ```sh
-python3 -I tools/td2rrplan.py path/to/.todos/issues.db > td.json   # opens the db read-only
-rrplan import td.json
+python3 -I tools/td2gtix.py path/to/.todos/issues.db > td.json   # opens the db read-only
+gtix import td.json
 ```
 
 Issues, dependencies, parents, labels, logs, comments, handoffs, reviews and the status
@@ -210,13 +210,13 @@ td ids are kept. See the script header for the mapping.
 ## Layout
 
 ```
-cmd/rrplan          entry point
+cmd/gtix          entry point
 internal/ticket     model, file format, analysis (ready, next, blocked, critical path, epics)
 internal/store      files, locking, log, git worktree, sync and conflict resolution
 internal/render     terminal text shared by the CLI and the monitor
 internal/monitor    Bubble Tea dashboard and --once snapshot
 internal/cli        cobra commands
-tools/td2rrplan.py  td importer
+tools/td2gtix.py  td importer
 ```
 
 Dependencies: cobra, yaml.v3, Charm's bubbletea and lipgloss (and their transitive modules).

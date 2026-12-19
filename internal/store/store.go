@@ -1,5 +1,5 @@
-// Package store keeps rrplan tickets on disk and, in git mode, commits every change to the
-// dedicated rrplan branch.
+// Package store keeps gtix tickets on disk and, in git mode, commits every change to the
+// dedicated gtix branch.
 //
 // Layout of the store root:
 //
@@ -29,14 +29,14 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // Branch is the git branch that holds the tickets.
-const Branch = "rrplan"
+const Branch = "gtix"
 
 // ErrNotInitialized means no store was found for the current directory.
-var ErrNotInitialized = errors.New("no rrplan store here: run `rrplan init` inside a git repository, or set RRPLAN_DIR")
+var ErrNotInitialized = errors.New("no gtix store here: run `gtix init` inside a git repository, or set GTIX_DIR")
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
@@ -55,16 +55,16 @@ type Store struct {
 	Repo string // the code repository the store belongs to, "" in plain mode
 }
 
-// Open finds the store: $RRPLAN_DIR if set, else <git-common-dir>/rrplan of the repository
+// Open finds the store: $GTIX_DIR if set, else <git-common-dir>/gtix of the repository
 // that contains the working directory.
 func Open() (*Store, error) {
-	if dir := os.Getenv("RRPLAN_DIR"); dir != "" {
+	if dir := os.Getenv("GTIX_DIR"); dir != "" {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
 			return nil, err
 		}
 		if _, err := os.Stat(filepath.Join(abs, "tickets")); err != nil {
-			return nil, fmt.Errorf("RRPLAN_DIR %s has no tickets/ directory: run `rrplan init`", abs)
+			return nil, fmt.Errorf("GTIX_DIR %s has no tickets/ directory: run `gtix init`", abs)
 		}
 		_, gitErr := os.Stat(filepath.Join(abs, ".git"))
 		return &Store{Root: abs, Git: gitErr == nil}, nil
@@ -140,9 +140,9 @@ func locate() (root, repo string, err error) {
 func (s *Store) ticketsDir() string         { return filepath.Join(s.Root, "tickets") }
 func (s *Store) path(id, ext string) string { return filepath.Join(s.ticketsDir(), id+ext) }
 
-// Actor names who acts: $RRPLAN_ACTOR, else git user.name, else $USER.
+// Actor names who acts: $GTIX_ACTOR, else git user.name, else $USER.
 func Actor() string {
-	if a := os.Getenv("RRPLAN_ACTOR"); a != "" {
+	if a := os.Getenv("GTIX_ACTOR"); a != "" {
 		return a
 	}
 	if out, err := exec.Command("git", "config", "user.name").Output(); err == nil {
@@ -165,11 +165,11 @@ func CodeBranch() string {
 	return strings.TrimSpace(string(out))
 }
 
-// NewID returns an unused id: <prefix>-<10 hex>, prefix from $RRPLAN_PREFIX (default "rp").
+// NewID returns an unused id: <prefix>-<10 hex>, prefix from $GTIX_PREFIX (default "gt").
 func (s *Store) NewID() (string, error) {
-	prefix := os.Getenv("RRPLAN_PREFIX")
+	prefix := os.Getenv("GTIX_PREFIX")
 	if prefix == "" {
-		prefix = "rp"
+		prefix = "gt"
 	}
 	for range 10 {
 		b := make([]byte, 5) // 40 bits: ids must not collide across clones that work offline
@@ -333,7 +333,7 @@ func (s *Store) Mutate(msg string, fn func() error) error {
 
 var (
 	notifyMu sync.Mutex
-	notifyTo = func(msg string) { fmt.Fprintln(os.Stderr, "rrplan: "+msg) }
+	notifyTo = func(msg string) { fmt.Fprintln(os.Stderr, "gtix: "+msg) }
 )
 
 // Notify reports what the store repaired on its own; by default on stderr.
@@ -354,8 +354,8 @@ func SetNotify(f func(string)) func(string) {
 	return prev
 }
 
-// busyFile marks that rrplan is changing the store's git state; it outlives a crash.
-const busyFile = "rrplan-busy"
+// busyFile marks that gtix is changing the store's git state; it outlives a crash.
+const busyFile = "gtix-busy"
 
 // busy writes the marker for the duration of a change; the returned func removes it.
 func (s *Store) busy() func() {
@@ -387,15 +387,15 @@ func (s *Store) gitLocks() []string {
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-// recover clears what a crashed rrplan left in the hidden store worktree, before the next
+// recover clears what a crashed gtix left in the hidden store worktree, before the next
 // change. It runs under the store lock, and acts only when the busy marker shows that an
-// earlier rrplan died while changing git state: then a git lock older than a minute belongs to
+// earlier gtix died while changing git state: then a git lock older than a minute belongs to
 // a git process that died with it, and a rebase in progress is its interrupted sync. Without
-// the marker a rebase in progress is somebody's own git work: rrplan refuses to change
-// anything until it is finished. Stores in RRPLAN_DIR belong to their owners and are left as
+// the marker a rebase in progress is somebody's own git work: gtix refuses to change
+// anything until it is finished. Stores in GTIX_DIR belong to their owners and are left as
 // they are.
 func (s *Store) recover() error {
-	if s.Repo == "" { // RRPLAN_DIR: the owner's repository, only never change it mid-rebase
+	if s.Repo == "" { // GTIX_DIR: the owner's repository, only never change it mid-rebase
 		if s.rebasing() {
 			return fmt.Errorf("a rebase is in progress in %s: finish it first", s.Root)
 		}
@@ -410,7 +410,7 @@ func (s *Store) recover() error {
 			switch {
 			case err != nil:
 			case time.Since(info.ModTime()) > time.Minute && os.Remove(lock) == nil:
-				Notify("removed a stale git lock left by a crashed rrplan: " + lock)
+				Notify("removed a stale git lock left by a crashed gtix: " + lock)
 			default:
 				clean = false // too fresh to tell: look again next time
 			}
@@ -419,7 +419,7 @@ func (s *Store) recover() error {
 			if _, err := git(s.Root, "rebase", "--abort"); err != nil || s.rebasing() {
 				return fmt.Errorf("an interrupted sync left a rebase in %s that could not be aborted yet (retry in a minute): %v", s.Root, err)
 			}
-			Notify("aborted a sync that was interrupted while rebasing; run `rrplan sync` again")
+			Notify("aborted a sync that was interrupted while rebasing; run `gtix sync` again")
 		}
 		if clean {
 			_ = os.Remove(marker)

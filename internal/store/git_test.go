@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // isolateGit points git at a throwaway global config, so the user's signing, hooks and
@@ -23,7 +23,7 @@ func isolateGit(t *testing.T) {
 	}
 	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
-	t.Setenv("RRPLAN_DIR", "")
+	t.Setenv("GTIX_DIR", "")
 }
 
 func run(t *testing.T, dir string, args ...string) {
@@ -77,7 +77,7 @@ func TestTwoClonesSyncAndResolveConflicts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	b := clone(t, remote, "b") // fetches the existing rrplan branch
+	b := clone(t, remote, "b") // fetches the existing gtix branch
 	if got, err := b.Get("rp-1"); err != nil || got.Title != "shared" {
 		t.Fatalf("clone b does not see the ticket: %v %v", got, err)
 	}
@@ -131,7 +131,7 @@ func TestPlainStoreHasNoGit(t *testing.T) {
 	if err != nil || s.Git {
 		t.Fatalf("Init plain: %+v %v", s, err)
 	}
-	t.Setenv("RRPLAN_DIR", dir)
+	t.Setenv("GTIX_DIR", dir)
 	if s, err = Open(); err != nil || s.Git {
 		t.Fatalf("Open plain: %+v %v", s, err)
 	}

@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/rrplan/internal/render"
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/render"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // transition is one status change of the workflow.
@@ -171,7 +171,7 @@ func logCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return s.Mutate(fmt.Sprintf("rrplan: log %s by %s", id, store.Actor()), func() error {
+			return s.Mutate(fmt.Sprintf("gtix: log %s by %s", id, store.Actor()), func() error {
 				return s.Append(entry(id, kind, args[1]))
 			})
 		},
@@ -200,7 +200,7 @@ func handoffCmd() *cobra.Command {
 			}
 			e := entry(id, ticket.KindHandoff, "")
 			e.Handoff = &h
-			return s.Mutate(fmt.Sprintf("rrplan: handoff %s by %s", id, store.Actor()), func() error { return s.Append(e) })
+			return s.Mutate(fmt.Sprintf("gtix: handoff %s by %s", id, store.Actor()), func() error { return s.Append(e) })
 		},
 	}
 	c.Flags().StringArrayVar(&h.Done, "done", nil, "what is done (repeatable)")

@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 func scopeCmd() *cobra.Command {
@@ -19,23 +19,23 @@ func scopeCmd() *cobra.Command {
 branch once and every branch created from it inherits the binding:
 
   git switch -c rr.master.feature1-base
-  rrplan scope feature1             bind this branch (the scope exists once tickets use it)
+  gtix scope feature1             bind this branch (the scope exists once tickets use it)
   git switch -c rr.master.feature1-parser
-  rrplan ready                      feature1's tickets; the branch joined feature1
+  gtix ready                      feature1's tickets; the branch joined feature1
 
-The binding lives in this clone's git config (branch.<name>.rrplanScope): it is never
+The binding lives in this clone's git config (branch.<name>.gtixScope): it is never
 committed, pushed or merged, follows "git branch -m" and goes with "git branch -d".
-Teammates bind their own clones to the same name; "rrplan scope" lists the names in use.
+Teammates bind their own clones to the same name; "gtix scope" lists the names in use.
 
 In a scope, list, ready, next, blocked, critical-path, query and mon show its tickets only,
 new tickets join it (children join their parent's), and dependencies on other scopes are
 shown with their scope (◇name). -A/--all shows every ticket, unscoped ones included;
---scope or RRPLAN_SCOPE work in another scope without changing the binding.
+--scope or GTIX_SCOPE work in another scope without changing the binding.
 
-  rrplan scope              the scope in effect, and the scopes of the plan
-  rrplan scope <name>       bind the current branch
-  rrplan scope --clear      bind it to no scope: everything is shown, nothing inherited
-  rrplan update <id> --set-scope <name>   move a ticket`,
+  gtix scope              the scope in effect, and the scopes of the plan
+  gtix scope <name>       bind the current branch
+  gtix scope --clear      bind it to no scope: everything is shown, nothing inherited
+  gtix update <id> --set-scope <name>   move a ticket`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			if clear || len(args) == 1 {
@@ -136,7 +136,7 @@ func describe(info store.ScopeInfo) string {
 	case "none":
 		return "branch " + info.Branch + " is bound to no scope"
 	case "unbound":
-		return "branch " + info.Branch + " is not bound: rrplan scope <name>"
+		return "branch " + info.Branch + " is not bound: gtix scope <name>"
 	case "detached":
 		return "detached HEAD"
 	}

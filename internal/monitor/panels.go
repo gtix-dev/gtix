@@ -1,4 +1,4 @@
-// Package monitor is the rrplan dashboard: a live TUI and a plain one-shot snapshot that share
+// Package monitor is the gtix dashboard: a live TUI and a plain one-shot snapshot that share
 // the same panels.
 package monitor
 
@@ -11,9 +11,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/rrusinov/rrplan/internal/render"
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/render"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 var (
@@ -442,7 +442,7 @@ func (d *data) scopeLabel(short bool) string {
 	case short:
 		return ""
 	case strings.Contains(d.how, "not bound"):
-		return sDim.Render("◇ no scope · rrplan scope <name>")
+		return sDim.Render("◇ no scope · gtix scope <name>")
 	}
 	return ""
 }
@@ -473,7 +473,7 @@ func (d *data) header(width int) string {
 	if d.syncMsg != "" {
 		sync += " " + d.syncMsg
 	}
-	line1 := sTitle.Render("rrplan") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + sync
+	line1 := sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + sync
 	clock := sDim.Render(d.now.Local().Format("15:04:05"))
 	if gap := width - lipgloss.Width(line1) - lipgloss.Width(clock); gap > 0 {
 		line1 += strings.Repeat(" ", gap) + clock

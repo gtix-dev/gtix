@@ -1,4 +1,4 @@
-// Package cli implements the rrplan command line.
+// Package cli implements the gtix command line.
 package cli
 
 import (
@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/rrplan/internal/render"
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/render"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // Version is set at build time.
@@ -28,24 +28,24 @@ var (
 // Root builds the command tree.
 func Root() *cobra.Command {
 	root := &cobra.Command{
-		Use:   "rrplan",
+		Use:   "gtix",
 		Short: "Git-distributed ticket tracker for humans and AI agents, with a live monitor",
-		Long: `rrplan keeps tickets as markdown files on a dedicated git branch (rrplan), checked out
-in a hidden worktree under .git/rrplan. Every change is a commit; "rrplan sync" exchanges
+		Long: `gtix keeps tickets as markdown files on a dedicated git branch (gtix), checked out
+in a hidden worktree under .git/gtix. Every change is a commit; "gtix sync" exchanges
 them through origin, so every clone and every branch of the code sees the same tickets.
 
 Workflow:  create -> start -> log/handoff -> review -> approve (or reject)
 Queries:   ready, next, blocked, critical-path, list, show, query (JSON)
-Monitor:   rrplan mon          (live TUI)   rrplan mon --once   (plain snapshot)
+Monitor:   gtix mon            (live TUI)   gtix mon --once   (plain snapshot)
 
-Scopes:    a scope is a feature. "rrplan scope feature1" binds the current code branch to
+Scopes:    a scope is a feature. "gtix scope feature1" binds the current code branch to
            it; branches created from a bound branch inherit the binding. In a scope, lists,
            queries and the monitor show its tickets only (-A/--all shows every ticket), new
            tickets join it, and dependencies on other scopes stay visible as the boundary.
 
-Environment: RRPLAN_ACTOR (who acts, default git user.name), RRPLAN_DIR (plain store
-directory instead of the git branch), RRPLAN_PREFIX (id prefix, default rp),
-RRPLAN_SCOPE (scope, overrides the branch binding).`,
+Environment: GTIX_ACTOR (who acts, default git user.name), GTIX_DIR (plain store
+directory instead of the git branch), GTIX_PREFIX (id prefix, default gt),
+GTIX_SCOPE (scope, overrides the branch binding).`,
 		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -63,7 +63,7 @@ RRPLAN_SCOPE (scope, overrides the branch binding).`,
 // Main runs the CLI and returns the process exit code.
 func Main() int {
 	if err := Root().Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "rrplan:", err)
+		fmt.Fprintln(os.Stderr, "gtix:", err)
 		return 1
 	}
 	return 0
@@ -85,7 +85,7 @@ func change(s *store.Store, partial, verb string, fn func(t *ticket.Ticket) ([]t
 		return nil, err
 	}
 	var t *ticket.Ticket
-	err = s.Mutate(fmt.Sprintf("rrplan: %s %s by %s", verb, id, store.Actor()), func() error {
+	err = s.Mutate(fmt.Sprintf("gtix: %s %s by %s", verb, id, store.Actor()), func() error {
 		if t, err = s.Get(id); err != nil {
 			return err
 		}
@@ -107,7 +107,7 @@ func change(s *store.Store, partial, verb string, fn func(t *ticket.Ticket) ([]t
 	return t, err
 }
 
-// currentView is the scope the command works in: --scope, else RRPLAN_SCOPE or the branch
+// currentView is the scope the command works in: --scope, else GTIX_SCOPE or the branch
 // binding (inheriting it from the parent branch, which is reported once); -A shows all.
 func currentView() (ticket.View, store.ScopeInfo, error) {
 	info := store.ScopeInfo{Name: scopeFlag, How: "--scope"}
@@ -117,7 +117,7 @@ func currentView() (ticket.View, store.ScopeInfo, error) {
 			return ticket.View{}, info, err
 		}
 		if info.How == "inherited" {
-			fmt.Fprintf(os.Stderr, "rrplan: branch %s joins scope %s (inherited from %s)\n", info.Branch, info.Name, info.From)
+			fmt.Fprintf(os.Stderr, "gtix: branch %s joins scope %s (inherited from %s)\n", info.Branch, info.Name, info.From)
 		}
 	} else if err := ticket.ValidateScope(scopeFlag); err != nil && scopeFlag != ticket.NoScope {
 		return ticket.View{}, info, err
@@ -144,7 +144,7 @@ func loadAll(s *store.Store) (*store.Snapshot, *ticket.Analysis, error) {
 		return nil, nil, err
 	}
 	for _, e := range sn.Errors {
-		fmt.Fprintln(os.Stderr, "rrplan: warning:", e)
+		fmt.Fprintln(os.Stderr, "gtix: warning:", e)
 	}
 	return sn, ticket.Analyze(sn.Tickets, sn.LastActivity(), 0, time.Now()), nil
 }

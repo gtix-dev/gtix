@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // The tabbed layout is for phones and small terminals: a two-line summary, a tab bar with the
@@ -36,9 +36,9 @@ func (d *data) compactHeader(width int) string {
 		sync += " " + d.syncMsg
 	}
 	clock := sDim.Render(d.now.Local().Format("15:04"))
-	line1 := sTitle.Render("rrplan") + " " + sync
+	line1 := sTitle.Render("gtix") + " " + sync
 	if sc := d.scopeLabel(true); sc != "" {
-		line1 = sTitle.Render("rrplan") + " " + sc + " " + sync
+		line1 = sTitle.Render("gtix") + " " + sc + " " + sync
 	}
 	if gap := width - lipgloss.Width(line1) - lipgloss.Width(clock); gap > 0 {
 		line1 += strings.Repeat(" ", gap) + clock

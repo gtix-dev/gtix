@@ -1,15 +1,15 @@
 #!/bin/sh
-# Builds a small two-team example of rrplan scopes in DIR (default ./rrplan-scope-demo):
+# Builds a small two-team example of gtix scopes in DIR (default ./gtix-scope-demo):
 # a bare remote and a clone with feature1 and feature2 base branches, tickets that depend on
 # each other across the features, an unscoped ticket and a topic branch that inherits its
-# scope. Afterwards: cd DIR/clone && rrplan mon
+# scope. Afterwards: cd DIR/clone && gtix mon
 set -eu
-dir=${1:-rrplan-scope-demo}
-rp=${RRPLAN:-rrplan}
+dir=${1:-gtix-scope-demo}
+rp=${GTIX:-gtix}
 case $rp in */*) rp=$(cd "$(dirname "$rp")" && pwd)/$(basename "$rp") ;; esac   # before cd
 [ -e "$dir" ] && { echo "$dir exists" >&2; exit 1; }
 mkdir -p "$dir" && cd "$dir"
-export RRPLAN_ACTOR=demo RRPLAN_SCOPE=
+export GTIX_ACTOR=demo GTIX_SCOPE=
 git init -q --bare remote.git
 git clone -q remote.git clone 2>/dev/null && cd clone
 git config commit.gpgsign false

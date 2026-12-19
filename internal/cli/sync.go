@@ -7,15 +7,15 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 func initCmd() *cobra.Command {
 	var dir string
 	c := &cobra.Command{
 		Use:   "init",
-		Short: "Create the store: the rrplan branch in a hidden worktree (or a plain --dir)",
+		Short: "Create the store: the gtix branch in a hidden worktree (or a plain --dir)",
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			_, msg, err := store.Init(dir)
@@ -33,7 +33,7 @@ func initCmd() *cobra.Command {
 func syncCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "sync",
-		Short: "Pull and push the rrplan branch through origin, resolving ticket conflicts",
+		Short: "Pull and push the gtix branch through origin, resolving ticket conflicts",
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
@@ -60,7 +60,7 @@ func importCmd() *cobra.Command {
 	var skip bool
 	c := &cobra.Command{
 		Use:   "import <file.json>",
-		Short: "Import tickets with their logs from a JSON array (see tools/td2rrplan.py)",
+		Short: "Import tickets with their logs from a JSON array (see tools/td2gtix.py)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			data, err := os.ReadFile(args[0])
@@ -76,7 +76,7 @@ func importCmd() *cobra.Command {
 				return err
 			}
 			var added, skipped int
-			err = s.Mutate(fmt.Sprintf("rrplan: import %d ticket(s) by %s", len(in), store.Actor()), func() error {
+			err = s.Mutate(fmt.Sprintf("gtix: import %d ticket(s) by %s", len(in), store.Actor()), func() error {
 				for i := range in {
 					t := &in[i].Ticket
 					if err := store.ValidateID(t.ID); err != nil {

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 // Remote is the remote that sync uses.
@@ -53,7 +53,7 @@ const gitattributes = "*.jsonl merge=union\n"
 const gitignore = ".lock\n*.tmp\n"
 
 // Init creates the store. In plain mode (dir given) it creates dir/tickets. In git mode it
-// checks out the rrplan branch into <git-common-dir>/rrplan, fetching it from origin when
+// checks out the gtix branch into <git-common-dir>/gtix, fetching it from origin when
 // it exists there and creating it as an orphan branch otherwise.
 func Init(dir string) (*Store, string, error) {
 	if dir != "" {
@@ -113,7 +113,7 @@ func Init(dir string) (*Store, string, error) {
 			return nil, "", err
 		}
 	}
-	if err := s.commit("rrplan: init"); err != nil {
+	if err := s.commit("gtix: init"); err != nil {
 		return nil, "", err
 	}
 	return s, fmt.Sprintf("%s; store at %s", how, root), nil
@@ -156,7 +156,7 @@ func (s *Store) commit(msg string) error {
 // SyncStatus describes the store relative to the last fetched remote state.
 type SyncStatus struct {
 	Remote        bool // origin exists
-	Tracking      bool // origin/rrplan is known locally
+	Tracking      bool // origin/gtix is known locally
 	Ahead, Behind int
 	Dirty         bool
 }
@@ -200,7 +200,7 @@ func (r SyncResult) String() string {
 	return s
 }
 
-// Sync rebases the local rrplan branch onto origin/rrplan and pushes it. Conflicts on a
+// Sync rebases the local gtix branch onto origin/gtix and pushes it. Conflicts on a
 // ticket are resolved to the side with the newer `updated` time; logs are unioned.
 func (s *Store) Sync() (SyncResult, error) {
 	var res SyncResult
@@ -219,7 +219,7 @@ func (s *Store) Sync() (SyncResult, error) {
 		return res, err
 	}
 	defer s.busy()()
-	if err := s.commit("rrplan: pending changes"); err != nil {
+	if err := s.commit("gtix: pending changes"); err != nil {
 		return res, err
 	}
 	for attempt := 0; ; attempt++ {
@@ -326,7 +326,7 @@ func (s *Store) resolve(file string) error {
 			return fmt.Errorf("neither side parses: %v / %v", errA, errB)
 		case errA == nil && errB == nil && !a.Created.Equal(b.Created):
 			return fmt.Errorf("%w: %s was created independently in two clones (%q and %q); "+
-				"rename one with `rrplan edit` on its clone and sync again", ErrIDCollision, a.ID, a.Title, b.Title)
+				"rename one with `gtix edit` on its clone and sync again", ErrIDCollision, a.ID, a.Title, b.Title)
 		case errA != nil:
 			merged = theirs
 		case errB != nil, keepsClaim(a, b), !b.Updated.After(a.Updated):

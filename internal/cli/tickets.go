@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/rrplan/internal/render"
-	"github.com/rrusinov/rrplan/internal/store"
-	"github.com/rrusinov/rrplan/internal/ticket"
+	"github.com/rrusinov/gtix/internal/render"
+	"github.com/rrusinov/gtix/internal/store"
+	"github.com/rrusinov/gtix/internal/ticket"
 )
 
 type fields struct {
@@ -150,7 +150,7 @@ func createCmd() *cobra.Command {
 				}
 				t.Deps = append(t.Deps, did)
 			}
-			err = s.Mutate(fmt.Sprintf("rrplan: create %s by %s", id, store.Actor()), func() error {
+			err = s.Mutate(fmt.Sprintf("gtix: create %s by %s", id, store.Actor()), func() error {
 				if err := s.Put(t); err != nil {
 					return err
 				}
@@ -163,7 +163,7 @@ func createCmd() *cobra.Command {
 				return printJSON(t)
 			}
 			if t.Scope != "" {
-				fmt.Fprintf(os.Stderr, "rrplan: %s joins scope %s\n", id, t.Scope)
+				fmt.Fprintf(os.Stderr, "gtix: %s joins scope %s\n", id, t.Scope)
 			}
 			fmt.Println(id)
 			return nil
@@ -227,7 +227,7 @@ func editCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			tmp, err := os.CreateTemp("", "rrplan-"+id+"-*.md")
+			tmp, err := os.CreateTemp("", "gtix-"+id+"-*.md")
 			if err != nil {
 				return err
 			}

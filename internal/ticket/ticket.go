@@ -1,4 +1,4 @@
-// Package ticket defines the rrplan ticket model, its on-disk format and its log entries.
+// Package ticket defines the gtix ticket model, its on-disk format and its log entries.
 //
 // A ticket is a markdown file: YAML frontmatter holds every structured field, the body is
 // the free-form description and is stored verbatim. Each ticket has a sibling JSONL log that
@@ -144,8 +144,8 @@ type Handoff struct {
 	Uncertain []string `json:"uncertain,omitempty"`
 }
 
-// Entry kinds written by rrplan itself. Free-form kinds (progress, decision, blocker,
-// result, ...) are accepted from `rrplan log --kind`.
+// Entry kinds written by gtix itself. Free-form kinds (progress, decision, blocker,
+// result, ...) are accepted from `gtix log --kind`.
 const (
 	KindCreate  = "create"
 	KindStatus  = "status"
