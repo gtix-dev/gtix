@@ -168,15 +168,16 @@ type model struct {
 	detail    string // ticket id shown full screen, "" for the dashboard
 	detailOff int
 
-	rects    []rect         // panel areas of the last frame (dashboard)
-	hits     []hit          // card areas of the last frame (tabbed)
-	buttons  []button       // clickable labels of the last frame
-	layout   int            // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
-	insights bool           // the Insights page is shown ("i")
-	insOff   int            // its scroll offset
-	links    []link         // tappable lines of the open ticket, relative to the screen
-	span     map[string]int // rows of each panel visible in the last frame
-	stack    []opened       // tickets opened before the current one, for back
+	rects      []rect         // panel areas of the last frame (dashboard)
+	hits       []hit          // card areas of the last frame (tabbed)
+	buttons    []button       // clickable labels of the last frame
+	layout     int            // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
+	insights   bool           // the Insights page is shown ("i")
+	insTargets []itarget      // tappable parts of the Insights page, in screen lines
+	insOff     int            // its scroll offset
+	links      []link         // tappable lines of the open ticket, relative to the screen
+	span       map[string]int // rows of each panel visible in the last frame
+	stack      []opened       // tickets opened before the current one, for back
 }
 
 type opened struct {
@@ -543,9 +544,11 @@ const helpText = `gtix monitor
   ctrl+d / ctrl+u (d / u)  half page                 pgdn / pgup, f / b, space   page
   enter                    open the ticket          esc / q   back
   /                        filter all panels         esc       clear filter
+                           words: text, @person, #label, type:bug, p1 (all must match)
   s                        sync with origin now      r         reload now
   v                        layout: auto / tabs / dashboard   m   "More" menu (tabs)
-  i                        Insights: burn-down, throughput, forecast Gantt, flow, cycle time
+  i                        Insights: burn-down, throughput, forecast Gantt, flow, cycle time;
+                           tap a ticket there to open it, a person, type or label to filter
   a                        scope / all scopes (in a scope; also in the More menu)
   S                        Scopes panel: enter views a scope (this session only), b binds
                            the current branch to it, the first row goes back to the branch's
@@ -723,6 +726,10 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		}
 	}
 	if m.insights && m.detail == "" {
+		if wheel == 0 {
+			m.insightsTap(e.X, e.Y)
+			return nil
+		}
 		m.insOff = max(0, m.insOff+wheelLines*wheel)
 		return nil
 	}

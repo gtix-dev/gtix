@@ -5,6 +5,7 @@ package monitor
 import (
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -143,12 +144,33 @@ func (d *data) ref(t *ticket.Ticket) string {
 	return t.ID
 }
 
+// match reports whether a ticket matches every word of the (lower-case) filter: "@who" the
+// assignee, "#label" a label, "type:bug" the type, "p0".."p4" the priority, any other word
+// the id, title, labels, assignee, branch or type.
 func match(t *ticket.Ticket, f string) bool {
 	if f == "" {
 		return true
 	}
 	hay := strings.ToLower(t.ID + " " + t.Title + " " + strings.Join(t.Labels, " ") + " " + t.Assignee + " " + t.Branch + " " + t.Type)
-	return strings.Contains(hay, f)
+	for _, w := range strings.Fields(f) {
+		ok := false
+		switch {
+		case strings.HasPrefix(w, "@") && len(w) > 1:
+			ok = strings.ToLower(t.Assignee) == w[1:]
+		case strings.HasPrefix(w, "#") && len(w) > 1:
+			ok = slices.ContainsFunc(t.Labels, func(l string) bool { return strings.ToLower(l) == w[1:] })
+		case strings.HasPrefix(w, "type:"):
+			ok = strings.ToLower(t.Type) == w[5:]
+		case len(w) == 2 && w[0] == 'p' && w[1] >= '0' && w[1] <= '4':
+			ok = t.Priority == int(w[1]-'0')
+		default:
+			ok = strings.Contains(hay, w)
+		}
+		if !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // primary panels get their own tab in the compact layout, the rest share "More".

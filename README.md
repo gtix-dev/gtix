@@ -118,6 +118,7 @@ j / k, ↑ / ↓                 one row              g / G           first / la
 ctrl+d / ctrl+u (d / u)      half page            pgdn / pgup, f / b, space   page
 enter                        open                 esc             back / clear filter
 /                            filter every panel   s  sync   r  reload   v  layout   ?  help   q  quit
+                             (words all match: text, @person, #label, type:bug, p1)
 i                            Insights page (charts and forecast), esc back
 a                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
 S                            Scopes panel: enter views a scope, b binds the branch to it
@@ -172,6 +173,10 @@ change. On wide terminals (≥120 columns) the panels sit in two columns.
 
 The summary line adds created and closed counts over 7 and 30 days, reopened tickets and
 rejected reviews.
+
+Everything named on the page leads on: tap a ticket id in the forecast or the aging chart
+to open it (esc comes back to the page), and a person, priority, type or label in the
+workload panel to see the board filtered to it (`@ada`, `p1`, `type:bug`, `#ui`).
 
 Ids changed in the last two minutes are underlined. The monitor reloads every `--interval`
 (2s) and only re-parses files whose size or mtime changed.

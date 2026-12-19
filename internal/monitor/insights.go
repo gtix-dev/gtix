@@ -134,11 +134,12 @@ func (d *data) throughputPanel(w int) []string {
 	return lines
 }
 
-func (d *data) ganttPanel(w int) []string {
+func (d *data) ganttPanel(w int) ([]string, []string) {
 	in := d.insights()
 	if len(in.Schedule) == 0 {
-		return []string{sDim.Render("no dependency chains among unresolved tickets")}
+		return []string{sDim.Render("no dependency chains among unresolved tickets")}, nil
 	}
+	var acts []string
 	from := in.Now
 	for _, s := range in.Schedule {
 		from = minTime(from, s.Start)
@@ -186,7 +187,7 @@ func (d *data) ganttPanel(w int) []string {
 				line.WriteString(" ")
 			}
 		}
-		label := statusMark(s.T.Status) + " " + fmt.Sprintf("%-*s", idW, s.T.ID)
+		label := statusMark(s.T.Status) + " " + sLink.Render(s.T.ID) + strings.Repeat(" ", idW-len(s.T.ID))
 		if titleW > 0 {
 			title := ansi.Truncate(fmt.Sprintf("%-*s", titleW-1, s.T.Title), titleW-1, "…")
 			if d.foreign(s.T) {
@@ -196,9 +197,10 @@ func (d *data) ganttPanel(w int) []string {
 			}
 			label += " " + title
 		} else if d.foreign(s.T) {
-			label = statusMark(s.T.Status) + " " + sDim.Render(fmt.Sprintf("%-*s", idW, s.T.ID))
+			label = statusMark(s.T.Status) + " " + sLink.Faint(true).Render(s.T.ID) + strings.Repeat(" ", idW-len(s.T.ID))
 		}
 		lines = append(lines, label+" "+line.String())
+		acts = append(acts, "t:"+s.T.ID)
 	}
 	lines = append(lines, xaxis(w, labelW, label{nowCol, "now"}, label{cols - 1, to.Format("01-02")}, label{0, from.Format("01-02")}))
 	var by []string
@@ -210,7 +212,7 @@ func (d *data) ganttPanel(w int) []string {
 	lines = append(lines, fmt.Sprintf("%s critical chain (sets the finish) · earliest finish %s (%s) · %s",
 		sWarn.Render("█"), sBold.Render(to.Format("2006-01-02")), dur(to.Sub(in.Now)),
 		sDim.Render("estimate: "+in.Basis+parens(strings.Join(by, ", "))+", no capacity limit")))
-	return lines
+	return lines, acts
 }
 
 func (d *data) cfdPanel(w int) []string {
@@ -260,11 +262,12 @@ func (d *data) timesPanel(w int) []string {
 	return lines
 }
 
-func (d *data) agingPanel(w int) []string {
+func (d *data) agingPanel(w int) ([]string, []string) {
 	in := d.insights()
 	if len(in.Aging) == 0 {
-		return []string{sDim.Render("nothing in progress")}
+		return []string{sDim.Render("nothing in progress")}, nil
 	}
+	var acts []string
 	ref := in.Cycle
 	if ref.N == 0 {
 		ref = in.Lead
@@ -289,15 +292,17 @@ func (d *data) agingPanel(w int) []string {
 		case ref.N > 0 && age > ref.P50:
 			st = sWarn
 		}
-		lines = append(lines, fmt.Sprintf("%s %-*s %s %4s %s", statusMark(a.T.Status), idW, a.T.ID, hbar(float64(age), float64(top), barW, st), dur(age), sDim.Render("@"+a.T.Assignee)))
+		lines = append(lines, fmt.Sprintf("%s %s%s %s %4s %s", statusMark(a.T.Status), sLink.Render(a.T.ID), strings.Repeat(" ", idW-len(a.T.ID)), hbar(float64(age), float64(top), barW, st), dur(age), sDim.Render("@"+a.T.Assignee)))
+		acts = append(acts, "t:"+a.T.ID)
 	}
 	if ref.N > 0 {
 		lines = append(lines, sDim.Render(fmt.Sprintf("green < p50 %s · yellow < p85 %s · red beyond", dur(ref.P50), dur(ref.P85))))
 	}
-	return lines
+	return lines, acts
 }
 
-func (d *data) mixPanel(w int) []string {
+func (d *data) mixPanel(w int) ([]string, []string) {
+	var acts []string // filters a tap applies to the board, aligned with lines
 	a := d.a
 	type kv struct {
 		k    string
@@ -323,6 +328,7 @@ func (d *data) mixPanel(w int) []string {
 	barW := max(5, w-22)
 	var lines []string
 	lines = append(lines, sHead.Render("workload")+" "+legend(cWarn, "in progress", cReview, "review"))
+	acts = append(acts, "")
 	top := 1
 	for _, p := range people {
 		top = max(top, p.n+p.m)
@@ -334,6 +340,11 @@ func (d *data) mixPanel(w int) []string {
 			nW = bw * p.n / (p.n + p.m)
 		}
 		lines = append(lines, fmt.Sprintf("%-14s %s%s %d", ansi.Truncate(p.k, 14, "…"), sWarn.Render(strings.Repeat("█", nW)), sReview.Render(strings.Repeat("█", bw-nW)), p.n+p.m))
+		act := ""
+		if p.k != "(nobody)" && !strings.Contains(p.k, " ") {
+			act = "f:@" + p.k
+		}
+		acts = append(acts, act)
 	}
 	open := func(key func(*ticket.Ticket) []string) []kv {
 		counts := map[string]int{}
@@ -351,22 +362,24 @@ func (d *data) mixPanel(w int) []string {
 		slices.SortFunc(out, func(x, y kv) int { return cmp.Or(cmp.Compare(y.n, x.n), cmp.Compare(x.k, y.k)) })
 		return out
 	}
-	section := func(name string, rows []kv, limit int) {
+	section := func(name string, rows []kv, limit int, filter func(string) string) {
 		lines = append(lines, sHead.Render(name))
+		acts = append(acts, "")
 		top := 1
 		for _, r := range rows {
 			top = max(top, r.n)
 		}
 		for _, r := range rows[:min(limit, len(rows))] {
 			lines = append(lines, fmt.Sprintf("%-14s %s %d", ansi.Truncate(r.k, 14, "…"), hbar(float64(r.n), float64(top), barW, sAccent), r.n))
+			acts = append(acts, "f:"+filter(r.k))
 		}
 	}
 	prios := open(func(t *ticket.Ticket) []string { return []string{t.PriorityLabel()} })
 	slices.SortFunc(prios, func(x, y kv) int { return cmp.Compare(x.k, y.k) })
-	section("open by priority", prios, 5)
-	section("open by type", open(func(t *ticket.Ticket) []string { return []string{t.Type} }), 5)
-	section("open by label", open(func(t *ticket.Ticket) []string { return t.Labels }), 6)
-	return lines
+	section("open by priority", prios, 5, strings.ToLower)
+	section("open by type", open(func(t *ticket.Ticket) []string { return []string{t.Type} }), 5, func(k string) string { return "type:" + k })
+	section("open by label", open(func(t *ticket.Ticket) []string { return t.Labels }), 6, func(k string) string { return "#" + k })
+	return lines, acts
 }
 
 // flowLine is the one-line summary at the top of the page.
@@ -377,39 +390,81 @@ func (d *data) flowLine() string {
 		in.Reopened, in.Rejected, len(d.a.Active)+len(d.a.Review))
 }
 
-// insightsLines renders the whole page for width w.
-func (d *data) insightsLines(w int) []string {
+// itarget is a tappable part of the Insights page: a line of it, between two columns. act
+// is "t:<id>" (open the ticket) or "f:<filter>" (show the board filtered).
+type itarget struct {
+	line, x0, x1 int
+	act          string
+}
+
+// plain adapts a panel without tappable lines.
+func plain(f func(int) []string) func(int) ([]string, []string) {
+	return func(w int) ([]string, []string) { return f(w), nil }
+}
+
+// insightsLines renders the whole page for width w, with what can be tapped on it.
+func (d *data) insightsLines(w int) ([]string, []itarget) {
 	type p struct {
 		title string
-		lines func(int) []string
+		lines func(int) ([]string, []string)
 	}
-	burn := p{"Burn-down · remaining work per day", d.burndownPanel}
-	thru := p{"Throughput · per week", d.throughputPanel}
-	gantt := p{"Critical path · forecast", d.ganttPanel}
-	cfd := p{"Cumulative flow", d.cfdPanel}
-	times := p{"Lead & cycle time", d.timesPanel}
-	aging := p{"Aging work in progress", d.agingPanel}
-	mix := p{"Workload & open mix", d.mixPanel}
+	burn := p{"Burn-down · remaining work per day", plain(d.burndownPanel)}
+	thru := p{"Throughput · per week", plain(d.throughputPanel)}
+	gantt := p{"Critical path · forecast · tap a ticket", d.ganttPanel}
+	cfd := p{"Cumulative flow", plain(d.cfdPanel)}
+	times := p{"Lead & cycle time", plain(d.timesPanel)}
+	aging := p{"Aging work in progress · tap a ticket", d.agingPanel}
+	mix := p{"Workload & open mix · tap to filter", d.mixPanel}
 	out := strings.Split(ansi.Wrap(d.flowLine(), w, " "), "\n")
-	render := func(x p, width int) string { return panelBox(x.title, x.lines(width-2), width, 0) }
+	var targets []itarget
+	// a box draws its top border and title above the panel's lines
+	mark := func(base, x0, x1 int, acts []string) {
+		for i, a := range acts {
+			if a != "" {
+				targets = append(targets, itarget{line: base + 2 + i, x0: x0, x1: x1, act: a})
+			}
+		}
+	}
 	if w < 120 {
 		for _, x := range []p{burn, gantt, aging, thru, times, cfd, mix} {
-			out = append(out, strings.Split(render(x, w), "\n")...)
+			ls, acts := x.lines(w - 2)
+			mark(len(out), 0, w, acts)
+			out = append(out, strings.Split(panelBox(x.title, ls, w, 0), "\n")...)
 		}
-		return out
+		return out, targets
 	}
 	left := w / 2
 	for _, row := range [][]p{{burn, thru}, {gantt}, {cfd, times}, {aging, mix}} {
 		if len(row) == 1 {
-			out = append(out, strings.Split(render(row[0], w), "\n")...)
+			ls, acts := row[0].lines(w - 2)
+			mark(len(out), 0, w, acts)
+			out = append(out, strings.Split(panelBox(row[0].title, ls, w, 0), "\n")...)
 			continue
 		}
-		la, lb := row[0].lines(left-2), row[1].lines(w-left-2)
+		la, aa := row[0].lines(left - 2)
+		lb, ab := row[1].lines(w - left - 2)
+		mark(len(out), 0, left, aa)
+		mark(len(out), left, w, ab)
 		h := max(len(la), len(lb))
 		a, b := panelBox(row[0].title, la, left, h), panelBox(row[1].title, lb, w-left, h)
 		out = append(out, strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, a, b), "\n")...)
 	}
-	return out
+	return out, targets
+}
+
+// insightsTap acts on a tap at screen position x, y of the Insights page.
+func (m *model) insightsTap(x, y int) {
+	for _, t := range m.insTargets {
+		if y == t.line && x >= t.x0 && x < t.x1 {
+			act := t.act[2:]
+			if strings.HasPrefix(t.act, "t:") {
+				m.show(act)
+				return
+			}
+			m.insights, m.filter = false, act // the board, filtered
+			return
+		}
+	}
 }
 
 func (m *model) insightsView() string {
@@ -418,13 +473,20 @@ func (m *model) insightsView() string {
 		head = m.d.compactHeader(m.w)
 	}
 	headH := lipgloss.Height(head)
-	lines := m.d.insightsLines(m.w)
+	lines, targets := m.d.insightsLines(m.w)
 	view := max(m.h-headH-1, 1)
 	m.insOff = max(0, min(m.insOff, len(lines)-view))
 	end := min(len(lines), m.insOff+view)
+	m.insTargets = m.insTargets[:0]
+	for _, t := range targets { // to screen lines
+		if t.line >= m.insOff && t.line < end {
+			t.line += headH - m.insOff
+			m.insTargets = append(m.insTargets, t)
+		}
+	}
 	body := strings.Join(lines[m.insOff:end], "\n") + strings.Repeat("\n", view-(end-m.insOff))
 	foot := m.buttonBar(headH+view, []string{"◀ board", "▲", "▼"}, []tea.KeyMsg{runeKey('i'), {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}},
-		fmt.Sprintf("insights · %d-%d/%d", m.insOff+1, end, len(lines)))
+		fmt.Sprintf("insights · %d-%d/%d · tap a ticket to open it, a person, type or label to filter", m.insOff+1, end, len(lines)))
 	return head + "\n" + body + "\n" + foot
 }
 

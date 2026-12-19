@@ -28,6 +28,12 @@ func badge(st ticket.Status) string {
 	return sBlack.Background(bg).Render(" " + strings.ToUpper(strings.ReplaceAll(string(st), "_", " ")) + " ")
 }
 
+// idBadge is the ticket id at the top of its page, on a bright background, so the eye finds
+// it before the status next to it.
+func idBadge(id string) string {
+	return sBlack.Background(cAccent).Render(" " + id + " ")
+}
+
 // section is a full-width rule with a title: "── Depends on (2) ─────".
 func section(title string, width int) string {
 	t := "── " + title + " "
@@ -103,6 +109,9 @@ func markdown(text string, width int, indent string) []string {
 
 var sAccent = lipgloss.NewStyle().Foreground(cAccent)
 
+// sLink marks text that opens something when tapped.
+var sLink = lipgloss.NewStyle().Foreground(cAccent).Underline(true)
+
 // link marks a detail line that opens a ticket when tapped.
 type link struct {
 	line int
@@ -128,7 +137,7 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 	if t.Scope != "" {
 		scope = "  " + sScope.Faint(false).Render("◇"+t.Scope)
 	}
-	add(ansi.Truncate(sHead.Render(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+t.Type)+scope, w, "…"))
+	add(ansi.Truncate(idBadge(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+t.Type)+scope, w, "…"))
 	add(wrapIndent(sBold.Render(t.Title), w, "", "")...)
 	if len(t.Labels) > 0 {
 		var ls []string

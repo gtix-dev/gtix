@@ -425,7 +425,7 @@ func TestInsightsPageFitsAndIsReachable(t *testing.T) {
 				t.Errorf("%v: line %d is %d wide: %q", size, i, w, ansi.Strip(l))
 			}
 		}
-		all := ansi.Strip(strings.Join(m.d.insightsLines(size[0]), "\n"))
+		all := ansi.Strip(strings.Join(first(m.d.insightsLines(size[0])), "\n"))
 		for _, want := range []string{"Burn-down", "Throughput", "Critical path · forecast", "Cumulative flow", "Lead & cycle time", "Aging work in progress", "Workload"} {
 			if !strings.Contains(all, want) {
 				t.Errorf("%v: page lacks %q", size, want)
@@ -442,7 +442,7 @@ func TestInsightsPageFitsAndIsReachable(t *testing.T) {
 		}
 		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("G")})
 		m.View()
-		if m.insOff == 0 && len(m.d.insightsLines(size[0])) > size[1] {
+		if m.insOff == 0 && len(first(m.d.insightsLines(size[0]))) > size[1] {
 			t.Errorf("%v: G did not scroll", size)
 		}
 		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -618,7 +618,7 @@ func TestForecastFitsLongIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []int{46, 98, 198} {
-		for _, l := range append(d.ganttPanel(w), d.agingPanel(w)...) {
+		for _, l := range append(first(d.ganttPanel(w)), first(d.agingPanel(w))...) {
 			if strings.Contains(l, "rp-") && lipgloss.Width(l) > w { // chart rows; the legend is cut by the frame
 				t.Errorf("width %d: %d wide: %q", w, lipgloss.Width(l), ansi.Strip(l))
 			}
@@ -709,5 +709,61 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	header := strings.SplitN(ansi.Strip(m.View()), "\n", 2)[0]
 	if !strings.Contains(header, "◇ f2 · 2 of 8 · viewing, branch: all tickets") || strings.Contains(header, "(unscoped)") {
 		t.Fatalf("header: %s", header)
+	}
+}
+
+func first[A, B any](a A, _ B) A { return a }
+
+// The Insights page leads on: a ticket in the forecast or the aging chart opens it, a person,
+// type or label of the workload panel filters the board.
+func TestInsightsTapsOpenTicketsAndFilterTheBoard(t *testing.T) {
+	s := fixture(t)
+	c, err := s.Get("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Assignee = "agent-1"
+	if err := s.Mutate("assign", func() error { return s.Put(c) }); err != nil {
+		t.Fatal(err)
+	}
+	m := newModel(s, Options{Interval: time.Hour})
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 120})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	tap := func(text string, dx int) {
+		x, y := at(t, m.View(), text)
+		m.Update(tea.MouseMsg{X: x + dx, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	}
+	tap("Third step", 0) // its row in the critical path forecast
+	if m.detail != "c" {
+		t.Fatalf("tapping a forecast row opened %q", m.detail)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.detail != "" || !m.insights {
+		t.Fatalf("back must return to the Insights page: detail %q insights %v", m.detail, m.insights)
+	}
+	tap("││agent-1", 2) // the workload row in the right column, not the aging chart's @agent-1
+	if m.insights || m.filter != "@agent-1" {
+		t.Fatalf("tapping a person: insights %v filter %q", m.insights, m.filter)
+	}
+	board := ansi.Strip(m.View())
+	// the ready ticket "a" is not agent-1's; the critical path shows the whole chain anyway
+	if !strings.Contains(board, "c Third step 0s @agent-1") || !strings.Contains(board, "nothing ready") {
+		t.Fatalf("the board is not filtered to agent-1:\n%s", board)
+	}
+}
+
+func TestFilterWords(t *testing.T) {
+	tk := &ticket.Ticket{ID: "gt-1", Title: "Fix the UI parser", Type: "bug", Priority: 1, Assignee: "Ada", Labels: []string{"perf", "ui"}}
+	for f, want := range map[string]bool{
+		"": true, "parser": true, "fix parser": true, "nothing": false,
+		"@ada": true, "@ad": false, "#ui": true, "#u": false, "type:bug": true, "type:task": false,
+		"p1": true, "p2": false, "@ada #perf p1 parser": true, "@ada #perf p2": false,
+	} {
+		if got := match(tk, f); got != want {
+			t.Errorf("match(%q) = %v, want %v", f, got, want)
+		}
 	}
 }
