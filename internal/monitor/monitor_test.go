@@ -694,3 +694,20 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 		t.Fatalf("tapping (unscoped) must view the unscoped tickets:\n%s", ansi.Strip(m.View()))
 	}
 }
+
+func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
+	s := scoped(t)
+	o := Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound" }}
+	m := newModel(s, o)
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
+	f2 := "f2"
+	m.pickScope(&f2)
+	header := strings.SplitN(ansi.Strip(m.View()), "\n", 2)[0]
+	if !strings.Contains(header, "◇ f2 · 2 of 8 · viewing, branch: all tickets") || strings.Contains(header, "(unscoped)") {
+		t.Fatalf("header: %s", header)
+	}
+}

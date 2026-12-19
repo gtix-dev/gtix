@@ -431,7 +431,11 @@ func (d *data) scopeLabel(short bool) string {
 		}
 		viewing := ""
 		if d.how == "picked" {
-			viewing = " · viewing, branch ◇" + ticket.ScopeTitle(d.branchScope)
+			// an unbound branch shows every ticket; "(unscoped)" would name the tickets without a scope
+			viewing = " · viewing, branch: all tickets"
+			if d.branchScope != "" {
+				viewing = " · viewing, branch ◇" + ticket.ScopeTitle(d.branchScope)
+			}
 		}
 		return sScope.Faint(false).Bold(true).Render("◇ "+name) + sDim.Render(fmt.Sprintf(" · %d of %d%s · a: all", d.a.Total, d.full.Total, viewing))
 	case v.Scope != "":

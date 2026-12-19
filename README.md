@@ -4,55 +4,11 @@ A git-distributed ticket tracker for humans and AI agents, with a live terminal 
 It is a mix of two small tools: the plain-file format of `tk` (one markdown file per ticket)
 and the agent workflow of `td` (review, handoffs, typed logs, actors and branches).
 
-```text
-gtix lumen · branch gtix  ◇ no scope · gtix scope <name>  no remote                                             12:30:05
-○ open 15  ● in progress 4  ◎ in review 2  ✓ closed 21   ▶ ready 6  ⟵ blocked 6   ██████████░░░░░░░░░░ 50%
-╭──────────────────────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│Ready (6) · ▶ next                                        ││Scopes (3) · enter view · b bind branch                   │
-│▶ P1 ○ lm-4fd0653c4f Cancel running queries unblocks 1    ││  ingest     ████░░  69% ○2 ●1 ◎1 ✓9 ▶1 · 5h              │
-│  P2 ○ lm-b03592806e Result cache for repeated queries    ││  search     ██░░░░  42% ○9 ●2 ◎1 ✓9 ▶5 · ⟵3 · 8h         │
-│  P3 ○ lm-9a5a73541e Drop duplicate lines after agent res…││  (unscoped) ██░░░░  37% ○4 ●1 ◎0 ✓3 ⟵3 · 24h             │
-│  P3 ○ lm-aab90dfe8c Shareable query links                │╰──────────────────────────────────────────────────────────╯
-│  P3 ○ lm-f7c1380a0d EXPLAIN for queries                  │╭──────────────────────────────────────────────────────────╮
-│  P4 ○ lm-3d09ba4476 Dark mode                            ││Critical path (4)                                         │
-╰──────────────────────────────────────────────────────────╯│ 1. P1 ● lm-9f0d66272a Relevance ranking for free text    │
-╭──────────────────────────────────────────────────────────╮│ 2. P1 ○ lm-98aadb3708 Live tail of matching lines        │
-│In progress (4)                                           ││ 3. P1 ○ lm-5dbc716c46 Load test: 50k lines/s             │
-│P1 ● lm-9f0d66272a Relevance ranking for free text 8h @cl…││ 4. P1 ○ lm-5e9b60f691 Tag v1.0.0                         │
-│P2 ● lm-5671484331 Histogram of matches over time 2d @ada…││most unblocking:                                          │
-│P2 ● lm-71ab8b6afb User guide 41h @lin ⎇ main-docs        ││… +5 more                                                 │
-│P2 ● lm-dd33a084ba Ship cold segments to S3 5h @codex ⎇ i…│╰──────────────────────────────────────────────────────────╯
-╰──────────────────────────────────────────────────────────╯╭──────────────────────────────────────────────────────────╮
-╭──────────────────────────────────────────────────────────╮│Blocked (6)                                               │
-│In review (2)                                             ││P0 ○ lm-174b35fe93 OOM on wide aggregations ⟵ lm-df785a4e…│
-│P2 ◎ lm-df785a4e53 count/avg/percentile aggregations 36h …││P1 ○ lm-98aadb3708 Live tail of matching lines ⟵ lm-9f0d6…│
-│P2 ◎ lm-ba1e095825 Join multi-line stack traces 24h @clau…││P1 ○ lm-5dbc716c46 Load test: 50k lines/s ⟵ lm-98aadb3708…│
-╰──────────────────────────────────────────────────────────╯│P1 ○ lm-5e9b60f691 Tag v1.0.0 ⟵ lm-5dbc716c46 lm-2b8380dc…│
-                                                            │P2 ● lm-5671484331 Histogram of matches over time ⟵ lm-df…│
-                                                            │P2 ○ lm-2b8380dc84 Helm chart ⟵ lm-dd33a084ba             │
-                                                            ╰──────────────────────────────────────────────────────────╯
-                                                            ╭──────────────────────────────────────────────────────────╮
-                                                            │Epics (4)                                                 │
-                                                            │███████░░░  72% 8/11 ●1 ◎1 lm-ae71c140cc Ingest pipeline  │
-                                                            │█████░░░░░  50% 6/12 ●1 ◎1 lm-6479751b88 Query engine     │
-                                                            │███░░░░░░░  33% 2/6 ●1 lm-c31a470325 Release 1.0          │
-                                                            │█████░░░░░  50% 3/6 ●1 lm-0bf9666b8a Web UI               │
-                                                            ╰──────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│Activity                                                                                                              │
-│  5h lm-dd33a084ba @codex handoff done 1 · remaining 2 · decisions 1 · uncertain 1                                    │
-│  8h lm-9f0d66272a @claude handoff done 2 · remaining 2 · decisions 1 · uncertain 0                                   │
-│ 16h lm-dd33a084ba @codex progress multipart for segments over 64 MB                                                  │
-│ 20h lm-9f0d66272a @claude progress benchmark: p95 38 ms on 2 GB                                                      │
-│ 24h lm-0612bcf5b1 @claude review approved                                                                            │
-│ 24h lm-0612bcf5b1 @claude status in_review → closed                                                                  │
-│… +44 more                                                                                                            │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tap: open · wheel: scroll · tab/j/k/enter
-```
+![gtix mon: a scoped board, a ticket with its handoff, another team's scope and the insights charts](docs/demo.gif)
 
-<sub>`gtix mon` on a fictional project, 120 columns. Colors, mouse and touch in the real terminal;
-on narrow screens and phones it switches to tabs and cards.</sub>
+<sub>`gtix mon` on a fictional project: bind a branch to a scope, pick the next ticket, open the
+board, look at another team, then the insights. Mouse and touch work too; narrow screens and
+phones get tabs and cards.</sub>
 
 ## Why another one
 
@@ -200,81 +156,6 @@ charts drawn from the ticket history: the creation and close times plus every lo
 change. On wide terminals (≥120 columns) the panels sit in two columns.
 `gtix mon --once --width 200 --height 54 --focus insights` prints it.
 
-```text
-gtix lumen · branch gtix  ◇ no scope · gtix scope <name>  no remote                                             12:30:05
-○ open 15  ● in progress 4  ◎ in review 2  ✓ closed 21   ▶ ready 6  ⟵ blocked 6   ██████████░░░░░░░░░░ 50%
-7d 7 closed 4 created · 30d 16 closed 30 created · reopened 0 · rejected 0 (30d) · WIP 6
-╭──────────────────────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│Burn-down · remaining work per day                        ││Throughput · per week                                     │
-│24┤                                            ▃███▅▅▅▅▃  ││10┤                                                █      │
-│  ┤                                          ▃▅███████████││  ┤                                                █      │
-│  ┤                                       ▃▅██████████████││  ┤                                    ▅     ▅  ▅  █      │
-│  ┤                                    ▃▅█████████████████││  ┤                                    █  ▆  █  █  █      │
-│  ┤                                ▃ ▅████████████████████││  ┤                                    █  █▂ █▂ █  ██  █  │
-│  ┤                     ▃▃▃   ▅▅██████████████████████████││  ┤                                    █▃ ██ ██ █  ██ ▃█  │
-│  ┤              ▃▃▅ ▃████████████████████████████████████││  ┤                                 ▅  ██ ██ ██ █  ██ ██  │
-│ 0┤             ▅█████████████████████████████████████████││ 0┤                                 █  ██ ██ ██ █  ██ ██  │
-│   10-26                    11-22                    today││   08-17                                           this wk│
-│21 remaining · 14d 14 created 10 closed · backlog grows 0…││■ created  ■ closed · 4-week avg 6.8 created, 3.5 closed …│
-╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│Critical path · forecast                                                                                              │
-│● lm-9f0d66272a Relevance ranking for free …       ▓▓▓▓▓▓▓██████████                                                  │
-│○ lm-98aadb3708 Live tail of matching lines               │        ██████████████████                                 │
-│○ lm-5dbc716c46 Load test: 50k lines/s                    │                         █████████████████                 │
-│○ lm-5e9b60f691 Tag v1.0.0                                │                                         ██████████████████│
-│◎ lm-df785a4e53 count/avg/percentile aggreg… ▓▓▓▓▓▓▓▓▓▓▓▓▓█████                                                       │
-│◎ lm-ba1e095825 Join multi-line stack traces     ▓▓▓▓▓▓▓▓▓████████                                                    │
-│● lm-5671484331 Histogram of matches over t…        ▓▓▓▓▓▓███████████                                                 │
-│● lm-dd33a084ba Ship cold segments to S3             ▓▓▓▓▓█████████████                                               │
-│● lm-71ab8b6afb User guide                            ▓▓▓▓██████████████                                              │
-│○ lm-4fd0653c4f Cancel running queries                    █████████████████                                           │
-│○ lm-9a5a73541e Drop duplicate lines after …              █████████████████                                           │
-│○ lm-174b35fe93 OOM on wide aggregations                  │   █████████████████                                       │
-│○ lm-2b8380dc84 Helm chart                                │           █████████████████                               │
-│                                             12-13       now                                                     01-16│
-│█ critical chain (sets the finish) · earliest finish 2027-01-16 (28d) · estimate: median lead time per type (task 7d)…│
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│Cumulative flow                                           ││Lead & cycle time                                         │
-│42┤                                                ▄▄█████││lead  p50 7d  p85 18d  p95 21d  n=21                      │
-│  ┤                                             ▄█████████││cycle p50 3d  p85 6d  p95 7d  n=21                        │
-│  ┤                                          ▄▄███████████││review p50 23h  p85 27h  p95 33h  n=21                    │
-│  ┤                                       ▄▄███████████▄▄▄││                                                          │
-│  ┤                                   ▄▄████████████████▄▄││< 1d                                                 0    │
-│  ┤                              ▄▄▄████████████▄▄▄█▄▄▄███││1–3d                                                 0    │
-│  ┤                           ▄███████████████████▄███████││3–7d  ██████████████████████████████████████████████ 10   │
-│  ┤                     ▄▄▄███▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄█████████████││1–2w  █████████████▊                                 3    │
-│  ┤                 ▄▄█▄▄▄▄▄▄▄▄███████████████████████████││2–4w  ████████████████████████████████████▊          8    │
-│ 0┤             ▄██▄▄▄▄▄██████████████████████████████████││> 4w                                                 0    │
-│   10-26                                             today││lead time of closed tickets · cycle starts at the first i…│
-│■ done in window  ■ review  ■ in progress  ■ open         ││                                                          │
-╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────╮╭──────────────────────────────────────────────────────────╮
-│Aging work in progress                                    ││Workload & open mix                                       │
-│◎ lm-df785a4e53 ████████████████   6d @lin                ││workload ■ in progress  ■ review                          │
-│◎ lm-ba1e095825 ███████████        4d @claude             ││claude         ████████████████████████████████████ 2     │
-│● lm-9f0d66272a ████████▍          3d @claude             ││lin            ████████████████████████████████████ 2     │
-│● lm-5671484331 ███████▌           2d @ada                ││ada            ██████████████████ 1                       │
-│● lm-dd33a084ba █████▎             2d @codex              ││codex          ██████████████████ 1                       │
-│● lm-71ab8b6afb ████▍             41h @lin                ││open by priority                                          │
-│green < p50 3d · yellow < p85 6d · red beyond             ││P0             ████▌                                1     │
-│                                                          ││P1             ████████████████████████████████████ 8     │
-│                                                          ││P2             ████████████████████████████████████ 8     │
-│                                                          ││P3             █████████████▌                       3     │
-│                                                          ││P4             ████▌                                1     │
-│                                                          ││open by type                                              │
-│                                                          ││task           ████████████████████████████████████ 13    │
-│                                                          ││epic           ███████████▏                         4     │
-│                                                          ││chore          ████████▎                            3     │
-│                                                          ││bug            ██▊                                  1     │
-│                                                          ││open by label                                             │
-│                                                          ││ui             ████████████████████████████████████ 3     │
-│                                                          ││docs           ████████████                         1     │
-╰──────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────╯
-[◀ board] [▲] [▼] insights · 1-69/69
-```
-
 | Chart                  | Shows |
 |------------------------|-------|
 | Burn-down              | unfinished tickets at the end of each of the last 90 days, and when the backlog empties at the net closing rate of the last 14 days |
@@ -340,6 +221,7 @@ internal/render     terminal text shared by the CLI and the monitor
 internal/monitor    Bubble Tea dashboard and --once snapshot
 internal/cli        cobra commands
 site                gtix.dev pages (go-import tags), published by the pages workflow
+docs                demo.gif for this README (recorded with asciinema, rendered with agg)
 ```
 
 Dependencies: cobra, yaml.v3, Charm's bubbletea and lipgloss (and their transitive modules).
