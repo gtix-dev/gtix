@@ -931,8 +931,15 @@ func TestMonitorActions(t *testing.T) {
 	if m.ask != nil || !strings.Contains(m.note, "cannot approve") {
 		t.Fatalf("approved work in progress: %q", m.note)
 	}
+	m.o.Act = func(args ...string) (string, error) {
+		ran = append(ran, args)
+		return "P2 c [in_review] Third step\ngtix: note: c: linked commit 0123456789ab is not on the current branch (main)\n", nil
+	}
 	keys("R")
 	enter()
+	if !strings.Contains(m.note, "is not on the current branch") {
+		t.Fatalf("the command's note was dropped: %q", m.note)
+	}
 	if strings.Join(ran[len(ran)-1], " ") != "review c" {
 		t.Fatalf("ran %v", ran)
 	}

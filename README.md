@@ -58,7 +58,7 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 2. priority, raised to the highest priority of the work waiting on it: a P4 that a P1
    depends on ranks as P1 (and is warned about: raise it or drop the dependency)
 3. work of an epic or parent in progress before new work
-4. the earlier milestone, from labels like `m1` or `iceberg-m2`
+4. the earlier milestone, from labels like `m1` or `lumen-m2`
 5. how many tickets finishing it unblocks, then age
 
 `next` says when a ticket was ranked up or is only there because nothing else is ready.

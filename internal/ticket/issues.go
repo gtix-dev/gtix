@@ -75,8 +75,7 @@ func (a *Analysis) takeUp(t *Ticket) string {
 			return false
 		})
 	}
-	keep := slices.DeleteFunc(slices.Clone(at.Labels), func(l string) bool { return IsLater(&Ticket{Labels: []string{l}}) })
-	return cmdLine("update", at.ID, "-l", strings.Join(keep, ","))
+	return cmdLine("undefer", at.ID, "-r", "<why it is wanted now>")
 }
 
 // cycleIssue describes a ticket in a dependency cycle: dropping one of its dependencies on

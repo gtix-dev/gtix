@@ -131,11 +131,11 @@ func TestCheckListsIssuesWithFixes(t *testing.T) {
 			fix = is.Fixes[0]
 		}
 	}
-	if fix != "gtix.dev update "+p4+" -l x" {
+	if fix != "gtix.dev undefer "+p4+` -r "<why it is wanted now>"` {
 		t.Fatalf("take-up fix = %q", fix)
 	}
 	gtix(t, dir, "reopen", epic)
-	gtix(t, dir, strings.Fields(fix)[1:]...)
+	gtix(t, dir, "undefer", p4, "-r", "wanted now")
 	gtix(t, dir, "dep", "rm", p1, p4)
 	if out, _, err := gtixErr(t, dir, "check"); err != nil || !strings.Contains(out, "no issues") {
 		t.Fatalf("after the fixes: %v\n%s", err, out)

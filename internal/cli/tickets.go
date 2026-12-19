@@ -230,9 +230,19 @@ func updateCmd() *cobra.Command {
 one commit; if it fails for any of them, none is changed. --log adds the same log entry
 (a decision) to each, e.g. why they were moved:
 
-  gtix.dev update --parent td-1a2b3c --log "moved under the reader epic" td-111111 td-222222`,
+  gtix.dev update --parent gt-1a2b3c --log "moved under the reader epic" gt-111111 gt-222222`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
+			if len(args) > 1 && c.Flags().Changed("title") {
+				return errors.New("--title with several tickets would give them all the same title")
+			}
+			if c.Flags().Changed("description") && f.desc == "-" { // once, for every ticket
+				d, err := readStdin()
+				if err != nil {
+					return err
+				}
+				f.desc = d
+			}
 			s, err := open()
 			if err != nil {
 				return err

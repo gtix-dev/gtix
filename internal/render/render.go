@@ -104,10 +104,7 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 			items []string
 		}{{"done", h.Handoff.Done}, {"remaining", h.Handoff.Remaining}, {"decisions", h.Handoff.Decisions}, {"uncertain", h.Handoff.Uncertain}} {
 			for _, it := range sec.items {
-				lines := wrap(it, max(30, width-12))
-				if !o.Full && len(lines) > entryLines {
-					lines = append(lines[:entryLines-1], fmt.Sprintf("… %d more lines (show %s --full)", len(lines)-entryLines+1, t.ID))
-				}
+				lines := wrap(it, max(30, width-12)) // whole: it is what the next session reads
 				for i, l := range lines {
 					name := sec.name
 					if i > 0 {

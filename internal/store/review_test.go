@@ -396,10 +396,10 @@ func TestOversizedTicketsAndOrphanLogs(t *testing.T) {
 // it do not make a dead claim look alive.
 func TestLastActivityIsTheAssignees(t *testing.T) {
 	day := func(n int) time.Time { return time.Date(2026, 12, n, 0, 0, 0, 0, time.UTC) }
-	tk := &ticket.Ticket{ID: "gt-1", Status: ticket.InProgress, Assignee: "ses_1", Updated: day(17)}
+	tk := &ticket.Ticket{ID: "gt-1", Status: ticket.InProgress, Assignee: "agent-1", Updated: day(17)}
 	sn := &Snapshot{Tickets: []*ticket.Ticket{tk}, Logs: map[string][]ticket.Entry{"gt-1": {
-		{TS: day(1), Actor: "ses_1", Kind: ticket.KindStatus, To: ticket.InProgress},
-		{TS: day(2), Actor: "ses_1", Kind: "progress"},
+		{TS: day(1), Actor: "agent-1", Kind: ticket.KindStatus, To: ticket.InProgress},
+		{TS: day(2), Actor: "agent-1", Kind: "progress"},
 		{TS: day(17), Actor: "cleanup-agent", Kind: ticket.KindUpdate},
 	}}}
 	if got := sn.LastActivity()["gt-1"]; !got.Equal(day(2)) {

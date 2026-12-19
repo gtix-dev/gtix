@@ -16,7 +16,7 @@ import (
 const (
 	agentsStart   = "<!-- gtix-agent-instructions:start -->"
 	agentsEnd     = "<!-- gtix-agent-instructions:end -->"
-	agentsVersion = "<!-- gtix-agent-instructions:version=2 -->"
+	agentsVersion = "<!-- gtix-agent-instructions:version=3 -->"
 )
 
 const agentsText = `## Working with gtix

@@ -27,24 +27,25 @@ func linkCmd() *cobra.Command {
 a branch, HEAD), a pull request (#123, owner/repo#123) or a URL. show lists them; approve
 warns when a linked commit is not on the current branch yet.
 
-  gtix.dev link td-1a2b3c HEAD '#6283'`,
+  gtix.dev link gt-1a2b3c HEAD '#42'`,
 		Args: cobra.MinimumNArgs(2),
 		RunE: func(c *cobra.Command, args []string) error {
 			var refs []string
 			for _, r := range args[1:] {
 				r = strings.TrimSpace(r)
+				sha, err := store.ResolveCommit(r)
 				switch {
-				case prRef.MatchString(r):
-					if !strings.ContainsAny(r[:1], "#!") && !strings.Contains(r, "/") {
-						r = "#" + r
+				case strings.HasPrefix(r, "#") || strings.HasPrefix(r, "!") || strings.Contains(r, "#"):
+					if !prRef.MatchString(r) {
+						return fmt.Errorf("%q is not a pull request (#123, owner/repo#123)", r)
 					}
+				case err == nil: // a commit, also when it is all digits
+					r = sha
+				case prRef.MatchString(r):
+					r = "#" + r
 				case urlRef.MatchString(r):
 				default:
-					sha, err := store.ResolveCommit(r)
-					if err != nil {
-						return err
-					}
-					r = sha
+					return err
 				}
 				refs = append(refs, ticket.Clean(r, false))
 			}

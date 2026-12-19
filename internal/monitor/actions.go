@@ -158,7 +158,13 @@ func (m *model) done(msg actDoneMsg) {
 		if t := m.d.full.ByID[msg.id]; t != nil {
 			st = " → " + strings.ReplaceAll(string(t.Status), "_", " ")
 		}
-		m.flash(sOK.Render(fmt.Sprintf("%s %s%s · local until sync", pastTense(msg.verb), msg.id, st)))
+		note := sOK.Render(fmt.Sprintf("%s %s%s · local until sync", pastTense(msg.verb), msg.id, st))
+		for _, l := range strings.Split(msg.out, "\n") { // what the command noted, e.g. an unmerged commit
+			if n, ok := strings.CutPrefix(strings.TrimSpace(l), "gtix: note: "); ok {
+				note += " · " + sWarn.Render(n)
+			}
+		}
+		m.flash(note)
 	}
 }
 
@@ -207,7 +213,13 @@ func (m *model) actionButtons(t *ticket.Ticket) ([]string, []tea.KeyMsg) {
 // copyCmd puts text on the clipboard of the terminal (OSC 52), which also works over ssh.
 func copyCmd(text string) tea.Cmd {
 	return func() tea.Msg {
-		fmt.Fprintf(os.Stderr, "\x1b]52;c;%s\a", base64.StdEncoding.EncodeToString([]byte(text)))
+		seq := fmt.Sprintf("\x1b]52;c;%s\a", base64.StdEncoding.EncodeToString([]byte(text)))
+		if tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0); err == nil { // the terminal, even when stderr is redirected
+			defer tty.Close()
+			tty.WriteString(seq)
+			return nil
+		}
+		os.Stderr.WriteString(seq)
 		return nil
 	}
 }

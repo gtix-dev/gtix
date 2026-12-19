@@ -46,6 +46,9 @@ func TestAgentFeedback(t *testing.T) {
 		if _, _, err := gtixErr(t, dir, "update", "--parent", epic, a, "nonexistent-zzz"); err == nil {
 			t.Fatal("an unknown id was accepted")
 		}
+		if _, _, err := gtixErr(t, dir, "update", "--title", "same", a, b); err == nil {
+			t.Fatal("one title for several tickets")
+		}
 		if _, _, err := gtixErr(t, dir, "update", "-p", "P9", a, b); err == nil {
 			t.Fatal("a bad value was accepted")
 		}
@@ -79,6 +82,13 @@ func TestAgentFeedback(t *testing.T) {
 					t.Fatalf("%s lacks %q: %v", x["id"], k, x)
 				}
 			}
+		}
+		other := repoWithStore(t) // query output imports as it is
+		file := filepath.Join(t.TempDir(), "q.json")
+		os.WriteFile(file, []byte(js), 0o644)
+		gtix(t, other, "import", file)
+		if back, _ := gtix(t, other, "query", "-A"); back != js {
+			t.Fatalf("round trip changed the tickets:\n%s\n---\n%s", js, back)
 		}
 		js, _ = gtix(t, dir, "blocked", "--json")
 		if strings.TrimSpace(js) != "[]" {

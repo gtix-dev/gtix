@@ -214,7 +214,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 }
 
 // laterLabels put a ticket off: ready ranks it after the work that is wanted now. A label
-// that ends in "-later" counts too (iceberg-later).
+// that ends in "-later" counts too (search-later).
 var laterLabels = []string{"deferred", "optional", "later", "someday", "icebox", "wontfix", "parked"}
 
 // IsLater reports whether a ticket itself carries a "not now" label.
@@ -227,7 +227,7 @@ func IsLater(t *Ticket) bool {
 
 var milestoneLabel = regexp.MustCompile(`(?i)(?:^|[-_])m(\d+)$`)
 
-// Milestone is the number of a milestone label (m1, iceberg-m2), lowest if several, or a
+// Milestone is the number of a milestone label (m1, lumen-m2), lowest if several, or a
 // large number for none.
 func Milestone(t *Ticket) int {
 	best := 1 << 30
