@@ -125,7 +125,8 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		}
 	}
 
-	strayUnder := map[string][]string{} // closed ticket -> the unfinished tickets below it
+	strayUnder := map[string][]string{} // closed ticket -> the unfinished tickets directly below it
+	strayAll := map[string]int{}        // closed ticket -> all unfinished tickets below it
 	for _, t := range sorted {
 		var by []*Ticket
 		for _, d := range t.Deps {
@@ -136,7 +137,10 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		if t.Status != Closed {
 			if above := a.closedAncestor(t); above != nil {
 				a.Strays[t.ID] = true
-				strayUnder[above.ID] = append(strayUnder[above.ID], t.ID)
+				strayAll[above.ID]++
+				if t.Parent == above.ID { // fixing those fixes the ones below them
+					strayUnder[above.ID] = append(strayUnder[above.ID], t.ID)
+				}
 			}
 		}
 		switch {
@@ -161,8 +165,16 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 
 	for _, t := range sorted {
 		if under := strayUnder[t.ID]; len(under) > 0 {
-			is := Issue{Kind: IssueClosedEpic, Tickets: append([]string{t.ID}, under...),
-				Message: fmt.Sprintf("%s is closed with %d unfinished ticket(s) under it: give them a new parent or close them", t.ID, len(under)),
+			what := t.Type
+			if what == "" {
+				what = "ticket"
+			}
+			n := fmt.Sprintf("%d unfinished ticket(s) directly under it", len(under))
+			if more := strayAll[t.ID] - len(under); more > 0 {
+				n += fmt.Sprintf(" (%d more below those)", more)
+			}
+			is := Issue{Kind: IssueClosedParent, Tickets: append([]string{t.ID}, under...),
+				Message: fmt.Sprintf("%s (%s) is closed with %s: give them a new parent or close them", t.ID, what, n),
 				Fixes: []string{cmdLine("reopen", t.ID),
 					cmdLine("close", "<ticket>", "-r", "<why it is no longer needed>"),
 					cmdLine("update", "<ticket>", "--parent", "<open epic>")}}
@@ -170,7 +182,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		}
 	}
 	a.rank(sorted, dependents)
-	// Ready order: work put off, then work left under a closed epic, last; then the effective
+	// Ready order: work put off, then work left under a closed ticket (epic or parent), last; then the effective
 	// priority, work of an epic in progress, the earlier milestone, how much finishing it
 	// unblocks, and age.
 	tier := func(t *Ticket) int {

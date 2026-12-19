@@ -7,6 +7,7 @@ package ticket
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -154,6 +155,7 @@ const (
 	KindHandoff = "handoff"
 	KindReview  = "review"
 	KindUpdate  = "update"
+	KindLink    = "link" // Msg: a commit, PR or URL the work is in
 )
 
 // Entry is one line of a ticket's append-only log.
@@ -168,3 +170,48 @@ type Entry struct {
 	To      Status    `json:"to,omitempty"`
 	Handoff *Handoff  `json:"handoff,omitempty"`
 }
+
+// JSON is a ticket as the --json output gives it: every field, always (lists empty rather
+// than missing, closed_at null while open), so scripts can rely on the keys.
+type JSON struct {
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	Status      Status     `json:"status"`
+	Type        string     `json:"type"`
+	Priority    int        `json:"priority"`
+	Labels      []string   `json:"labels"`
+	Scope       string     `json:"scope"`
+	Parent      string     `json:"parent"`
+	Deps        []string   `json:"deps"`
+	Assignee    string     `json:"assignee"`
+	Reviewer    string     `json:"reviewer"`
+	Branch      string     `json:"branch"`
+	Claim       string     `json:"claim"`
+	Created     time.Time  `json:"created"`
+	Updated     time.Time  `json:"updated"`
+	ClosedAt    *time.Time `json:"closed_at"`
+	Acceptance  string     `json:"acceptance"`
+	Description string     `json:"description"`
+}
+
+// JSON returns the ticket for JSON output.
+func (t *Ticket) JSON() JSON {
+	j := JSON{ID: t.ID, Title: t.Title, Status: t.Status, Type: t.Type, Priority: t.Priority,
+		Labels: t.Labels, Scope: t.Scope, Parent: t.Parent, Deps: t.Deps, Assignee: t.Assignee,
+		Reviewer: t.Reviewer, Branch: t.Branch, Claim: t.Claim, Created: t.Created, Updated: t.Updated,
+		Acceptance: t.Acceptance, Description: t.Description}
+	if j.Labels == nil {
+		j.Labels = []string{}
+	}
+	if j.Deps == nil {
+		j.Deps = []string{}
+	}
+	if !t.ClosedAt.IsZero() {
+		c := t.ClosedAt
+		j.ClosedAt = &c
+	}
+	return j
+}
+
+// MarshalJSON writes every field (see JSON). Embed JSON, not Ticket, to add fields.
+func (t *Ticket) MarshalJSON() ([]byte, error) { return json.Marshal(t.JSON()) }

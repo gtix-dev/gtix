@@ -195,7 +195,7 @@ func (d *data) ganttPanel(w int) ([]string, []string) {
 		if titleW > 0 && putOff && !d.foreign(s.T) {
 			tag := "later "
 			if d.a.Strays[s.T.ID] {
-				tag = "epic closed "
+				tag = "parent closed "
 			}
 			rest := max(0, titleW-1-len(tag))
 			label += " " + sDim.Render(tag+ansi.Truncate(fmt.Sprintf("%-*s", rest, s.T.Title), rest, "…"))

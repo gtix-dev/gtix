@@ -24,7 +24,7 @@ const (
 	IssueMissingDep    = "missing-dep"
 	IssueMissingParent = "missing-parent"
 	IssueStale         = "stale"
-	IssueClosedEpic    = "closed-epic"
+	IssueClosedParent  = "closed-parent"
 	IssueWaitsOnLater  = "waits-on-later"
 	IssuePriority      = "priority-inversion"
 	IssueCycle         = "cycle"
@@ -104,4 +104,52 @@ func issueStale(t *Ticket, idle string) Issue {
 			cmdLine("review", t.ID),
 			cmdLine("log", t.ID, "<progress>"),
 		}}
+}
+
+// Approvable lists the tickets in review whose descendants are all closed, deepest first
+// (approving those can make their parents approvable), then by priority. Waiting counts,
+// for the other tickets in review, their unfinished descendants.
+func (a *Analysis) Approvable() (ready []*Ticket, waiting map[string]int) {
+	kids := map[string][]*Ticket{}
+	for _, t := range a.ByID {
+		if t.Parent != "" {
+			kids[t.Parent] = append(kids[t.Parent], t)
+		}
+	}
+	open := func(id string) int {
+		n, seen, queue := 0, map[string]bool{id: true}, slices.Clone(kids[id])
+		for len(queue) > 0 {
+			k := queue[0]
+			queue = queue[1:]
+			if seen[k.ID] {
+				continue
+			}
+			seen[k.ID] = true
+			if k.Status != Closed {
+				n++
+			}
+			queue = append(queue, kids[k.ID]...)
+		}
+		return n
+	}
+	depth := func(t *Ticket) int {
+		d := 0
+		a.ancestors(t, func(*Ticket) bool { d++; return false })
+		return d
+	}
+	waiting = map[string]int{}
+	for _, t := range a.Review {
+		if n := open(t.ID); n > 0 {
+			waiting[t.ID] = n
+		} else {
+			ready = append(ready, t)
+		}
+	}
+	slices.SortStableFunc(ready, func(x, y *Ticket) int {
+		if dx, dy := depth(x), depth(y); dx != dy {
+			return dy - dx
+		}
+		return byPriority(x, y)
+	})
+	return ready, waiting
 }

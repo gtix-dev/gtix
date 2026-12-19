@@ -213,7 +213,7 @@ func (d *data) panels(filter string) []panel {
 		}
 		switch {
 		case a.Strays[t.ID]:
-			suffix = strings.TrimSpace(suffix + " " + sBad.Render("epic closed"))
+			suffix = strings.TrimSpace(suffix + " " + sBad.Render("parent closed"))
 		case a.Later[t.ID]:
 			suffix = strings.TrimSpace(suffix + " " + sDim.Render("later"))
 		}
@@ -243,7 +243,7 @@ func (d *data) panels(filter string) []panel {
 		case a.Later[t.ID]:
 			mark = " " + sBad.Render("later")
 		case a.Strays[t.ID]:
-			mark = " " + sBad.Render("epic closed")
+			mark = " " + sBad.Render("parent closed")
 		}
 		r := d.trow(t, sDim.Render(fmt.Sprintf("%2d. ", i+1)), d.tag(t)+mark)
 		if d.foreign(t) {
@@ -332,7 +332,7 @@ func (d *data) found(f string) panel {
 		case blocked[t.ID]:
 			where = sBad.Render("blocked")
 		case d.full.Strays[t.ID]:
-			where += " " + sBad.Render("epic closed")
+			where += " " + sBad.Render("parent closed")
 		}
 		p.rows = append(p.rows, d.trow(t, "", where+d.tag(t)))
 	}

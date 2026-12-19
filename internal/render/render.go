@@ -11,8 +11,22 @@ import (
 	"gtix.dev/internal/ticket"
 )
 
+// DetailOpts says how much of the log Detail shows.
+type DetailOpts struct {
+	LogN  int  // newest entries to show, 0 = all
+	Full  bool // whole entries, not cut after a few lines
+	Width int  // wrap width, 0 = 100
+}
+
+// entryLines is how many wrapped lines of one log entry show unless Full.
+const entryLines = 6
+
 // Detail renders a ticket for reading in a terminal.
-func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, logN int) string {
+func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOpts) string {
+	width := o.Width
+	if width <= 0 {
+		width = 100
+	}
 	var b strings.Builder
 	w := func(format string, v ...any) { fmt.Fprintf(&b, format, v...) }
 	w("%s  %s\n", t.ID, t.Title)
@@ -77,6 +91,12 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, logN int) 
 	if t.Acceptance != "" {
 		w("\nAcceptance criteria:\n%s\n", strings.TrimRight(t.Acceptance, "\n"))
 	}
+	if links := Links(log); len(links) > 0 {
+		w("\nLinks:\n")
+		for _, l := range links {
+			w("  %s\n", l)
+		}
+	}
 	if h := LastHandoff(log); h != nil {
 		w("\nLast handoff (%s, %s):\n", h.Actor, h.TS.Local().Format("2006-01-02 15:04"))
 		for _, sec := range []struct {
@@ -84,21 +104,94 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, logN int) 
 			items []string
 		}{{"done", h.Handoff.Done}, {"remaining", h.Handoff.Remaining}, {"decisions", h.Handoff.Decisions}, {"uncertain", h.Handoff.Uncertain}} {
 			for _, it := range sec.items {
-				w("  %-9s %s\n", sec.name, it)
+				lines := wrap(it, max(30, width-12))
+				if !o.Full && len(lines) > entryLines {
+					lines = append(lines[:entryLines-1], fmt.Sprintf("… %d more lines (show %s --full)", len(lines)-entryLines+1, t.ID))
+				}
+				for i, l := range lines {
+					name := sec.name
+					if i > 0 {
+						name = ""
+					}
+					w("  %-9s %s\n", name, l)
+				}
 			}
 		}
 	}
 	if len(log) > 0 {
 		shown := log
-		if logN > 0 && len(shown) > logN {
-			shown = shown[len(shown)-logN:]
+		if o.LogN > 0 && len(shown) > o.LogN {
+			shown = shown[len(shown)-o.LogN:]
 		}
-		w("\nLog (%d of %d):\n", len(shown), len(log))
+		if len(shown) < len(log) {
+			w("\nLog (newest %d of %d; show %s -n 0 for all):\n", len(shown), len(log), t.ID)
+		} else {
+			w("\nLog (%d):\n", len(log))
+		}
+		cut := false
 		for _, e := range shown {
-			w("  %s\n", EntryLine(e, time.Now(), 0))
+			head := fmt.Sprintf("%4s ago  %-10s %-8s ", ticket.Age(time.Since(e.TS)), clip(e.Actor, 10), e.Kind)
+			lines := wrap(EntryMsg(e), max(30, width-2-len([]rune(head))))
+			if !o.Full && len(lines) > entryLines {
+				lines = append(lines[:entryLines-1], fmt.Sprintf("… %d more lines", len(lines)-entryLines+1))
+				cut = true
+			}
+			pad := strings.Repeat(" ", len([]rune(head)))
+			for i, l := range lines {
+				if i == 0 {
+					w("  %s%s\n", head, l)
+				} else {
+					w("  %s%s\n", pad, l)
+				}
+			}
+		}
+		if cut {
+			w("  (long entries are cut: show %s --full)\n", t.ID)
 		}
 	}
 	return b.String()
+}
+
+// Links are the commits, PRs and URLs linked to a ticket (gtix.dev link), oldest first.
+func Links(log []ticket.Entry) []string {
+	var out []string
+	for _, e := range log {
+		if e.Kind == ticket.KindLink && e.Msg != "" && !slices.Contains(out, e.Msg) {
+			out = append(out, e.Msg)
+		}
+	}
+	return out
+}
+
+// wrap breaks text into lines of at most n runes, at spaces where it can.
+func wrap(s string, n int) []string {
+	var out []string
+	for _, para := range strings.Split(s, "\n") {
+		line := ""
+		for _, word := range strings.Fields(para) {
+			for len([]rune(word)) > n { // a word longer than the line
+				if line != "" {
+					out, line = append(out, line), ""
+				}
+				out, word = append(out, string([]rune(word)[:n])), string([]rune(word)[n:])
+			}
+			switch {
+			case line == "":
+				line = word
+			case len([]rune(line))+1+len([]rune(word)) <= n:
+				line += " " + word
+			default:
+				out, line = append(out, line), word
+			}
+		}
+		if line != "" {
+			out = append(out, line)
+		}
+	}
+	if len(out) == 0 {
+		out = []string{""}
+	}
+	return out
 }
 
 // LastHandoff returns the newest handoff entry of a log, or nil.

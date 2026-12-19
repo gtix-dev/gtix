@@ -19,12 +19,13 @@ func checkCmd() *cobra.Command {
 	var stale time.Duration
 	c := &cobra.Command{
 		Use:   "check",
-		Short: "Issues to fix: tickets left under closed epics, priority inversions, stale work, broken references, damaged files",
+		Short: "Issues to fix: tickets left under closed parents, priority inversions, stale work, broken references, damaged files",
 		Long: `Lists what wants fixing in the tickets of the scope (-A: all), each with the tickets it is
 about and commands that would fix it (alternatives: one is enough; <...> is to be filled in).
 Exits with 1 when it found something, 0 when not.
 
-Kinds: closed-epic (unfinished work under a closed epic: re-parent, close, or reopen the epic),
+Kinds: closed-parent (unfinished work directly under a closed epic or parent: re-parent or close
+it, or reopen the parent),
 priority-inversion (work waits on lower-priority work), waits-on-later (wanted work waits on
 work put off), stale (in progress without activity), missing-dep, missing-parent, cycle,
 store (a file of the store that could not be read).
@@ -89,9 +90,9 @@ func printIssues(issues []ticket.Issue) {
 			tag += ", safe"
 		}
 		fmt.Printf("\n[%s] %s\n", tag, is.Message)
-		if is.Kind == ticket.IssueClosedEpic {
-			fmt.Println("  under it:", strings.Join(is.Tickets[1:], " "))
-			fmt.Println("  reopen the epic, or close or re-parent each of them (<ticket>)")
+		if is.Kind == ticket.IssueClosedParent {
+			fmt.Println("  directly under it:", strings.Join(is.Tickets[1:], " "))
+			fmt.Println("  reopen it, or close or re-parent each of them (<ticket>)")
 		}
 		for i, f := range is.Fixes {
 			if i == 0 && len(is.Fixes) > 1 {

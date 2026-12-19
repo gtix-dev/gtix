@@ -44,9 +44,9 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Area      | Commands |
 |-----------|----------|
 | Store     | `init`, `sync`, `import <json>` |
-| Tickets   | `create <title>`, `update <id>`, `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...` |
+| Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
-| Queries   | `next`, `ready`, `blocked`, `critical-path`, `list` (`-c` with closed), `show <id>`, `query` (all as JSON) |
+| Queries   | `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
 | Upkeep    | `check`: what wants fixing, with the commands that fix it; exit 1 when it found something |
 
 `ready` lists the open tickets whose dependencies are closed, best first; `next` is the first:
@@ -62,13 +62,21 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 5. how many tickets finishing it unblocks, then age
 
 `next` says when a ticket was ranked up or is only there because nothing else is ready.
+`defer <id> -r why` puts work off (the `deferred` label and a log entry), `undefer` takes it
+up again; a note in the log alone does not.
+
+`approvable` lists the tickets in review whose tickets below are all closed, deepest first:
+approving those can make their parents approvable. `link <id> <commit|#PR|url>` records where
+the work is; `show` lists the links, and `approve` notes linked commits that are not on the
+current branch yet. `--json` output always has every field (empty lists, `null` for
+`closed_at` while open).
 
 The critical path (`critical-path`, the monitor panel, and the Insights forecast with its
 finish date) is the longest chain of the wanted work: a chain that only leads to work put
 off or left under a closed epic does not set it. Put-off tickets appear on it only when
 wanted work waits on them; they are marked, and the warnings name the dependency.
 
-`check` lists the warnings for agents and scripts: work left under a closed epic,
+`check` lists the warnings for agents and scripts: work left under a closed epic or parent,
 high-priority work waiting on lower-priority or put-off work, in-progress work idle for
 longer than `--stale` (72h), references to missing tickets, dependency cycles, and store
 files that could not be read. Each comes with the tickets it is about and the commands that
@@ -86,7 +94,7 @@ Lifecycle: `open → in_progress → in_review → closed`, with `reject` back t
 `stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`.
 
 Environment: `GTIX_ACTOR` (who acts; default `git config user.name`), `GTIX_DIR`,
-`GTIX_PREFIX` (id prefix; default `gt`), `GTIX_SCOPE` (scope; overrides the branch binding).
+`GTIX_PREFIX` (id prefix; default: the prefix and length of the store's ids, else `gt-` + 10 hex), `GTIX_SCOPE` (scope; overrides the branch binding).
 Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents
 under one name still cannot both win a `claim`: every start draws its own claim token.)
 Ids are `<prefix>-` plus 10 random hex digits, so clones that work offline do not collide;

@@ -51,7 +51,7 @@ func TestTicketsUnderAClosedEpicAreNotReady(t *testing.T) {
 	if n := a.Next(); n == nil || n.ID != "pick" || len(a.Ready) != 2 || a.Ready[1].ID != "left" {
 		t.Fatalf("the stray must stay ready but come last: %v", a.Ready)
 	}
-	if len(a.Strays) != 2 || !strings.Contains(strings.Join(a.Warnings, "\n"), "old is closed with 2 unfinished ticket(s) under it") {
+	if len(a.Strays) != 2 || !strings.Contains(strings.Join(a.Warnings, "\n"), "old (epic) is closed with 1 unfinished ticket(s) directly under it (1 more below those)") {
 		t.Fatalf("strays %v warnings %v", a.Strays, a.Warnings)
 	}
 }

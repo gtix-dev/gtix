@@ -91,6 +91,9 @@ func transitionCmd(tr transition) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if tr.use == "approve" {
+				warnUnmerged(s, t.ID)
+			}
 			fmt.Println(render.Line(t))
 			return nil
 		},

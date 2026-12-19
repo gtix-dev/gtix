@@ -588,7 +588,7 @@ Panels
                  (priority, raised to that of the work waiting on it; work of an
                  epic in progress; earlier milestone label (m1, x-m2); how many
                  tickets it unblocks; age). Put off ("later": deferred, optional,
-                 later, *-later ...) and "epic closed" work comes last
+                 later, *-later ...) and "parent closed" work comes last
   In progress    who works on what, on which branch, last activity
   In review      waiting for a reviewer other than the implementer
   Critical path  the longest chain of unresolved dependencies, first step first

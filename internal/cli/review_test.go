@@ -109,7 +109,7 @@ func TestCheckListsIssuesWithFixes(t *testing.T) {
 	if !errors.Is(err, errFound) {
 		t.Fatalf("check found something: exit 1 (%v)", err)
 	}
-	for _, want := range []string{"[closed-epic] " + epic, "under it: " + child, "gtix.dev reopen " + epic,
+	for _, want := range []string{"[closed-parent] " + epic + " (epic)", "directly under it: " + child, "gtix.dev reopen " + epic,
 		"[priority-inversion] " + p1, "gtix.dev update " + p4 + " -p P1", "gtix.dev dep rm " + p1 + " " + p4} {
 		if !strings.Contains(out, want) {
 			t.Errorf("check output lacks %q:\n%s", want, out)

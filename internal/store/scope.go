@@ -280,3 +280,21 @@ func ScopeBranches() map[string][]string {
 	}
 	return by
 }
+
+// ResolveCommit gives the full hash of a commit of the code repository, or an error.
+func ResolveCommit(ref string) (string, error) {
+	if strings.HasPrefix(ref, "-") {
+		return "", fmt.Errorf("%q is not a commit", ref)
+	}
+	out, err := codeGit("rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	if err != nil || out == "" {
+		return "", fmt.Errorf("%q is not a commit of this repository", ref)
+	}
+	return out, nil
+}
+
+// OnCurrentBranch reports whether a commit of the code repository is contained in HEAD.
+func OnCurrentBranch(sha string) bool {
+	_, err := codeGit("merge-base", "--is-ancestor", sha, "HEAD")
+	return err == nil
+}

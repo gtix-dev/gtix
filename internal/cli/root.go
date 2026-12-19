@@ -57,7 +57,8 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.AddCommand(initCmd(), syncCmd(), importCmd(), monCmd(), scopeCmd(), agentsCmd())
 	root.AddCommand(createCmd(), updateCmd(), editCmd(), renameCmd(), depCmd())
 	root.AddCommand(workflowCmds()...)
-	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd())
+	root.AddCommand(deferCmds()...)
+	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd(), linkCmd(), approvableCmd())
 	return root
 }
 
@@ -84,22 +85,52 @@ func entry(id, kind, msg string) ticket.Entry {
 // change loads a ticket, applies fn, and saves it with the given log entries in one commit.
 // fn returns the log entries to append.
 func change(s *store.Store, partial, verb string, fn func(t *ticket.Ticket) ([]ticket.Entry, error)) (*ticket.Ticket, error) {
-	id, err := s.Resolve(partial)
+	ts, err := changeMany(s, []string{partial}, verb, fn)
 	if err != nil {
 		return nil, err
 	}
-	var t *ticket.Ticket
-	err = s.Mutate(fmt.Sprintf("gtix: %s %s by %s", verb, id, store.Actor()), func() error {
-		if t, err = s.Get(id); err != nil {
-			return err
-		}
-		entries, err := fn(t)
+	return ts[0], nil
+}
+
+// changeMany is change for several tickets in one commit: fn is applied to all of them
+// first, and nothing is written unless it succeeds for every one.
+func changeMany(s *store.Store, partials []string, verb string, fn func(t *ticket.Ticket) ([]ticket.Entry, error)) ([]*ticket.Ticket, error) {
+	var ids []string
+	for _, p := range partials {
+		id, err := s.Resolve(p)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		t.Updated = now()
-		if err := s.Put(t); err != nil {
-			return err
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	what := ids[0]
+	if len(ids) > 1 {
+		what = fmt.Sprintf("%d tickets", len(ids))
+	}
+	var ts []*ticket.Ticket
+	err := s.Mutate(fmt.Sprintf("gtix: %s %s by %s", verb, what, store.Actor()), func() error {
+		var entries []ticket.Entry
+		for _, id := range ids {
+			t, err := s.Get(id)
+			if err != nil {
+				return err
+			}
+			es, err := fn(t)
+			if err != nil {
+				if len(ids) > 1 {
+					err = fmt.Errorf("%s: %w (nothing was changed)", id, err)
+				}
+				return err
+			}
+			t.Updated = now()
+			ts, entries = append(ts, t), append(entries, es...)
+		}
+		for _, t := range ts {
+			if err := s.Put(t); err != nil {
+				return err
+			}
 		}
 		for _, e := range entries {
 			if err := s.Append(e); err != nil {
@@ -108,7 +139,7 @@ func change(s *store.Store, partial, verb string, fn func(t *ticket.Ticket) ([]t
 		}
 		return nil
 	})
-	return t, err
+	return ts, err
 }
 
 // currentView is the scope the command works in: --scope, else GTIX_SCOPE or the branch

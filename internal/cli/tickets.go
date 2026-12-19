@@ -17,8 +17,8 @@ import (
 )
 
 type fields struct {
-	title, typ, prio, desc, parent, acceptance, assignee, scope string
-	labels, deps                                                []string
+	title, typ, prio, desc, parent, acceptance, assignee, scope, branch string
+	labels, deps, addLabels, rmLabels                                   []string
 }
 
 func (f *fields) register(c *cobra.Command, create bool) {
@@ -27,13 +27,20 @@ func (f *fields) register(c *cobra.Command, create bool) {
 		fl.StringVar(&f.title, "title", "", "new title")
 		fl.StringVar(&f.assignee, "assignee", "", "assignee (use - to clear)")
 		fl.StringVar(&f.scope, "set-scope", "", "move the ticket to this scope (- for none)")
+		fl.StringVar(&f.branch, "branch", "", "code branch the work is on (after a branch was renamed; - clears)")
+		fl.StringSliceVar(&f.addLabels, "add-label", nil, "add labels, keeping the others")
+		fl.StringSliceVar(&f.rmLabels, "rm-label", nil, "remove labels")
 	}
 	fl.StringVarP(&f.typ, "type", "t", "", "task|bug|feature|epic|chore")
 	fl.StringVarP(&f.prio, "priority", "p", "", "P0..P4 (P0 highest)")
 	fl.StringVarP(&f.desc, "description", "d", "", "description (markdown; - reads stdin)")
 	fl.StringVar(&f.parent, "parent", "", "parent ticket (epic); - clears")
 	fl.StringVar(&f.acceptance, "acceptance", "", "acceptance criteria (markdown)")
-	fl.StringSliceVarP(&f.labels, "label", "l", nil, "labels (repeatable or comma separated)")
+	labelHelp := "labels (repeatable or comma separated)"
+	if !create {
+		labelHelp = "set the labels, replacing all others (see --add-label, --rm-label)"
+	}
+	fl.StringSliceVarP(&f.labels, "label", "l", nil, labelHelp)
 	if create {
 		fl.StringSliceVar(&f.deps, "dep", nil, "tickets this one depends on")
 	}
@@ -97,6 +104,20 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 	}
 	if set("label") {
 		t.Labels = splitList(f.labels)
+	}
+	if set("add-label") {
+		for _, l := range splitList(f.addLabels) {
+			if !slices.Contains(t.Labels, l) {
+				t.Labels = append(t.Labels, l)
+			}
+		}
+	}
+	if set("rm-label") {
+		rm := splitList(f.rmLabels)
+		t.Labels = slices.DeleteFunc(t.Labels, func(l string) bool { return slices.Contains(rm, l) })
+	}
+	if set("branch") {
+		t.Branch = clearDash(f.branch)
 	}
 	if set("set-scope") {
 		t.Scope = clearDash(f.scope)
@@ -201,16 +222,22 @@ func createCmd() *cobra.Command {
 
 func updateCmd() *cobra.Command {
 	var f fields
+	var note string
 	c := &cobra.Command{
-		Use:   "update <id>",
-		Short: "Change fields of a ticket",
-		Args:  cobra.ExactArgs(1),
+		Use:   "update <id>...",
+		Short: "Change fields of tickets (several ids: the same change to each, in one commit)",
+		Long: `Changes fields of one or more tickets. With several ids every one gets the same change, in
+one commit; if it fails for any of them, none is changed. --log adds the same log entry
+(a decision) to each, e.g. why they were moved:
+
+  gtix.dev update --parent td-1a2b3c --log "moved under the reader epic" td-111111 td-222222`,
+		Args: cobra.MinimumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
 			if err != nil {
 				return err
 			}
-			t, err := change(s, args[0], "update", func(t *ticket.Ticket) ([]ticket.Entry, error) {
+			ts, err := changeMany(s, args, "update", func(t *ticket.Ticket) ([]ticket.Entry, error) {
 				changed, err := f.apply(s, c, t)
 				if err != nil {
 					return nil, err
@@ -218,16 +245,23 @@ func updateCmd() *cobra.Command {
 				if len(changed) == 0 {
 					return nil, errors.New("nothing to update: pass at least one field flag")
 				}
-				return []ticket.Entry{entry(t.ID, ticket.KindUpdate, "changed "+strings.Join(changed, ", "))}, nil
+				es := []ticket.Entry{entry(t.ID, ticket.KindUpdate, "changed "+strings.Join(changed, ", "))}
+				if note != "" {
+					es = append(es, entry(t.ID, "decision", note))
+				}
+				return es, nil
 			})
 			if err != nil {
 				return err
 			}
-			fmt.Println(render.Line(t))
+			for _, t := range ts {
+				fmt.Println(render.Line(t))
+			}
 			return nil
 		},
 	}
 	f.register(c, false)
+	c.Flags().StringVar(&note, "log", "", "also log this (a decision) on each ticket")
 	return c
 }
 
@@ -436,4 +470,61 @@ sync renames a local ticket on its own when its id was taken upstream meanwhile.
 			return nil
 		},
 	}
+}
+
+func deferCmds() []*cobra.Command {
+	var reason string
+	d := &cobra.Command{
+		Use:   "defer <id>...",
+		Short: "Put work off: label it deferred, so ready and next rank it after the work wanted now",
+		Long: `Labels the tickets "deferred" and logs why. ready and next rank deferred work (and the work
+under a deferred epic) after everything wanted now; the critical path and the forecast leave
+it out. undefer takes it up again. A note in the log alone does not put work off.`,
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			if reason == "" {
+				return errors.New("defer needs a reason (--reason): it is what the next reader needs")
+			}
+			return relabel(args, "defer", func(t *ticket.Ticket) []ticket.Entry {
+				if !slices.Contains(t.Labels, "deferred") {
+					t.Labels = append(t.Labels, "deferred")
+				}
+				return []ticket.Entry{entry(t.ID, "decision", "deferred: "+reason)}
+			})
+		},
+	}
+	d.Flags().StringVarP(&reason, "reason", "r", "", "why it is put off (recorded in the log)")
+	var why string
+	u := &cobra.Command{
+		Use:   "undefer <id>...",
+		Short: "Take put-off work up again: remove its deferred, optional, later, ... labels",
+		Args:  cobra.MinimumNArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			return relabel(args, "undefer", func(t *ticket.Ticket) []ticket.Entry {
+				t.Labels = slices.DeleteFunc(t.Labels, func(l string) bool { return ticket.IsLater(&ticket.Ticket{Labels: []string{l}}) })
+				return []ticket.Entry{entry(t.ID, "decision", strings.TrimSpace("taken up again: "+why))}
+			})
+		},
+	}
+	u.Flags().StringVarP(&why, "reason", "r", "", "why (recorded in the log)")
+	return []*cobra.Command{d, u}
+}
+
+// relabel applies fn to tickets in one commit and prints them.
+func relabel(ids []string, verb string, fn func(t *ticket.Ticket) []ticket.Entry) error {
+	s, err := open()
+	if err != nil {
+		return err
+	}
+	ts, err := changeMany(s, ids, verb, func(t *ticket.Ticket) ([]ticket.Entry, error) {
+		es := fn(t)
+		return append(es, entry(t.ID, ticket.KindUpdate, "changed labels")), nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, t := range ts {
+		fmt.Println(render.Line(t))
+	}
+	return nil
 }

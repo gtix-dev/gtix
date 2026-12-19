@@ -2,9 +2,11 @@ package cli
 
 import (
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
 	"gtix.dev/internal/render"
@@ -12,7 +14,7 @@ import (
 )
 
 func showCmd() *cobra.Command {
-	var logN int
+	var o render.DetailOpts
 	c := &cobra.Command{
 		Use:   "show <id>",
 		Short: "Show a ticket with its dependencies, children and log",
@@ -37,16 +39,23 @@ func showCmd() *cobra.Command {
 			}
 			log := sn.Logs[id]
 			if jsonOut {
+				if log == nil {
+					log = []ticket.Entry{}
+				}
 				return printJSON(struct {
-					*ticket.Ticket
+					ticket.JSON
 					Log []ticket.Entry `json:"log"`
-				}{t, log})
+				}{t.JSON(), log})
 			}
-			fmt.Print(render.Detail(t, a, log, logN))
+			if w, _, err := term.GetSize(os.Stdout.Fd()); err == nil {
+				o.Width = w
+			}
+			fmt.Print(render.Detail(t, a, log, o))
 			return nil
 		},
 	}
-	c.Flags().IntVarP(&logN, "log", "n", 10, "log entries to show (0 = all)")
+	c.Flags().IntVarP(&o.LogN, "log", "n", 10, "newest log entries to show (0 = all)")
+	c.Flags().BoolVar(&o.Full, "full", false, "show long log entries whole")
 	return c
 }
 
@@ -99,7 +108,13 @@ func listCmd() *cobra.Command {
 				}
 				return x.Created.Compare(y.Created)
 			})
-			return printList(out, a.View)
+			if err := printList(out, a.View); err != nil || jsonOut {
+				return err
+			}
+			if a.View.Scope == "" && !a.View.All && len(out) > scopeHintAt {
+				scopeHint(sn.Tickets, len(out))
+			}
+			return nil
 		},
 	}
 	c.Flags().StringSliceVarP(&statuses, "status", "s", nil, "only these statuses")
@@ -153,7 +168,7 @@ func nextCmd() *cobra.Command {
 			fmt.Printf("  ranked as P%d: %s waits on it\n", a.Effective[n.ID], from)
 		}
 		if a.Strays[n.ID] {
-			fmt.Println("  nothing else is ready, and the epic above it is closed: check that it is still wanted")
+			fmt.Println("  nothing else is ready, and a ticket above it (epic or parent) is closed: check that it is still wanted")
 		} else if a.Later[n.ID] {
 			fmt.Println("  nothing else is ready; it is labelled for later")
 		}
@@ -164,16 +179,53 @@ func nextCmd() *cobra.Command {
 	})
 }
 
+// scopeHintAt is how long a list without a scope gets before list suggests binding one.
+const scopeHintAt = 50
+
+// scopeHint suggests binding the branch to a scope, naming the scopes there are, or how to
+// start one.
+func scopeHint(ts []*ticket.Ticket, n int) {
+	var names []string
+	for _, sc := range ticket.Scopes(ts) {
+		if sc.Name != "" && sc.Open > 0 {
+			names = append(names, fmt.Sprintf("%s (%d open)", sc.Name, sc.Open))
+		}
+	}
+	msg := fmt.Sprintf("gtix: %d tickets shown: no scope is bound to this branch. ", n)
+	if len(names) > 0 {
+		msg += "Bind one with `gtix.dev scope <name>`; there are " + strings.Join(names, ", ")
+	} else {
+		msg += "To see one feature only, give its tickets a scope (`gtix.dev update --set-scope <name> <id>...`) and bind the branch (`gtix.dev scope <name>`)"
+	}
+	fmt.Fprintln(os.Stderr, msg)
+}
+
+func approvableCmd() *cobra.Command {
+	return analysisCmd("approvable", "Tickets in review that can be approved now: every ticket below them is closed; deepest first", func(a *ticket.Analysis) error {
+		ready, waiting := a.Approvable()
+		if err := printList(ready, a.View); err != nil || jsonOut {
+			return err
+		}
+		if len(ready) == 0 {
+			fmt.Println("nothing to approve")
+		}
+		if len(waiting) > 0 {
+			fmt.Printf("(%d more in review wait for unfinished tickets below them)\n", len(waiting))
+		}
+		return nil
+	})
+}
+
 func blockedCmd() *cobra.Command {
 	return analysisCmd("blocked", "Tickets waiting on unresolved dependencies", func(a *ticket.Analysis) error {
 		if jsonOut {
 			type row struct {
-				*ticket.Ticket
+				ticket.JSON
 				BlockedBy []string `json:"blocked_by"`
 			}
 			out := []row{}
 			for _, b := range a.Blocked {
-				r := row{Ticket: b.T}
+				r := row{JSON: b.T.JSON()}
 				for _, d := range b.By {
 					r.BlockedBy = append(r.BlockedBy, d.ID)
 				}

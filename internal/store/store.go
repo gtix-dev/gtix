@@ -171,23 +171,53 @@ func CodeBranch() string {
 	return out
 }
 
-// NewID returns an unused id: <prefix>-<10 hex>, prefix from $GTIX_PREFIX (default "gt").
+// NewID returns an unused id: <prefix>-<hex>. The prefix is $GTIX_PREFIX, else the one most
+// tickets of the store have, else "gt"; the hex part is as long as theirs (at least 6
+// digits), else 10. Ids made by clones that work offline can collide; sync then renames the
+// local ticket.
 func (s *Store) NewID() (string, error) {
-	prefix := os.Getenv("GTIX_PREFIX")
-	if prefix == "" {
-		prefix = "gt"
+	prefix, digits := s.idFormat()
+	if p := os.Getenv("GTIX_PREFIX"); p != "" {
+		prefix = p
 	}
-	for range 10 {
-		b := make([]byte, 5) // 40 bits: ids must not collide across clones that work offline
+	for range 20 {
+		b := make([]byte, (digits+1)/2)
 		if _, err := rand.Read(b); err != nil {
 			return "", err
 		}
-		id := prefix + "-" + hex.EncodeToString(b)
+		id := prefix + "-" + hex.EncodeToString(b)[:digits]
 		if _, err := os.Stat(s.path(id, ".md")); errors.Is(err, fs.ErrNotExist) {
 			return id, nil
 		}
 	}
 	return "", errors.New("could not find a free ticket id")
+}
+
+// idFormat is the prefix and hex length most tickets of the store have.
+func (s *Store) idFormat() (string, int) {
+	ents, _ := os.ReadDir(filepath.Join(s.Root, "tickets"))
+	type format struct {
+		prefix string
+		digits int
+	}
+	count := map[format]int{}
+	best, most := format{"gt", 10}, 0
+	for _, e := range ents {
+		stem, ok := strings.CutSuffix(e.Name(), ".md")
+		i := strings.LastIndexByte(stem, '-')
+		if !ok || i <= 0 || ValidateID(stem) != nil {
+			continue
+		}
+		h := stem[i+1:]
+		if len(h) < 6 || strings.Trim(h, "0123456789abcdef") != "" {
+			continue
+		}
+		f := format{stem[:i], min(len(h), 32)}
+		if count[f]++; count[f] > most || count[f] == most && f.prefix+fmt.Sprint(f.digits) < best.prefix+fmt.Sprint(best.digits) {
+			best, most = f, count[f]
+		}
+	}
+	return best.prefix, best.digits
 }
 
 // Get reads one ticket.
@@ -521,13 +551,28 @@ type Snapshot struct {
 	Errors  []string // files that could not be parsed
 }
 
-// LastActivity maps each ticket to the time of its newest log entry or update.
+// LastActivity maps each ticket to the time of its newest log entry or update; for work in
+// progress, to its assignee's last entry.
 func (sn *Snapshot) LastActivity() map[string]time.Time {
 	m := make(map[string]time.Time, len(sn.Tickets))
 	for _, t := range sn.Tickets {
 		m[t.ID] = t.Updated
 		if l := sn.Logs[t.ID]; len(l) > 0 && l[len(l)-1].TS.After(m[t.ID]) {
 			m[t.ID] = l[len(l)-1].TS
+		}
+		if t.Status != ticket.InProgress || t.Assignee == "" {
+			continue
+		}
+		// Work in progress is as fresh as its assignee's last entry (or the start): edits by
+		// others (re-parenting, labels) do not show that anyone still works on it.
+		var own time.Time
+		for _, e := range sn.Logs[t.ID] {
+			if (e.Actor == t.Assignee || e.To == ticket.InProgress) && e.TS.After(own) {
+				own = e.TS
+			}
+		}
+		if !own.IsZero() {
+			m[t.ID] = own
 		}
 	}
 	return m
