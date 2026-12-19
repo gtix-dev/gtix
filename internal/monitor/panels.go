@@ -89,6 +89,7 @@ type data struct {
 	syncMsg     string
 	now         time.Time
 	ins         *ticket.Insights // computed on first use
+	showClosed  bool
 }
 
 func statusMark(st ticket.Status) string {
@@ -289,6 +290,9 @@ func (d *data) panels(filter string) []panel {
 	}
 
 	ps := []panel{active, review, ready, blocked, crit, epics, activity}
+	if d.showClosed {
+		ps = append(ps, d.closedPanel(f))
+	}
 	if f != "" {
 		ps = append([]panel{d.found(f)}, ps...)
 	}
@@ -306,6 +310,29 @@ func (d *data) panels(filter string) []panel {
 		ps = append(ps, w)
 	}
 	return ps
+}
+
+// closedPanel lists the tickets of the view closed most recently, newest first.
+func (d *data) closedPanel(f string) panel {
+	var ts []*ticket.Ticket
+	for _, t := range d.full.ByID {
+		if t.Status == ticket.Closed && d.a.View.Shows(t) && match(t, f) {
+			ts = append(ts, t)
+		}
+	}
+	slices.SortFunc(ts, func(x, y *ticket.Ticket) int { return cmp.Or(y.ClosedAt.Compare(x.ClosedAt), cmp.Compare(x.ID, y.ID)) })
+	p := panel{key: "closed", short: "Closed", n: len(ts), title: fmt.Sprintf("Recently closed (%d) · c hides · O reopens", len(ts)), empty: "nothing closed"}
+	for _, t := range ts[:min(len(ts), 100)] {
+		when := ""
+		if !t.ClosedAt.IsZero() {
+			when = sDim.Render(ticket.Age(d.now.Sub(t.ClosedAt)) + " ago")
+		}
+		if t.Reviewer != "" {
+			when += sDim.Render(" ✓" + t.Reviewer)
+		}
+		p.rows = append(p.rows, d.trow(t, "", when))
+	}
+	return p
 }
 
 // found lists every ticket the filter matches, whatever its status or scope, so a search
@@ -649,10 +676,10 @@ func makeLayout(ps []panel, width int) layout {
 		return out
 	}
 	if width < 110 {
-		return layout{cols: [][]int{pick("found", "ready", "active", "review", "scopes", "boundary", "critical", "blocked", "epics", "warnings", "activity")}}
+		return layout{cols: [][]int{pick("found", "ready", "active", "review", "closed", "scopes", "boundary", "critical", "blocked", "epics", "warnings", "activity")}}
 	}
 	return layout{
-		cols:   [][]int{pick("found", "ready", "active", "review"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
+		cols:   [][]int{pick("found", "ready", "active", "review", "closed"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
 		bottom: pick("activity"),
 	}
 }

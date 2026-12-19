@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -27,6 +28,11 @@ func monCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			o.Act = func(args ...string) (string, error) {
+				out, err := monitor.SelfCommand(args...).CombinedOutput()
+				return string(out), err
+			}
+			o.Edit = func(id string) *exec.Cmd { return monitor.SelfCommand("edit", id) }
 			if _, _, err := currentView(); err != nil { // validates --scope, binds an inheriting branch
 				return err
 			}

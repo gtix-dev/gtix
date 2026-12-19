@@ -157,7 +157,10 @@ enter                        open                 esc             back / clear f
                              (a Found panel lists every match, any status or scope, and every
                              panel is filtered; words all match: text, @person, #label, type:bug, p1)
 i                            Insights page (charts and forecast), esc back
-a                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
+c                            recently closed tickets
+a / x / R                    approve / reject / submit for review the selected ticket
+C / O / e                    close / reopen / edit it;  y / Y  copy its id / it as markdown
+A                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
 S                            Scopes panel: enter views a scope, b binds the branch to it
 ```
 

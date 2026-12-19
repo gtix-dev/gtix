@@ -575,7 +575,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	if !m.d.a.View.All || m.d.a.Total != 8 || !strings.Contains(ansi.Strip(m.View()), "◇all") {
 		t.Fatalf("menu entry must show all scopes: all=%v total=%d", m.d.a.View.All, m.d.a.Total)
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
 	if m.d.a.View.All || m.d.a.Total != 5 {
 		t.Errorf("a must return to the scope")
 	}
@@ -586,7 +586,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · gtix.dev scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
 		t.Errorf("unbound branch:\n%s", v)
 	}
@@ -870,5 +870,103 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
 	if m.insAll[m.insSel].box == start {
 		t.Fatalf("shift+tab goes to the box before")
+	}
+}
+
+// The monitor acts on the selected ticket through the commands: approve asks for an
+// optional reason, reject and close need one, actions that do not fit the status are
+// refused, esc cancels, and the open ticket shows its actions as buttons.
+func TestMonitorActions(t *testing.T) {
+	s := fixture(t)
+	var ran [][]string
+	o := Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+		ran = append(ran, args)
+		return "", nil
+	}}
+	m := newModel(s, o)
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
+	m.View()
+	keys := func(s string) {
+		for _, r := range s {
+			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		}
+	}
+	enter := func() {
+		_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		if cmd != nil {
+			m.Update(cmd())
+		}
+	}
+
+	m.focus = "review"
+	keys("a")
+	if m.ask == nil || m.ask.id != "r" {
+		t.Fatalf("a did not ask to approve r: %+v", m.ask)
+	}
+	keys("lgtm")
+	enter()
+	if len(ran) != 1 || strings.Join(ran[0], " ") != "approve r --reason lgtm" {
+		t.Fatalf("ran %v", ran)
+	}
+	if m.ask != nil || !strings.Contains(m.note, "approved r") {
+		t.Fatalf("after approve: ask %v note %q", m.ask, m.note)
+	}
+
+	keys("x")
+	enter() // no reason
+	if m.ask == nil || len(ran) != 1 || !strings.Contains(m.note, "needs a reason") {
+		t.Fatalf("reject ran without a reason: %v %q", ran, m.note)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.ask != nil || len(ran) != 1 {
+		t.Fatal("esc did not cancel")
+	}
+
+	m.focus = "active" // c is in progress: approve does not fit, review does
+	keys("a")
+	if m.ask != nil || !strings.Contains(m.note, "cannot approve") {
+		t.Fatalf("approved work in progress: %q", m.note)
+	}
+	keys("R")
+	enter()
+	if strings.Join(ran[len(ran)-1], " ") != "review c" {
+		t.Fatalf("ran %v", ran)
+	}
+
+	keys("c") // recently closed: z can be reopened, not closed
+	if m.focus != "closed" {
+		t.Fatalf("c focused %q", m.focus)
+	}
+	keys("C")
+	if m.ask != nil {
+		t.Fatal("asked to close a closed ticket")
+	}
+	keys("O")
+	enter()
+	if strings.Join(ran[len(ran)-1], " ") != "reopen z" {
+		t.Fatalf("ran %v", ran)
+	}
+
+	m.show("r")
+	if v := m.View(); !strings.Contains(v, "[a approve]") || !strings.Contains(v, "[x reject]") || strings.Contains(v, "[O reopen]") {
+		t.Fatalf("buttons of a ticket in review:\n%s", v[strings.LastIndex(v, "\n"):])
+	}
+	keys("C")
+	if m.ask == nil || m.ask.id != "r" || !strings.Contains(m.View(), "close r · reason:") {
+		t.Fatal("C in the ticket view did not ask to close it")
+	}
+
+	ro := newModel(s, Options{Interval: time.Hour}) // without Act it only shows
+	ro.d = m.d
+	ro.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
+	ro.focus = "review"
+	ro.View()
+	ro.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if ro.ask != nil {
+		t.Fatal("a read-only monitor asked to approve")
 	}
 }

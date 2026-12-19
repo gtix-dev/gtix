@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"os/exec"
 	"slices"
 	"strings"
 	"sync"
@@ -23,11 +24,17 @@ type Options struct {
 	// InvertScroll flips the wheel direction, for terminals whose swipe sends the opposite.
 	InvertScroll bool
 	// Scope returns the scope worked in and how it was chosen, on every reload, so switching
-	// branches switches the scope; nil means no scope. All shows every ticket ("a" toggles).
+	// branches switches the scope; nil means no scope. All shows every ticket ("A" toggles).
 	Scope func() (name, how string)
 	All   bool
+	// Act runs a gtix command (approve, reject, review, close, reopen, with its arguments)
+	// and returns its output; Edit gives the command that edits a ticket in $EDITOR. Without
+	// them the monitor only shows.
+	Act  func(args ...string) (string, error)
+	Edit func(id string) *exec.Cmd
 
-	pick *string // scope chosen in the scopes panel for this session; nil follows the branch
+	closed bool    // the recently closed panel is shown ("c")
+	pick   *string // scope chosen in the scopes panel for this session; nil follows the branch
 }
 
 func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error) {
@@ -48,7 +55,7 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 		v.Scope, how = *o.pick, "picked"
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, last: last, sync: s.Status(), now: now}
+	d := &data{showClosed: o.closed, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, last: last, sync: s.Status(), now: now}
 	if prev != nil {
 		d.syncedAt, d.syncMsg = prev.syncedAt, prev.syncMsg
 	}
@@ -162,6 +169,7 @@ type model struct {
 	syncing   bool
 	err       error
 
+	ask    *ask   // an action waiting for confirmation in the footer
 	note   string // short confirmation shown in the footer for a few seconds
 	noteAt time.Time
 
@@ -258,7 +266,7 @@ func (m *model) screen() ([]panel, []int) {
 	}
 	ps = append(ps, menu)
 	var order []int
-	for _, k := range append(append([]string{}, tabbedKeys...), "more", "scopes", "boundary", "blocked", "critical", "epics", "activity", "warnings") {
+	for _, k := range append(append([]string{}, tabbedKeys...), "more", "closed", "scopes", "boundary", "blocked", "critical", "epics", "activity", "warnings") {
 		for i, p := range ps {
 			if p.key == k {
 				order = append(order, i)
@@ -276,6 +284,7 @@ var hints = map[string]string{
 	"epics":    "progress of open epics and parent tickets",
 	"activity": "newest log entries from every clone",
 	"warnings": "missing references, cycles, stale work",
+	"closed":   "recently closed tickets, newest first (c hides)",
 }
 
 // open acts on a row: a menu entry opens its panel, a ticket row opens the ticket.
@@ -419,6 +428,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.o.SyncEvery > 0 {
 			return m, tea.Tick(m.o.SyncEvery, func(t time.Time) tea.Msg { return syncTickMsg(t) })
 		}
+	case actDoneMsg:
+		m.done(msg)
 	case tea.KeyMsg:
 		return m, m.key(msg)
 	case tea.MouseMsg:
@@ -456,11 +467,17 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	if key == "ctrl+c" {
 		return tea.Quit
 	}
+	if m.ask != nil {
+		return m.askKey(k)
+	}
 	if m.help {
 		m.help = false
 		return nil
 	}
 	if m.detail != "" {
+		if cmd, ok := m.actionKey(key); ok {
+			return cmd
+		}
 		switch {
 		case key == "q" || key == "esc" || key == "backspace" || key == "enter":
 			m.back()
@@ -473,7 +490,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		switch key {
 		case "i", "esc", "q", "backspace":
 			m.insights = false
-		case "a":
+		case "A":
 			m.toggleAll()
 		case "s":
 			return m.syncNow()
@@ -503,11 +520,22 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if cmd, ok := m.actionKey(key); ok {
+		return cmd
+	}
 	switch key {
 	case "i":
 		m.insights, m.insOff, m.insSel = true, 0, -1
-	case "a":
+	case "A":
 		m.toggleAll()
+	case "c":
+		m.o.closed = !m.o.closed
+		m.reload()
+		if m.o.closed {
+			m.focus = "closed"
+		} else if m.focus == "closed" {
+			m.focus = "ready"
+		}
 	case "S":
 		m.focus = "scopes"
 	case "q":
@@ -575,7 +603,15 @@ const helpText = `gtix monitor
   i                        Insights: burn-down, throughput, forecast Gantt, flow, cycle time;
                            tap a ticket there to open it, a person, type or label to filter;
                            tab / shift+tab next / previous box, ←/→ (h/l) item, enter acts
-  a                        scope / all scopes (in a scope; also in the More menu)
+  A                        scope / all scopes (in a scope; also in the More menu)
+  c                        show / hide the recently closed tickets
+
+Actions, on the selected row or the open ticket (also buttons in the ticket view);
+they commit locally, like the commands, and reach origin with the next sync
+  a  approve (in review)       x  reject (in review, asks why)    R  submit for review
+  C  close (asks why)          O  reopen (closed)                 e  edit in $EDITOR
+  y  copy the id               Y  copy the ticket as markdown (terminal clipboard)
+  enter confirms, esc cancels
   S                        Scopes panel: enter views a scope (this session only), b binds
                            the current branch to it, the first row goes back to the branch's
   ?                        this help                 q         quit
@@ -712,9 +748,12 @@ func (m *model) footer(y int) string {
 	if m.filtering {
 		return sTitle.Render("filter: ") + m.filter + "█" + sDim.Render("  enter apply · esc clear")
 	}
+	if m.ask != nil {
+		return ansi.Truncate(m.askLine(), m.w, "…")
+	}
 	labels := []string{"i insights", "/ filter", "s sync", "r reload", "? help", "q quit"}
 	keys := []tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?'), runeKey('q')}
-	tail := m.tail("tap: open · wheel: scroll · tab/j/k/enter")
+	tail := m.tail("tap: open · wheel: scroll · tab/j/k/enter · a approve x reject C close (? all keys)")
 	if m.filter != "" {
 		labels = append([]string{"✕ " + m.filter}, labels...)
 		keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, keys...)

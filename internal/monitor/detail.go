@@ -295,7 +295,11 @@ func (m *model) detailView() string {
 	if len(m.stack) > 0 {
 		back = "◀ " + m.stack[len(m.stack)-1].id
 	}
-	foot := m.buttonBar(view, []string{back, "▲", "▼"}, []tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}},
-		fmt.Sprintf("%d-%d/%d", m.detailOff+1, end, len(lines)))
+	labels, keys := m.actionButtons(t)
+	foot := m.buttonBar(view, append([]string{back, "▲", "▼"}, labels...), append([]tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}}, keys...),
+		m.tail(fmt.Sprintf("%d-%d/%d", m.detailOff+1, end, len(lines))))
+	if m.ask != nil {
+		foot = ansi.Truncate(m.askLine(), m.w, "…")
+	}
 	return strings.Join(lines[m.detailOff:end], "\n") + strings.Repeat("\n", view-(end-m.detailOff)) + "\n" + foot
 }
