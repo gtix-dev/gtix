@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/ticket"
 )
 
 // Scopes bind code branches to a scope (a feature) in the local git config of the clone,

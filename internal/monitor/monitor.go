@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gtix.dev/gtix/internal/store"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 // Options configure the monitor.

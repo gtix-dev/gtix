@@ -14,8 +14,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gtix.dev/gtix/internal/store"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 func fixture(t *testing.T) *store.Store {
@@ -581,13 +581,13 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 
 	// no scope: no hint unless the branch is unbound, and "a" does nothing
-	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: gtix scope <name>" }})
+	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: gtix.dev scope <name>" }})
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · gtix scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · gtix.dev scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
 		t.Errorf("unbound branch:\n%s", v)
 	}
 }

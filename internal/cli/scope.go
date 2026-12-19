@@ -6,8 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gtix.dev/gtix/internal/store"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 func scopeCmd() *cobra.Command {
@@ -19,23 +19,23 @@ func scopeCmd() *cobra.Command {
 branch once and every branch created from it inherits the binding:
 
   git switch -c rr.master.feature1-base
-  gtix scope feature1             bind this branch (the scope exists once tickets use it)
+  gtix.dev scope feature1             bind this branch (the scope exists once tickets use it)
   git switch -c rr.master.feature1-parser
-  gtix ready                      feature1's tickets; the branch joined feature1
+  gtix.dev ready                      feature1's tickets; the branch joined feature1
 
 The binding lives in this clone's git config (branch.<name>.gtixScope): it is never
 committed, pushed or merged, follows "git branch -m" and goes with "git branch -d".
-Teammates bind their own clones to the same name; "gtix scope" lists the names in use.
+Teammates bind their own clones to the same name; "gtix.dev scope" lists the names in use.
 
 In a scope, list, ready, next, blocked, critical-path, query and mon show its tickets only,
 new tickets join it (children join their parent's), and dependencies on other scopes are
 shown with their scope (◇name). -A/--all shows every ticket, unscoped ones included;
 --scope or GTIX_SCOPE work in another scope without changing the binding.
 
-  gtix scope              the scope in effect, and the scopes of the plan
-  gtix scope <name>       bind the current branch
-  gtix scope --clear      bind it to no scope: everything is shown, nothing inherited
-  gtix update <id> --set-scope <name>   move a ticket`,
+  gtix.dev scope              the scope in effect, and the scopes of the plan
+  gtix.dev scope <name>       bind the current branch
+  gtix.dev scope --clear      bind it to no scope: everything is shown, nothing inherited
+  gtix.dev update <id> --set-scope <name>   move a ticket`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			if clear || len(args) == 1 {
@@ -136,7 +136,7 @@ func describe(info store.ScopeInfo) string {
 	case "none":
 		return "branch " + info.Branch + " is bound to no scope"
 	case "unbound":
-		return "branch " + info.Branch + " is not bound: gtix scope <name>"
+		return "branch " + info.Branch + " is not bound: gtix.dev scope <name>"
 	case "detached":
 		return "detached HEAD"
 	}

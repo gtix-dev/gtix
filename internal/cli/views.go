@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gtix.dev/gtix/internal/render"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/render"
+	"gtix.dev/internal/ticket"
 )
 
 func showCmd() *cobra.Command {

@@ -10,7 +10,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// The block "gtix agents --write" keeps in AGENTS.md and CLAUDE.md. Bump the version when the
+// The block "gtix.dev agents --write" keeps in AGENTS.md and CLAUDE.md. Bump the version when the
 // text changes; --write replaces an older block in place.
 const (
 	agentsStart   = "<!-- gtix-agent-instructions:start -->"
@@ -21,23 +21,23 @@ const (
 const agentsText = `## Working with gtix
 
 gtix keeps tickets and their history in git (the ` + "`gtix`" + ` branch), so task context survives
-across agent sessions and clones. At the start of a new context, run ` + "`gtix sync`" + ` and then
-` + "`gtix next`" + ` (the best ticket to take) or ` + "`gtix list`" + ` (the open tickets of this branch's scope).
-` + "`gtix show <id>`" + ` gives a ticket with its dependencies, log and last handoff.
+across agent sessions and clones. The command, ` + "`gtix.dev`" + `, is also its website. At the start of a new context, run ` + "`gtix.dev sync`" + ` and then
+` + "`gtix.dev next`" + ` (the best ticket to take) or ` + "`gtix.dev list`" + ` (the open tickets of this branch's scope).
+` + "`gtix.dev show <id>`" + ` gives a ticket with its dependencies, log and last handoff.
 
 Use your judgment about how much tracking the task needs. For substantive work:
 
-- ` + "`gtix claim <id>`" + ` takes a ticket (sync, start, sync) so no other agent works on it too.
-- ` + "`gtix log <id> \"...\"`" + ` records progress; ` + "`-k decision`" + `, ` + "`-k blocker`" + ` or ` + "`-k result`" + ` for the others.
-- ` + "`gtix handoff <id> --done ... --remaining ... --decision ... --uncertain ...`" + ` before you stop
+- ` + "`gtix.dev claim <id>`" + ` takes a ticket (sync, start, sync) so no other agent works on it too.
+- ` + "`gtix.dev log <id> \"...\"`" + ` records progress; ` + "`-k decision`" + `, ` + "`-k blocker`" + ` or ` + "`-k result`" + ` for the others.
+- ` + "`gtix.dev handoff <id> --done ... --remaining ... --decision ... --uncertain ...`" + ` before you stop
   with the work unfinished.
-- ` + "`gtix review <id>`" + ` submits finished work; someone else approves it. Only when the user
-  explicitly allows self-approval: ` + "`gtix approve <id> --self-review --reason \"...\"`" + `.
-- ` + "`gtix create \"title\" -p P2 -t task --parent <epic>`" + ` and ` + "`gtix dep add <id> <dep>`" + ` file new work.
-- ` + "`gtix sync`" + ` after changes, so the other clones see them.
+- ` + "`gtix.dev review <id>`" + ` submits finished work; someone else approves it. Only when the user
+  explicitly allows self-approval: ` + "`gtix.dev approve <id> --self-review --reason \"...\"`" + `.
+- ` + "`gtix.dev create \"title\" -p P2 -t task --parent <epic>`" + ` and ` + "`gtix.dev dep add <id> <dep>`" + ` file new work.
+- ` + "`gtix.dev sync`" + ` after changes, so the other clones see them.
 
-Lists show the scope the current branch is bound to (` + "`gtix scope`" + `); ` + "`-A`" + ` shows every ticket.
-Add ` + "`--json`" + ` for machine-readable output. Run ` + "`gtix <command> --help`" + ` for details.`
+Lists show the scope the current branch is bound to (` + "`gtix.dev scope`" + `); ` + "`-A`" + ` shows every ticket.
+Add ` + "`--json`" + ` for machine-readable output. Run ` + "`gtix.dev <command> --help`" + ` for details.`
 
 func agentsBlock() string {
 	return agentsStart + "\n" + agentsVersion + "\n\n" + agentsText + "\n\n" + agentsEnd

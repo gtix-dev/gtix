@@ -11,8 +11,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gtix.dev/gtix/internal/render"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/render"
+	"gtix.dev/internal/ticket"
 )
 
 var (

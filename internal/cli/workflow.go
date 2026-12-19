@@ -9,9 +9,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gtix.dev/gtix/internal/render"
-	"gtix.dev/gtix/internal/store"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/render"
+	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 // transition is one status change of the workflow.

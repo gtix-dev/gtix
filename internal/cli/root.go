@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gtix.dev/gtix/internal/render"
-	"gtix.dev/gtix/internal/store"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/render"
+	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 // Version is set at build time.
@@ -28,17 +28,17 @@ var (
 // Root builds the command tree.
 func Root() *cobra.Command {
 	root := &cobra.Command{
-		Use:   "gtix",
+		Use:   "gtix.dev",
 		Short: "Git-distributed ticket tracker for humans and AI agents, with a live monitor",
 		Long: `gtix keeps tickets as markdown files on a dedicated git branch (gtix), checked out
-in a hidden worktree under .git/gtix. Every change is a commit; "gtix sync" exchanges
+in a hidden worktree under .git/gtix. Every change is a commit; "gtix.dev sync" exchanges
 them through origin, so every clone and every branch of the code sees the same tickets.
 
 Workflow:  create -> start -> log/handoff -> review -> approve (or reject)
 Queries:   ready, next, blocked, critical-path, list, show, query (JSON)
-Monitor:   gtix mon            (live TUI)   gtix mon --once   (plain snapshot)
+Monitor:   gtix.dev mon            (live TUI)   gtix.dev mon --once   (plain snapshot)
 
-Scopes:    a scope is a feature. "gtix scope feature1" binds the current code branch to
+Scopes:    a scope is a feature. "gtix.dev scope feature1" binds the current code branch to
            it; branches created from a bound branch inherit the binding. In a scope, lists,
            queries and the monitor show its tickets only (-A/--all shows every ticket), new
            tickets join it, and dependencies on other scopes stay visible as the boundary.

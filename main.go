@@ -5,7 +5,7 @@ import (
 	"os"
 	"runtime/debug"
 
-	"gtix.dev/gtix/internal/cli"
+	"gtix.dev/internal/cli"
 )
 
 // version is set by the Makefile (-ldflags "-X main.version=..."); "go install ...@v1.2.3"

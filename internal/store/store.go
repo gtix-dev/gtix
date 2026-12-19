@@ -29,14 +29,14 @@ import (
 	"syscall"
 	"time"
 
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/ticket"
 )
 
 // Branch is the git branch that holds the tickets.
 const Branch = "gtix"
 
 // ErrNotInitialized means no store was found for the current directory.
-var ErrNotInitialized = errors.New("no gtix store here: run `gtix init` inside a git repository, or set GTIX_DIR")
+var ErrNotInitialized = errors.New("no gtix store here: run `gtix.dev init` inside a git repository, or set GTIX_DIR")
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
 
@@ -64,7 +64,7 @@ func Open() (*Store, error) {
 			return nil, err
 		}
 		if _, err := os.Stat(filepath.Join(abs, "tickets")); err != nil {
-			return nil, fmt.Errorf("GTIX_DIR %s has no tickets/ directory: run `gtix init`", abs)
+			return nil, fmt.Errorf("GTIX_DIR %s has no tickets/ directory: run `gtix.dev init`", abs)
 		}
 		_, gitErr := os.Stat(filepath.Join(abs, ".git"))
 		return &Store{Root: abs, Git: gitErr == nil}, nil
@@ -419,7 +419,7 @@ func (s *Store) recover() error {
 			if _, err := git(s.Root, "rebase", "--abort"); err != nil || s.rebasing() {
 				return fmt.Errorf("an interrupted sync left a rebase in %s that could not be aborted yet (retry in a minute): %v", s.Root, err)
 			}
-			Notify("aborted a sync that was interrupted while rebasing; run `gtix sync` again")
+			Notify("aborted a sync that was interrupted while rebasing; run `gtix.dev sync` again")
 		}
 		if clean {
 			_ = os.Remove(marker)

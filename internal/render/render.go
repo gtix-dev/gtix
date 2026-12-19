@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/ticket"
 )
 
 // Detail renders a ticket for reading in a terminal.

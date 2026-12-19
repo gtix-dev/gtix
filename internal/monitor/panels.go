@@ -11,9 +11,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gtix.dev/gtix/internal/render"
-	"gtix.dev/gtix/internal/store"
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/render"
+	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 var (
@@ -446,7 +446,7 @@ func (d *data) scopeLabel(short bool) string {
 	case short:
 		return ""
 	case strings.Contains(d.how, "not bound"):
-		return sDim.Render("◇ no scope · gtix scope <name>")
+		return sDim.Render("◇ no scope · gtix.dev scope <name>")
 	}
 	return ""
 }

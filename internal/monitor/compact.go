@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/ticket"
 )
 
 // The tabbed layout is for phones and small terminals: a two-line summary, a tab bar with the

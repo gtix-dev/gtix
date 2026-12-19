@@ -145,7 +145,7 @@ type Handoff struct {
 }
 
 // Entry kinds written by gtix itself. Free-form kinds (progress, decision, blocker,
-// result, ...) are accepted from `gtix log --kind`.
+// result, ...) are accepted from `gtix.dev log --kind`.
 const (
 	KindCreate  = "create"
 	KindStatus  = "status"

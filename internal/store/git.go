@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gtix.dev/gtix/internal/ticket"
+	"gtix.dev/internal/ticket"
 )
 
 // Remote is the remote that sync uses.
@@ -326,7 +326,7 @@ func (s *Store) resolve(file string) error {
 			return fmt.Errorf("neither side parses: %v / %v", errA, errB)
 		case errA == nil && errB == nil && !a.Created.Equal(b.Created):
 			return fmt.Errorf("%w: %s was created independently in two clones (%q and %q); "+
-				"rename one with `gtix edit` on its clone and sync again", ErrIDCollision, a.ID, a.Title, b.Title)
+				"rename one with `gtix.dev edit` on its clone and sync again", ErrIDCollision, a.ID, a.Title, b.Title)
 		case errA != nil:
 			merged = theirs
 		case errB != nil, keepsClaim(a, b), !b.Updated.After(a.Updated):

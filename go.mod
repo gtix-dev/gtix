@@ -1,4 +1,4 @@
-module gtix.dev/gtix
+module gtix.dev
 
 go 1.24.0
 
