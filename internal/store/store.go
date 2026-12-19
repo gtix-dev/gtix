@@ -29,7 +29,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/rrusinov/gtix/internal/ticket"
+	"gtix.dev/gtix/internal/ticket"
 )
 
 // Branch is the git branch that holds the tickets.

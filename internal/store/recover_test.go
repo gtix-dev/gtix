@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rrusinov/gtix/internal/ticket"
+	"gtix.dev/gtix/internal/ticket"
 )
 
 // one makes a git store with one ticket and a remote, and collects what it repairs.

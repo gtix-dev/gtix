@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/gtix/internal/render"
-	"github.com/rrusinov/gtix/internal/store"
-	"github.com/rrusinov/gtix/internal/ticket"
+	"gtix.dev/gtix/internal/render"
+	"gtix.dev/gtix/internal/store"
+	"gtix.dev/gtix/internal/ticket"
 )
 
 // Version is set at build time.

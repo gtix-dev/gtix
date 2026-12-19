@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/rrusinov/gtix/internal/ticket"
+	"gtix.dev/gtix/internal/ticket"
 )
 
 // Remote is the remote that sync uses.

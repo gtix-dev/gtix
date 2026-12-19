@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rrusinov/gtix/internal/ticket"
+	"gtix.dev/gtix/internal/ticket"
 )
 
 // isolateGit points git at a throwaway global config, so the user's signing, hooks and

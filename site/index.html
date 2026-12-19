@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="go-import" content="gtix.dev/gtix git https://github.com/gtix-dev/gtix">
+<meta name="go-source" content="gtix.dev/gtix https://github.com/gtix-dev/gtix https://github.com/gtix-dev/gtix/tree/main{/dir} https://github.com/gtix-dev/gtix/blob/main{/dir}/{file}#L{line}">
+<title>gtix: tickets in git, for humans and agents</title>
+<meta name="description" content="A git-distributed ticket tracker for humans and AI agents, with a live terminal monitor.">
+<style>
+  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #5f6368; --bg: #fdfdfc; --code: #f1f1ee; --accent: #2f6f4f; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e8e8e3; --muted: #a0a29c; --bg: #151614; --code: #22241f; --accent: #8cc7a1; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 4rem 1.5rem; }
+  h1 { font-size: 2.4rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
+  .lede { color: var(--muted); font-size: 1.15rem; margin: 0 0 2.5rem; }
+  h2 { font-size: 1.1rem; margin: 2.5rem 0 .5rem; }
+  pre { background: var(--code); padding: 1rem 1.25rem; border-radius: 8px; overflow-x: auto; font-size: .92rem; line-height: 1.5; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  ul { padding-left: 1.2rem; } li { margin: .35rem 0; }
+  a { color: var(--accent); }
+  footer { margin-top: 3.5rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>gtix</h1>
+  <p class="lede">Tickets in git, for humans and AI agents, with a live terminal monitor.</p>
+
+  <pre><code>go install gtix.dev/gtix/cmd/gtix@latest
+cd your-repo &amp;&amp; gtix init
+gtix create "Fix the parser" -p P1
+gtix mon</code></pre>
+
+  <h2>What it is</h2>
+  <ul>
+    <li><strong>Distributed through git.</strong> Tickets are markdown files on their own branch, checked out in a hidden worktree. <code>gtix sync</code> exchanges them through <code>origin</code>; code diffs never contain ticket churn.</li>
+    <li><strong>Made for agents.</strong> <code>next</code>, <code>claim</code>, <code>handoff</code>, review that the implementer cannot approve, and <code>--json</code> everywhere.</li>
+    <li><strong>Scopes per feature.</strong> Bind a branch to a feature once; its branches and worktrees follow, while dependencies on other features stay visible.</li>
+    <li><strong>A monitor you leave open:</strong> what is next, who works on what, the critical path, a forecast, burn-down and flow, on a wide screen or a phone.</li>
+  </ul>
+
+  <footer>
+    <a href="https://github.com/gtix-dev/gtix">Source on GitHub</a> · MIT license · Linux and macOS
+  </footer>
+</main>
+</body>
+</html>

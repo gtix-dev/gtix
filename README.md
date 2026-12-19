@@ -22,13 +22,15 @@ and the agent workflow of `td` (review, handoffs, typed logs, actors and branche
 ## Install and start
 
 ```sh
-make build                       # bin/gtix
+go install gtix.dev/gtix/cmd/gtix@latest   # Go 1.24 or newer; or: make build (bin/gtix)
 cd your-repo && gtix init        # creates (or fetches) the gtix branch
 gtix create "Fix the parser" -p P1 -t bug -l parser
 gtix mon                         # live dashboard
 ```
 
 `gtix init --dir PATH` (or `GTIX_DIR=PATH`) uses a plain directory instead: no git, no sync.
+
+gtix runs on Linux and macOS and needs git 2.42 or newer.
 
 ## Commands
 
@@ -220,3 +222,7 @@ tools/td2gtix.py  td importer
 ```
 
 Dependencies: cobra, yaml.v3, Charm's bubbletea and lipgloss (and their transitive modules).
+
+## License
+
+MIT; see [LICENSE](LICENSE).

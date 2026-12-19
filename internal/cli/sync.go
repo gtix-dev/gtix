@@ -7,8 +7,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/gtix/internal/store"
-	"github.com/rrusinov/gtix/internal/ticket"
+	"gtix.dev/gtix/internal/store"
+	"gtix.dev/gtix/internal/ticket"
 )
 
 func initCmd() *cobra.Command {

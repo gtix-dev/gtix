@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
-	"github.com/rrusinov/gtix/internal/monitor"
-	"github.com/rrusinov/gtix/internal/store"
+	"gtix.dev/gtix/internal/monitor"
+	"gtix.dev/gtix/internal/store"
 )
 
 func monCmd() *cobra.Command {
