@@ -66,6 +66,7 @@ type Ticket struct {
 	Type       string    `yaml:"type" json:"type"`
 	Priority   int       `yaml:"priority" json:"priority"`
 	Labels     []string  `yaml:"labels,omitempty" json:"labels,omitempty"`
+	Scope      string    `yaml:"scope,omitempty" json:"scope,omitempty"` // the feature it belongs to
 	Parent     string    `yaml:"parent,omitempty" json:"parent,omitempty"`
 	Deps       []string  `yaml:"deps,omitempty" json:"deps,omitempty"`
 	Assignee   string    `yaml:"assignee,omitempty" json:"assignee,omitempty"`

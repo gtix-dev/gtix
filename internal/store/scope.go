@@ -1,0 +1,254 @@
+package store
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/rrusinov/rrplan/internal/ticket"
+)
+
+// Scopes bind code branches to a scope (a feature) in the local git config of the clone,
+// branch.<name>.rrplanScope: git never commits, pushes or merges it, renaming a branch
+// carries it along and deleting the branch removes it. A branch without a binding inherits
+// the scope of the branch it was created from, found in the reflog, and is bound to it on
+// first use. An empty value binds a branch to no scope, which also stops inheritance.
+
+const scopeKey = "rrplanScope"
+
+// ScopeInfo is the scope in effect and where it comes from.
+type ScopeInfo struct {
+	Name   string `json:"scope"`
+	Branch string `json:"branch,omitempty"`
+	// How: "RRPLAN_SCOPE", "bound", "inherited" (just now, from From), "none" (bound to no
+	// scope), "unbound", "detached" or "no git".
+	How  string `json:"how"`
+	From string `json:"from,omitempty"`
+}
+
+func codeGit(args ...string) (string, error) {
+	out, err := exec.Command("git", args...).Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// branchScope reads the binding of a branch: the scope and whether one is set at all.
+func branchScope(branch string) (string, bool) {
+	out, err := codeGit("config", "--get", "branch."+branch+"."+scopeKey)
+	return out, err == nil
+}
+
+// CurrentScope resolves the scope for the working directory, binding the current branch
+// when it inherits one.
+func CurrentScope() (ScopeInfo, error) {
+	if s := os.Getenv("RRPLAN_SCOPE"); s != "" {
+		if err := ticket.ValidateScope(s); err != nil && s != ticket.NoScope {
+			return ScopeInfo{}, fmt.Errorf("RRPLAN_SCOPE: %w", err)
+		}
+		return ScopeInfo{Name: s, How: "RRPLAN_SCOPE"}, nil
+	}
+	if _, err := codeGit("rev-parse", "--git-dir"); err != nil {
+		return ScopeInfo{How: "no git"}, nil
+	}
+	branch, err := codeGit("symbolic-ref", "--short", "-q", "HEAD")
+	if err != nil || branch == "" {
+		return ScopeInfo{How: "detached"}, nil
+	}
+	if name, ok := branchScope(branch); ok {
+		if name == "" {
+			return ScopeInfo{Branch: branch, How: "none"}, nil
+		}
+		return ScopeInfo{Name: name, Branch: branch, How: "bound"}, nil
+	}
+	seen := map[string]bool{branch: true}
+	for b := branch; ; {
+		parent := createdFrom(b)
+		if parent == "" || seen[parent] || len(seen) > 8 {
+			return ScopeInfo{Branch: branch, How: "unbound"}, nil
+		}
+		seen[parent] = true
+		if name, ok := branchScope(parent); ok {
+			if name == "" {
+				return ScopeInfo{Branch: branch, How: "unbound"}, nil
+			}
+			if err := BindScope(branch, name); err != nil {
+				return ScopeInfo{}, err
+			}
+			return ScopeInfo{Name: name, Branch: branch, How: "inherited", From: parent}, nil
+		}
+		b = parent
+	}
+}
+
+// BindScope binds a branch to a scope; "" binds it to no scope.
+func BindScope(branch, name string) error {
+	if branch == "" {
+		return errors.New("not on a branch: check out the feature branch, or set RRPLAN_SCOPE")
+	}
+	if _, err := codeGit("config", "branch."+branch+"."+scopeKey, name); err != nil {
+		return fmt.Errorf("bind %s to scope %q: %w", branch, name, err)
+	}
+	return nil
+}
+
+// reflogEntry is one line of a reflog file: "<old> <new> <who> <unixtime> <tz>\t<message>".
+type reflogEntry struct {
+	sha string
+	at  int64
+	msg string
+}
+
+func readReflog(path string) []reflogEntry {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var out []reflogEntry
+	for _, l := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+		head, msg, ok := strings.Cut(l, "\t")
+		f := strings.Fields(head)
+		if !ok || len(f) < 4 {
+			continue
+		}
+		at, _ := strconv.ParseInt(f[len(f)-2], 10, 64)
+		out = append(out, reflogEntry{sha: f[1], at: at, msg: msg})
+	}
+	return out
+}
+
+// checkout parses "checkout: moving from A to B".
+func (e reflogEntry) checkout() (from, to string, ok bool) {
+	rest, ok := strings.CutPrefix(e.msg, "checkout: moving from ")
+	if !ok {
+		return "", "", false
+	}
+	return strings.Cut(rest, " to ")
+}
+
+// createdFrom finds the local branch a branch was created from, or "", in the reflogs.
+//   - "git branch b base", "git switch -c b base": the branch's reflog names the parent.
+//   - "git switch -c b", "git checkout -b b" record "Created from HEAD" and, in the same
+//     second, a HEAD checkout from the parent into b.
+//   - "git branch b", "git worktree add -b b ..." record "Created from HEAD" without a
+//     checkout: the parent is the branch a worktree's HEAD was on at that moment, at the
+//     commit b was created at.
+//
+// Every worktree's HEAD log is read, so a branch created in another worktree is found too.
+// Two of these within the same second can be mistaken for each other.
+func createdFrom(branch string) string {
+	common, err := codeGit("rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return ""
+	}
+	log := readReflog(filepath.Join(common, "logs", "refs", "heads", filepath.FromSlash(branch)))
+	if len(log) == 0 {
+		return ""
+	}
+	created := log[0]
+	from, ok := strings.CutPrefix(created.msg, "branch: Created from ")
+	if !ok {
+		return ""
+	}
+	if from != "HEAD" {
+		return localBranch(from)
+	}
+	// every worktree: its HEAD log and the file naming its branch now
+	type wt struct {
+		log  []reflogEntry
+		head string
+	}
+	heads := []wt{{readReflog(filepath.Join(common, "logs", "HEAD")), filepath.Join(common, "HEAD")}}
+	dirs, _ := filepath.Glob(filepath.Join(common, "worktrees", "*"))
+	slices.Sort(dirs)
+	for _, d := range dirs {
+		heads = append(heads, wt{readReflog(filepath.Join(d, "logs", "HEAD")), filepath.Join(d, "HEAD")})
+	}
+	// switch -c: the checkout into the branch right at its creation
+	var parent string
+	var when int64
+	for _, h := range heads {
+		for _, e := range h.log {
+			if src, dst, ok := e.checkout(); ok && dst == branch && e.at >= created.at && e.at <= created.at+1 {
+				if parent == "" || e.at < when {
+					parent, when = src, e.at
+				}
+				break
+			}
+		}
+	}
+	if parent != "" {
+		return localBranch(parent)
+	}
+	// Created without a checkout (git branch x, git worktree add -b x): the branch of the
+	// worktree that was on the creation commit. A worktree's branch at that moment is where its
+	// last checkout before went, or where its next checkout after came from, or, without
+	// checkouts, the branch it is on now. When worktrees on different branches were all on that
+	// commit, the parent cannot be told: none.
+	found := map[string]bool{}
+	for _, h := range heads {
+		on, next, sha := "", "", ""
+		for _, e := range h.log {
+			if e.at > created.at {
+				if src, _, ok := e.checkout(); ok && next == "" {
+					next = src
+				}
+				continue
+			}
+			sha = e.sha
+			if _, dst, ok := e.checkout(); ok {
+				on = dst
+			}
+		}
+		if on == "" {
+			on = next
+		}
+		if on == "" {
+			if b, err := os.ReadFile(h.head); err == nil {
+				on = strings.TrimPrefix(strings.TrimSpace(string(b)), "ref: refs/heads/")
+			}
+		}
+		if on != "" && on != branch && sha == created.sha {
+			if b := localBranch(on); b != "" {
+				found[b] = true
+			}
+		}
+	}
+	if len(found) == 1 {
+		for b := range found {
+			return b
+		}
+	}
+	return ""
+}
+
+// localBranch returns name if it is a local branch.
+func localBranch(name string) string {
+	name = strings.TrimPrefix(name, "refs/heads/")
+	if _, err := codeGit("show-ref", "--verify", "-q", "refs/heads/"+name); err != nil {
+		return ""
+	}
+	return name
+}
+
+// ScopeBranches lists the local branches bound to each scope in this clone, sorted; branches
+// bound to no scope are under "".
+func ScopeBranches() map[string][]string {
+	out, err := codeGit("config", "--get-regexp", `^branch\..*\.`+strings.ToLower(scopeKey)+`$`)
+	if err != nil || out == "" {
+		return nil
+	}
+	by := map[string][]string{}
+	for _, l := range strings.Split(out, "\n") {
+		key, scope, _ := strings.Cut(l, " ")
+		branch := strings.TrimSuffix(strings.TrimPrefix(key, "branch."), "."+strings.ToLower(scopeKey))
+		by[scope] = append(by[scope], branch)
+	}
+	for _, bs := range by {
+		slices.Sort(bs)
+	}
+	return by
+}

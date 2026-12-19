@@ -34,6 +34,21 @@ func git(dir string, args ...string) (string, error) {
 	return out.String(), nil
 }
 
+// forgetWorktree removes git's record of the store worktree at root when its directory is
+// gone, and nothing else ("git worktree prune" would drop every missing worktree, also one on
+// an unmounted disk).
+func forgetWorktree(root string) {
+	if _, err := os.Stat(root); err == nil {
+		return
+	}
+	dirs, _ := filepath.Glob(filepath.Join(filepath.Dir(root), "worktrees", "*"))
+	for _, d := range dirs {
+		if b, err := os.ReadFile(filepath.Join(d, "gitdir")); err == nil && filepath.Clean(strings.TrimSpace(string(b))) == filepath.Join(root, ".git") {
+			_ = os.RemoveAll(d)
+		}
+	}
+}
+
 const gitattributes = "*.jsonl merge=union\n"
 const gitignore = ".lock\n*.tmp\n"
 
@@ -62,6 +77,8 @@ func Init(dir string) (*Store, string, error) {
 	if _, err := os.Stat(filepath.Join(root, "tickets")); err == nil {
 		return s, "store already initialized at " + root, nil
 	}
+	// a store worktree deleted by hand is still registered: forget it before adding it again
+	forgetWorktree(root)
 	how := ""
 	switch {
 	case refExists(repo, "refs/heads/"+Branch):
@@ -198,6 +215,10 @@ func (s *Store) Sync() (SyncResult, error) {
 		return res, err
 	}
 	defer unlock()
+	if err := s.recover(); err != nil {
+		return res, err
+	}
+	defer s.busy()()
 	if err := s.commit("rrplan: pending changes"); err != nil {
 		return res, err
 	}
@@ -352,7 +373,7 @@ func unionLines(a, b []byte) []byte {
 			lines = append(lines, l)
 		}
 	}
-	entries := parseLog([]byte(strings.Join(lines, "\n")))
+	entries, _ := parseLog([]byte(strings.Join(lines, "\n")))
 	if len(entries) != len(lines) { // unparsable lines: keep raw order rather than lose them
 		return []byte(strings.Join(lines, "\n") + "\n")
 	}
@@ -370,7 +391,8 @@ func sortLinesByEntries(lines []string) []string {
 	}
 	ps := make([]pair, len(lines))
 	for i, l := range lines {
-		ps[i] = pair{l, parseLog([]byte(l))[0]}
+		e, _ := parseLog([]byte(l))
+		ps[i] = pair{l, e[0]}
 	}
 	slices.SortStableFunc(ps, func(x, y pair) int { return x.e.TS.Compare(y.e.TS) })
 	out := make([]string, len(ps))

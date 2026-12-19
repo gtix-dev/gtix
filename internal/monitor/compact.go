@@ -37,6 +37,9 @@ func (d *data) compactHeader(width int) string {
 	}
 	clock := sDim.Render(d.now.Local().Format("15:04"))
 	line1 := sTitle.Render("rrplan") + " " + sync
+	if sc := d.scopeLabel(true); sc != "" {
+		line1 = sTitle.Render("rrplan") + " " + sc + " " + sync
+	}
 	if gap := width - lipgloss.Width(line1) - lipgloss.Width(clock); gap > 0 {
 		line1 += strings.Repeat(" ", gap) + clock
 	}
@@ -170,9 +173,9 @@ func (m *model) tabbedView() string {
 		body = append(body, "")
 	}
 
-	footLabels := []string{"/ find", "s sync", "? help", "q"}
-	footKeys := []tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('?'), runeKey('q')}
-	tail := "tap: open · swipe: scroll"
+	footLabels := []string{"/ find", "s sync", "i stats", "? help", "q"}
+	footKeys := []tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('i'), runeKey('?'), runeKey('q')}
+	tail := m.tail("tap: open · swipe: scroll")
 	if m.filter != "" {
 		footLabels = append([]string{"✕ " + m.filter}, footLabels...)
 		footKeys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, footKeys...)

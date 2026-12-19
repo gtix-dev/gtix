@@ -12,6 +12,7 @@ The database is opened read-only. Mapping:
     implementer / reviewer session  -> assignee / reviewer (session name, else id)
     status blocked or other td-only states -> open + label "td-<status>"
     logs, comments, handoffs, reviews -> log entries (kinds kept: progress, decision, ...)
+    action_log status changes         -> "status" log entries (from/to), for cycle and review times
 """
 import json
 import re
@@ -46,6 +47,21 @@ def text(value):
     return value.decode() if isinstance(value, bytes) else (value or "")
 
 
+def status_of(data):
+    """The issue status in an action_log record; review actions nest the issue under "issue"."""
+    d = json.loads(data or "{}")
+    if not isinstance(d, dict):
+        return None
+    return d.get("status") or (d.get("issue") or {}).get("status")
+
+
+def as_rrplan(status):
+    """td-only states such as blocked count as open, as for the current status."""
+    if not status:
+        return None
+    return status if status in STATUSES else "open"
+
+
 def main(path):
     db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
     db.row_factory = sqlite3.Row
@@ -70,6 +86,21 @@ def main(path):
         add(r["issue_id"], r["timestamp"], r["session_id"], "handoff", handoff={k: v for k, v in lists.items() if v})
     for r in db.execute("select issue_id, reviewer_session, decision, summary, created_at from issue_reviews"):
         add(r["issue_id"], r["created_at"], r["reviewer_session"], "review", f"{r['decision']}: {text(r['summary'])}".strip(": "))
+
+    # Status history: td records every transition in action_log with the issue before and
+    # after (nested under "issue" for review actions); "approve" may leave the new status
+    # out, it closes the issue.
+    for r in db.execute("select entity_id, session_id, action_type, previous_data, new_data, timestamp "
+                        "from action_log where entity_type = 'issue' and not undone"):
+        try:
+            before, after = status_of(r["previous_data"]), status_of(r["new_data"])
+        except ValueError:
+            continue
+        if r["action_type"] == "approve" and not after:
+            after = "closed"
+        before, after = as_rrplan(before), as_rrplan(after)
+        if before and after and before != after:
+            add(r["entity_id"], r["timestamp"], r["session_id"], "status", r["action_type"], **{"from": before, "to": after})
 
     live = {r["id"] for r in db.execute("select id from issues where deleted_at is null")}
     out = []

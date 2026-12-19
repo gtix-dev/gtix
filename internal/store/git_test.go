@@ -287,3 +287,27 @@ func TestIDCollisionStopsSyncInsteadOfLosingATicket(t *testing.T) {
 		t.Fatalf("aborted sync must leave a clean store: %+v", st)
 	}
 }
+
+func TestMovedRepositoryRepairsTheStoreWorktree(t *testing.T) {
+	isolateGit(t)
+	base := t.TempDir()
+	remote := filepath.Join(base, "remote.git")
+	run(t, base, "git", "init", "-q", "--bare", remote)
+	a := clone(t, remote, "a")
+	moved := filepath.Join(base, "moved")
+	if err := os.Rename(a.Repo, moved); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(moved)
+	s, err := Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	put(t, s, &ticket.Ticket{ID: "rp-moved", Title: "after the move", Status: ticket.Open, Type: "task", Created: now, Updated: now},
+		ticket.Entry{TS: now, Ticket: "rp-moved", Actor: "a", Kind: ticket.KindCreate})
+	out, err := exec.Command("git", "-C", s.Root, "log", "--oneline", "-1").CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "rp-moved") {
+		t.Fatalf("store worktree not usable after the move: %v %s", err, out)
+	}
+}

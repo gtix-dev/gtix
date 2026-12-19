@@ -2,6 +2,10 @@ package monitor
 
 import (
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -316,6 +320,14 @@ func TestKeyboardNavigationConventions(t *testing.T) {
 		if m.sel["ready"] != 40 { // 41 ready rows: a plus the 40 fillers
 			t.Errorf("%dx%d: G selected %d", size.Width, size.Height, m.sel["ready"])
 		}
+		press(runeKey('b'))
+		if m.sel["ready"] >= 40 {
+			t.Errorf("%dx%d: b must page up, selection stays at %d", size.Width, size.Height, m.sel["ready"])
+		}
+		press(runeKey('f'))
+		if m.sel["ready"] != 40 {
+			t.Errorf("%dx%d: f must page down to the end, selection %d", size.Width, size.Height, m.sel["ready"])
+		}
 		press(runeKey('g'))
 		if m.sel["ready"] != 0 || m.off["ready"] != 0 {
 			t.Errorf("%dx%d: g must return to the top, sel %d off %d", size.Width, size.Height, m.sel["ready"], m.off["ready"])
@@ -380,5 +392,305 @@ func TestDetailOrderIsStableAcrossRefreshes(t *testing.T) {
 		} else if view != first {
 			t.Fatalf("relations reordered between refreshes:\n%s\n---\n%s", first, view)
 		}
+	}
+}
+
+func TestInsightsPageFitsAndIsReachable(t *testing.T) {
+	s := fixture(t)
+	for _, size := range [][2]int{{48, 45}, {100, 30}, {202, 54}} {
+		m := newModel(s, Options{Interval: time.Hour})
+		var err error
+		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+			t.Fatal(err)
+		}
+		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		if m.tabbed() {
+			// on a phone it is in the More menu
+			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
+			x, y := at(t, m.View(), "Insights")
+			m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		} else {
+			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+		}
+		if !m.insights {
+			t.Fatalf("%v: insights page not opened", size)
+		}
+		view := m.View()
+		lines := strings.Split(view, "\n")
+		if len(lines) != size[1] {
+			t.Errorf("%v: frame is %d lines", size, len(lines))
+		}
+		for i, l := range lines {
+			if w := lipgloss.Width(l); w > size[0] {
+				t.Errorf("%v: line %d is %d wide: %q", size, i, w, ansi.Strip(l))
+			}
+		}
+		all := ansi.Strip(strings.Join(m.d.insightsLines(size[0]), "\n"))
+		for _, want := range []string{"Burn-down", "Throughput", "Critical path · forecast", "Cumulative flow", "Lead & cycle time", "Aging work in progress", "Workload"} {
+			if !strings.Contains(all, want) {
+				t.Errorf("%v: page lacks %q", size, want)
+			}
+		}
+		var sched []string
+		for _, sl := range m.d.insights().Schedule {
+			if sl.Critical {
+				sched = append(sched, sl.T.ID)
+			}
+		}
+		if slices.Sort(sched); strings.Join(sched, ",") != "a,b,c" {
+			t.Errorf("%v: critical chain in the forecast %v, want a, b and c", size, sched)
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("G")})
+		m.View()
+		if m.insOff == 0 && len(m.d.insightsLines(size[0])) > size[1] {
+			t.Errorf("%v: G did not scroll", size)
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		if m.insights {
+			t.Errorf("%v: esc did not close the page", size)
+		}
+	}
+}
+
+func TestInsightsHandleEmptyStoresTinyScreensTouchAndHelp(t *testing.T) {
+	empty, _, err := store.Init(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []*store.Store{empty, fixture(t)} {
+		for _, w := range []int{1, 10, 30, 48, 119, 120, 250} {
+			if _, err := Frame(s, Options{}, w, 20, "insights"); err != nil {
+				t.Fatalf("width %d: %v", w, err)
+			}
+		}
+	}
+	m := newModel(fixture(t), Options{Interval: time.Hour})
+	if m.d, err = load(m.s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
+	m.View()
+	m.Update(tea.MouseMsg{X: 5, Y: 10, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	if m.insOff != wheelLines {
+		t.Errorf("swipe scrolled to %d, want %d", m.insOff, wheelLines)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	if !strings.Contains(m.View(), "Insights") {
+		t.Error("help does not show on the insights page or does not mention it")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+	x, y := at(t, m.View(), "◀ board")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.insights || m.help {
+		t.Errorf("tapping ◀ board must return to the board (insights=%v help=%v)", m.insights, m.help)
+	}
+}
+
+// scoped puts the fixture in scope "f1", except "a" (another team's ticket b waits on) and an
+// unscoped chore; "x" of scope f2 waits on c.
+func scoped(t *testing.T) *store.Store {
+	s := fixture(t)
+	now := time.Now().UTC()
+	err := s.Mutate("scopes", func() error {
+		for _, id := range []string{"ep", "a", "b", "c", "r", "z"} {
+			x, err := s.Get(id)
+			if err != nil {
+				return err
+			}
+			x.Scope = "f1"
+			if id == "a" {
+				x.Scope = "f2"
+			}
+			if err := s.Put(x); err != nil {
+				return err
+			}
+		}
+		if err := s.Put(&ticket.Ticket{ID: "x", Title: "Needs our c", Status: ticket.Open, Type: "task", Priority: 2, Scope: "f2", Deps: []string{"c"}, Created: now, Updated: now}); err != nil {
+			return err
+		}
+		return s.Put(&ticket.Ticket{ID: "chore", Title: "Unscoped chore", Status: ticket.Open, Type: "task", Priority: 0, Created: now, Updated: now})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
+	s := scoped(t)
+	o := Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "branch f1-base" }}
+	for _, size := range [][2]int{{48, 45}, {100, 30}, {160, 40}, {202, 54}} {
+		out, err := Frame(s, o, size[0], size[1], "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		plain := ansi.Strip(out)
+		if !strings.Contains(plain, "◇") || strings.Contains(plain, "Unscoped chore") {
+			t.Errorf("%v: scope missing or unscoped ticket shown:\n%s", size, plain)
+		}
+		for i, l := range strings.Split(out, "\n") {
+			if w := lipgloss.Width(l); w > size[0] {
+				t.Errorf("%v: line %d is %d wide", size, i, w)
+			}
+		}
+	}
+	// the forecast follows b's dependency into f2; it must also cope with f2's work under way
+	if err := s.Mutate("start a", func() error {
+		x, err := s.Get("a")
+		if err != nil {
+			return err
+		}
+		x.Status = ticket.InProgress
+		return s.Put(x)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ins, err := Frame(s, o, 160, 60, "insights")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := ansi.Strip(ins); !strings.Contains(p, "◇f2") || !strings.Contains(p, "Critical path · forecast") {
+		t.Errorf("scoped forecast must show f2's step:\n%s", p)
+	}
+	wide, _ := Frame(s, o, 202, 54, "")
+	plain := ansi.Strip(wide)
+	for _, want := range []string{"◇ f1 · 5 of 8 · a: all", "Boundary (2)", "we wait on (1):", "waiting on us (1):", "⟵ a◇f2", "◇f2"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("dashboard lacks %q:\n%s", want, plain)
+		}
+	}
+	if !strings.Contains(plain, "Ready (0)") || strings.Contains(plain, "▶ P1 ○ a") {
+		t.Errorf("ready must be computed over the whole plan (b waits on a of f2) and hide f2's a:\n%s", plain)
+	}
+
+	m := newModel(s, o)
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
+	x, y := at(t, m.View(), "All scopes")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if !m.d.a.View.All || m.d.a.Total != 8 || !strings.Contains(ansi.Strip(m.View()), "◇all") {
+		t.Fatalf("menu entry must show all scopes: all=%v total=%d", m.d.a.View.All, m.d.a.Total)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if m.d.a.View.All || m.d.a.Total != 5 {
+		t.Errorf("a must return to the scope")
+	}
+
+	// no scope: no hint unless the branch is unbound, and "a" does nothing
+	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: rrplan scope <name>" }})
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · rrplan scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
+		t.Errorf("unbound branch:\n%s", v)
+	}
+}
+
+func TestForecastFitsLongIDs(t *testing.T) {
+	s, _, err := store.Init(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	err = s.Mutate("long ids", func() error {
+		for i, id := range []string{"rp-0123456789", "rp-abcdefabcd"} {
+			tk := &ticket.Ticket{ID: id, Title: "Step", Status: ticket.Open, Type: "task", Created: now, Updated: now}
+			if i == 1 {
+				tk.Deps, tk.Status = []string{"rp-0123456789"}, ticket.InProgress
+			}
+			if err := s.Put(tk); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := load(s, &store.Loader{S: s}, Options{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []int{46, 98, 198} {
+		for _, l := range append(d.ganttPanel(w), d.agingPanel(w)...) {
+			if strings.Contains(l, "rp-") && lipgloss.Width(l) > w { // chart rows; the legend is cut by the frame
+				t.Errorf("width %d: %d wide: %q", w, lipgloss.Width(l), ansi.Strip(l))
+			}
+		}
+	}
+}
+
+func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
+	s := scoped(t)
+	// binding writes the git config of the working directory: use a throwaway repository
+	repo := t.TempDir()
+	cfg := filepath.Join(t.TempDir(), "gitconfig")
+	os.WriteFile(cfg, []byte("[user]\n\tname = t\n\temail = t@example.invalid\n[commit]\n\tgpgsign = false\n"), 0o644)
+	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+	for _, args := range [][]string{{"init", "-q", "-b", "f1-base"}, {"commit", "-q", "--allow-empty", "-m", "x"}, {"config", "branch.f1-base.rrplanScope", "f1"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = repo
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	t.Chdir(repo)
+	o := Options{Interval: time.Hour, Scope: func() (string, string) {
+		info, _ := store.CurrentScope()
+		return info.Name, info.How
+	}}
+	m := newModel(s, o)
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"Scopes (3)", "▶ f1", "  f2", "(unscoped)", "⎇ f1-base", "blocks us 1", "waits on us 1", "◇ All tickets"} {
+		if !strings.Contains(view, want) {
+			t.Errorf("scopes panel lacks %q:\n%s", want, view)
+		}
+	}
+	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
+	key("S")
+	for range 10 { // move the cursor to f2
+		if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].scope == "f2" {
+			break
+		}
+		key("j")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	view = ansi.Strip(m.View())
+	if m.d.a.View.Scope != "f2" || !strings.Contains(view, "◇ f2 · 2 of 8 · viewing, branch ◇f1") || !strings.Contains(view, "↩ branch scope") {
+		t.Fatalf("enter must view f2 for the session:\n%s", view)
+	}
+	if info, _ := store.CurrentScope(); info.Name != "f1" {
+		t.Fatalf("viewing must not change the binding: %+v", info)
+	}
+	// the cursor stays on f2 although a row was added above it; b binds the branch to it
+	if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].scope != "f2" {
+		t.Fatalf("cursor moved off the viewed scope to %q", sc.rows[m.sel["scopes"]].scope)
+	}
+	key("b")
+	if info, _ := store.CurrentScope(); info.Name != "f2" || m.o.pick != nil || !strings.Contains(ansi.Strip(m.View()), "⎇ f1-base → ◇f2") {
+		t.Fatalf("b must bind the branch: %+v pick=%v\n%s", info, m.o.pick, ansi.Strip(m.View()))
+	}
+
+	// on a phone the panel is in the More menu, and tapping a scope views it
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 40})
+	key("m")
+	x, y := at(t, m.View(), "Scopes")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	x, y = at(t, m.View(), "(unscoped)")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.d.a.View.Scope != ticket.NoScope || !strings.Contains(ansi.Strip(m.View()), "◇(unscoped)") {
+		t.Fatalf("tapping (unscoped) must view the unscoped tickets:\n%s", ansi.Strip(m.View()))
 	}
 }

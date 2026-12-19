@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -21,6 +22,12 @@ type Options struct {
 	Stale     time.Duration // in_progress without activity for longer is warned
 	// InvertScroll flips the wheel direction, for terminals whose swipe sends the opposite.
 	InvertScroll bool
+	// Scope returns the scope worked in and how it was chosen, on every reload, so switching
+	// branches switches the scope; nil means no scope. All shows every ticket ("a" toggles).
+	Scope func() (name, how string)
+	All   bool
+
+	pick *string // scope chosen in the scopes panel for this session; nil follows the branch
 }
 
 func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error) {
@@ -30,7 +37,18 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 	}
 	now := time.Now()
 	last := sn.LastActivity()
-	d := &data{s: s, sn: sn, a: ticket.Analyze(sn.Tickets, last, o.Stale, now), last: last, sync: s.Status(), now: now}
+	v, how := ticket.View{All: o.All}, ""
+	var bound map[string][]string
+	if o.Scope != nil {
+		v.Scope, how = o.Scope()
+		bound = store.ScopeBranches()
+	}
+	branchScope := v.Scope
+	if o.pick != nil {
+		v.Scope, how = *o.pick, "picked"
+	}
+	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
+	d := &data{s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, last: last, sync: s.Status(), now: now}
 	if prev != nil {
 		d.syncedAt, d.syncMsg = prev.syncedAt, prev.syncMsg
 	}
@@ -78,7 +96,10 @@ func Frame(s *store.Store, o Options, width, height int, focus string) (string, 
 		return "", err
 	}
 	m.d = d
-	if d.a.ByID[focus] != nil {
+	switch {
+	case focus == "insights":
+		m.focus, m.insights = "", true
+	case d.a.ByID[focus] != nil:
 		m.focus, m.detail = "", focus
 	}
 	return m.View(), nil
@@ -88,8 +109,25 @@ func newModel(s *store.Store, o Options) *model {
 	return &model{s: s, l: &store.Loader{S: s}, o: o, sel: map[string]int{}, off: map[string]int{}, span: map[string]int{}}
 }
 
+// notes collects what the store repaired while the TUI owns the terminal (sync runs in a
+// command goroutine); reload shows the newest in the footer.
+var (
+	notesMu sync.Mutex
+	notes   []string
+)
+
 // Run starts the interactive monitor.
 func Run(s *store.Store, o Options) error {
+	prev := store.SetNotify(func(msg string) { notesMu.Lock(); notes = append(notes, msg); notesMu.Unlock() })
+	defer func() {
+		store.SetNotify(prev) // a sync still running reports to stderr from now on
+		notesMu.Lock()
+		for _, n := range notes { // not shown in the footer before quitting
+			prev(n)
+		}
+		notes = nil
+		notesMu.Unlock()
+	}()
 	m := newModel(s, o)
 	d, err := load(s, m.l, o, nil)
 	if err != nil {
@@ -124,16 +162,21 @@ type model struct {
 	syncing   bool
 	err       error
 
+	note   string // short confirmation shown in the footer for a few seconds
+	noteAt time.Time
+
 	detail    string // ticket id shown full screen, "" for the dashboard
 	detailOff int
 
-	rects   []rect         // panel areas of the last frame (dashboard)
-	hits    []hit          // card areas of the last frame (tabbed)
-	buttons []button       // clickable labels of the last frame
-	layout  int            // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
-	links   []link         // tappable lines of the open ticket, relative to the screen
-	span    map[string]int // rows of each panel visible in the last frame
-	stack   []opened       // tickets opened before the current one, for back
+	rects    []rect         // panel areas of the last frame (dashboard)
+	hits     []hit          // card areas of the last frame (tabbed)
+	buttons  []button       // clickable labels of the last frame
+	layout   int            // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
+	insights bool           // the Insights page is shown ("i")
+	insOff   int            // its scroll offset
+	links    []link         // tappable lines of the open ticket, relative to the screen
+	span     map[string]int // rows of each panel visible in the last frame
+	stack    []opened       // tickets opened before the current one, for back
 }
 
 type opened struct {
@@ -190,9 +233,17 @@ func (m *model) screen() ([]panel, []int) {
 		}
 		menu.rows = append(menu.rows, row{lead: sBold.Render(p.short), suffix: sDim.Render(count), title: sDim.Render(hints[p.key]), open: p.key})
 	}
+	menu.rows = append(menu.rows, row{lead: sBold.Render("Insights"), title: sDim.Render("burn-down, throughput, forecast, flow, cycle time"), open: "insights"})
+	if v := m.d.a.View; v.Scope != "" {
+		label, hint := "All scopes", "show every ticket, not only "+v.Scope
+		if v.All {
+			label, hint = "Scope "+v.Scope, "back to the tickets of "+v.Scope
+		}
+		menu.rows = append(menu.rows, row{lead: sBold.Render(label), title: sDim.Render(hint), open: "all"})
+	}
 	ps = append(ps, menu)
 	var order []int
-	for _, k := range append(append([]string{}, primary...), "more", "blocked", "critical", "epics", "activity", "warnings") {
+	for _, k := range append(append([]string{}, primary...), "more", "scopes", "boundary", "blocked", "critical", "epics", "activity", "warnings") {
 		for i, p := range ps {
 			if p.key == k {
 				order = append(order, i)
@@ -203,6 +254,8 @@ func (m *model) screen() ([]panel, []int) {
 }
 
 var hints = map[string]string{
+	"scopes":   "every feature: progress, switch the view, bind the branch",
+	"boundary": "dependencies between this scope and others",
 	"blocked":  "tickets waiting on unresolved dependencies",
 	"critical": "longest dependency chain, and what unblocks most",
 	"epics":    "progress of open epics and parent tickets",
@@ -213,6 +266,12 @@ var hints = map[string]string{
 // open acts on a row: a menu entry opens its panel, a ticket row opens the ticket.
 func (m *model) open(r row) {
 	switch {
+	case r.do != nil:
+		r.do(m)
+	case r.open == "insights":
+		m.insights, m.insOff = true, 0
+	case r.open == "all":
+		m.toggleAll()
 	case r.open != "":
 		m.focus = r.open
 	case r.id != "" && m.d.a.ByID[r.id] != nil:
@@ -244,7 +303,77 @@ func (m *model) syncNow() tea.Cmd {
 	}
 }
 
+// toggleAll switches between the scope and every ticket.
+func (m *model) toggleAll() {
+	if m.d.a.View.Scope == "" {
+		return
+	}
+	m.o.All = !m.o.All
+	m.resetLists()
+	m.reload()
+}
+
+// resetLists moves every list but the scopes panel back to the top, after the view changed.
+func (m *model) resetLists() {
+	sel, off := m.sel["scopes"], m.off["scopes"]
+	m.sel, m.off = map[string]int{"scopes": sel}, map[string]int{"scopes": off}
+}
+
+// pickScope shows a scope for this session without changing the branch binding; nil goes
+// back to the branch's scope.
+func (m *model) pickScope(name *string) {
+	if name != nil && *name == m.d.branchScope {
+		name = nil // the branch's own scope: back to following the branch
+	}
+	m.o.pick, m.o.All = name, false
+	m.resetLists()
+	m.reload()
+	m.cursorOnScope(m.d.a.View.Scope)
+}
+
+// cursorOnScope keeps the scopes panel's cursor on a scope when rows come and go above it.
+func (m *model) cursorOnScope(key string) {
+	if sc, ok := m.d.scopes(); ok {
+		for i, r := range sc.rows {
+			if r.scope == key && key != "" {
+				m.sel["scopes"] = i
+			}
+		}
+	}
+}
+
+// bindScope binds the current code branch to a scope ("" for none), like a checkout.
+func (m *model) bindScope(name string) {
+	branch := store.CodeBranch()
+	if branch == "" || branch == "HEAD" {
+		m.flash(sBad.Render("not on a branch: nothing to bind"))
+		return
+	}
+	if err := store.BindScope(branch, name); err != nil {
+		m.flash(sBad.Render(firstLine(err.Error())))
+		return
+	}
+	m.flash(sOK.Render("⎇ " + branch + " → ◇" + ticket.ScopeTitle(name)))
+	m.pickScope(nil)
+}
+
+func (m *model) flash(s string) { m.note, m.noteAt = s, time.Now() }
+
+// tail is the footer's right part: a fresh note, else the given hint.
+func (m *model) tail(hint string) string {
+	if m.note != "" && time.Since(m.noteAt) < 6*time.Second {
+		return m.note
+	}
+	return hint
+}
+
 func (m *model) reload() {
+	notesMu.Lock()
+	if len(notes) > 0 {
+		m.flash(sWarn.Render(strings.Join(notes, " · ")))
+		notes = nil
+	}
+	notesMu.Unlock()
 	d, err := load(m.s, m.l, m.o, m.d)
 	m.err = err
 	if err == nil {
@@ -324,10 +453,39 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.insights {
+		switch key {
+		case "i", "esc", "q", "backspace":
+			m.insights = false
+		case "a":
+			m.toggleAll()
+		case "s":
+			return m.syncNow()
+		case "r":
+			m.reload()
+		case "?":
+			m.help = true
+		default:
+			scrollKey(&m.insOff, key, max(1, m.h-4))
+		}
+		return nil
+	}
 	ps, order := m.screen()
 	cur := m.focusIndex(ps, order)
 	p := ps[order[cur]]
+	if i := m.sel[p.key]; key == "b" && p.key == "scopes" { // elsewhere b pages up
+		if i < len(p.rows) && p.rows[i].bind != nil {
+			m.bindScope(*p.rows[i].bind)
+		}
+		return nil
+	}
 	switch key {
+	case "i":
+		m.insights, m.insOff = true, 0
+	case "a":
+		m.toggleAll()
+	case "S":
+		m.focus = "scopes"
 	case "q":
 		return tea.Quit
 	case "?":
@@ -387,6 +545,10 @@ const helpText = `rrplan monitor
   /                        filter all panels         esc       clear filter
   s                        sync with origin now      r         reload now
   v                        layout: auto / tabs / dashboard   m   "More" menu (tabs)
+  i                        Insights: burn-down, throughput, forecast Gantt, flow, cycle time
+  a                        scope / all scopes (in a scope; also in the More menu)
+  S                        Scopes panel: enter views a scope (this session only), b binds
+                           the current branch to it, the first row goes back to the branch's
   ?                        this help                 q         quit
   mouse / touch            tap a row, tab, menu entry or button to open it; swipe or
                            wheel scrolls; in a ticket, tap a related ticket to open
@@ -402,6 +564,12 @@ Panels
   Epics          progress of every open container ticket (all descendants)
   Activity       newest log entries across all tickets and clones
   Warnings       missing references, cycles, stale work, unreadable files
+  Boundary       in a scope: tickets of other scopes we wait on, and those waiting on us
+  Scopes         every scope: progress ○●◎✓, ready ▶ and blocked ⟵ tickets, dependencies
+                 with the scope in view (⟵ we wait on it, ⟶ it waits on us), bound branches
+
+Scopes: the header shows the scope of the branch (◇ name · shown of total). Tickets of
+other scopes appear only as dependencies, dimmed and tagged ◇scope.
 
 Small screens (under 110x30) show one panel at a time: tabs Now, Review, Next, and
 More for the rest. Rows become cards with the title wrapped.
@@ -418,6 +586,9 @@ func (m *model) View() string {
 	}
 	if m.detail != "" {
 		return m.detailView()
+	}
+	if m.insights {
+		return m.insightsView()
 	}
 	if m.tabbed() {
 		return m.tabbedView()
@@ -509,9 +680,9 @@ func (m *model) footer(y int) string {
 	if m.filtering {
 		return sTitle.Render("filter: ") + m.filter + "█" + sDim.Render("  enter apply · esc clear")
 	}
-	labels := []string{"/ filter", "s sync", "r reload", "? help", "q quit"}
-	keys := []tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?'), runeKey('q')}
-	tail := "tap: open · wheel: scroll · tab/j/k/enter"
+	labels := []string{"i insights", "/ filter", "s sync", "r reload", "? help", "q quit"}
+	keys := []tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?'), runeKey('q')}
+	tail := m.tail("tap: open · wheel: scroll · tab/j/k/enter")
 	if m.filter != "" {
 		labels = append([]string{"✕ " + m.filter}, labels...)
 		keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, keys...)
@@ -550,6 +721,10 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		if wheel == 0 && e.Y == b.y && e.X >= b.x0 && e.X < b.x1 {
 			return m.key(b.key)
 		}
+	}
+	if m.insights && m.detail == "" {
+		m.insOff = max(0, m.insOff+wheelLines*wheel)
+		return nil
 	}
 	if m.detail != "" {
 		if wheel != 0 {

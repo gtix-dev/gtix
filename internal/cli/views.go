@@ -26,7 +26,7 @@ func showCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			sn, a, err := loadAll(s)
+			sn, a, err := loadView(s)
 			if err != nil {
 				return err
 			}
@@ -53,17 +53,17 @@ func showCmd() *cobra.Command {
 func listCmd() *cobra.Command {
 	var statuses, labels []string
 	var typ, parent string
-	var all bool
+	var closed bool
 	c := &cobra.Command{
 		Use:     "list",
 		Aliases: []string{"ls"},
-		Short:   "List tickets (default: not closed), by priority",
+		Short:   "List the tickets of the scope (default: not closed), by priority",
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
 			if err != nil {
 				return err
 			}
-			sn, _, err := loadAll(s)
+			sn, a, err := loadView(s)
 			if err != nil {
 				return err
 			}
@@ -78,8 +78,9 @@ func listCmd() *cobra.Command {
 			var out []*ticket.Ticket
 			for _, t := range sn.Tickets {
 				switch {
+				case !a.View.Shows(t):
 				case len(want) > 0 && !want[t.Status]:
-				case len(want) == 0 && !all && t.Status == ticket.Closed:
+				case len(want) == 0 && !closed && t.Status == ticket.Closed:
 				case typ != "" && t.Type != typ:
 				case parent != "" && t.Parent != parent:
 				case slices.ContainsFunc(splitList(labels), func(l string) bool { return !t.HasLabel(l) }):
@@ -93,14 +94,14 @@ func listCmd() *cobra.Command {
 				}
 				return x.Created.Compare(y.Created)
 			})
-			return printList(out)
+			return printList(out, a.View)
 		},
 	}
 	c.Flags().StringSliceVarP(&statuses, "status", "s", nil, "only these statuses")
 	c.Flags().StringSliceVarP(&labels, "label", "l", nil, "only tickets with all these labels")
 	c.Flags().StringVarP(&typ, "type", "t", "", "only this type")
 	c.Flags().StringVar(&parent, "parent", "", "only children of this ticket")
-	c.Flags().BoolVarP(&all, "all", "a", false, "include closed tickets")
+	c.Flags().BoolVarP(&closed, "closed", "c", false, "include closed tickets")
 	return c
 }
 
@@ -114,7 +115,7 @@ func analysisCmd(use, short string, run func(a *ticket.Analysis) error) *cobra.C
 			if err != nil {
 				return err
 			}
-			_, a, err := loadAll(s)
+			_, a, err := loadView(s)
 			if err != nil {
 				return err
 			}
@@ -125,7 +126,7 @@ func analysisCmd(use, short string, run func(a *ticket.Analysis) error) *cobra.C
 
 func readyCmd() *cobra.Command {
 	return analysisCmd("ready", "Open tickets whose dependencies are all closed, best first", func(a *ticket.Analysis) error {
-		return printList(a.Ready)
+		return printList(a.Ready, a.View)
 	})
 }
 
@@ -142,7 +143,7 @@ func nextCmd() *cobra.Command {
 		if jsonOut {
 			return printJSON(n)
 		}
-		fmt.Println(render.Line(n))
+		fmt.Println(render.Line(n) + render.ScopeTag(n, a.View))
 		if u := a.Unblocks[n.ID]; u > 0 {
 			fmt.Printf("  finishing it unblocks %d ticket(s)\n", u)
 		}
@@ -168,9 +169,15 @@ func blockedCmd() *cobra.Command {
 			return printJSON(out)
 		}
 		for _, b := range a.Blocked {
-			fmt.Println(render.Line(b.T))
+			fmt.Println(render.Line(b.T) + render.ScopeTag(b.T, a.View))
 			for _, d := range b.By {
-				fmt.Printf("    waits on %s [%s] %s\n", d.ID, d.Status, d.Title)
+				fmt.Printf("    waits on %s [%s] %s%s\n", d.ID, d.Status, d.Title, render.ScopeTag(d, a.View))
+			}
+		}
+		if a.View.Active() && len(a.NeededBy) > 0 {
+			fmt.Printf("\nwaiting on scope %s:\n", ticket.ScopeTitle(a.View.Scope))
+			for _, e := range a.NeededBy {
+				fmt.Printf("  %s%s waits on %s\n", render.Line(e.From), render.ScopeTag(e.From, a.View), e.To.ID)
 			}
 		}
 		return nil
@@ -190,7 +197,7 @@ func criticalCmd() *cobra.Command {
 			return nil
 		}
 		for i, t := range a.Critical {
-			fmt.Printf("%2d. %s\n", i+1, render.Line(t))
+			fmt.Printf("%2d. %s%s\n", i+1, render.Line(t), render.ScopeTag(t, a.View))
 		}
 		var top []string
 		for _, id := range render.Bottlenecks(a, 5) {
@@ -206,21 +213,24 @@ func criticalCmd() *cobra.Command {
 func queryCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "query",
-		Short: "Dump every ticket as JSON (pipe to jq)",
+		Short: "Dump the tickets of the scope as JSON (pipe to jq; -A for all)",
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
 			if err != nil {
 				return err
 			}
-			sn, _, err := loadAll(s)
+			sn, a, err := loadView(s)
 			if err != nil {
 				return err
 			}
-			if sn.Tickets == nil {
-				sn.Tickets = []*ticket.Ticket{}
+			out := []*ticket.Ticket{}
+			for _, t := range sn.Tickets {
+				if a.View.Shows(t) {
+					out = append(out, t)
+				}
 			}
-			return printJSON(sn.Tickets)
+			return printJSON(out)
 		},
 	}
 }

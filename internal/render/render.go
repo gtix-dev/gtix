@@ -31,12 +31,15 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, logN int) 
 		w(" · closed %s", t.ClosedAt.Local().Format("2006-01-02 15:04"))
 	}
 	w("\n")
+	if t.Scope != "" {
+		w("scope: %s\n", t.Scope)
+	}
 	if len(t.Labels) > 0 {
 		w("labels: %s\n", strings.Join(t.Labels, ", "))
 	}
 	ref := func(id string) string {
 		if r, ok := a.ByID[id]; ok {
-			return fmt.Sprintf("%s [%s] %s", id, r.Status, r.Title)
+			return fmt.Sprintf("%s [%s] %s%s", id, r.Status, r.Title, ScopeTag(r, a.View))
 		}
 		return id + " (missing)"
 	}
@@ -141,7 +144,7 @@ func clip(s string, n int) string {
 func Bottlenecks(a *ticket.Analysis, n int) []string {
 	var ids []string
 	for id, u := range a.Unblocks {
-		if u > 0 {
+		if u > 0 && a.View.Shows(a.ByID[id]) {
 			ids = append(ids, id)
 		}
 	}
@@ -152,6 +155,18 @@ func Bottlenecks(a *ticket.Analysis, n int) []string {
 		return strings.Compare(x, y)
 	})
 	return ids[:min(n, len(ids))]
+}
+
+// ScopeTag marks a ticket's scope after its line: always for a ticket outside an active
+// view (another team's work), and for scoped tickets when every scope is shown.
+func ScopeTag(t *ticket.Ticket, v ticket.View) string {
+	switch {
+	case v.Active() && !v.Shows(t):
+		return "  ◇" + ticket.ScopeLabel(t)
+	case !v.Active() && t.Scope != "":
+		return "  ◇" + t.Scope
+	}
+	return ""
 }
 
 // Line renders a ticket as one line: P1 rp-1a2b3c [in_progress] title  @actor #labels

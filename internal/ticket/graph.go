@@ -40,6 +40,15 @@ type Analysis struct {
 	Unblocks map[string]int
 	Epics    []Epic
 	Warnings []string
+
+	// Set by In: the view the lists above are restricted to, and its boundary.
+	View     View
+	Hidden   int    // tickets outside the view
+	WaitsOn  []Edge // in the view, waiting on an unresolved ticket outside it
+	NeededBy []Edge // outside the view, waiting on an unresolved ticket in it
+
+	sorted     []*Ticket
+	unresolved func(string) bool
 }
 
 // Next is the single best ticket to pick up, or nil.
@@ -138,7 +147,8 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	slices.SortStableFunc(a.Review, byPriority)
 	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return byPriority(x.T, y.T) })
 
-	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings)
+	a.sorted, a.unresolved = sorted, unresolved
+	a.Critical, a.Warnings = criticalPath(sorted, a.ByID, unresolved, a.Warnings, nil)
 	a.Epics = epics(sorted, a.ByID)
 	return a
 }
@@ -163,9 +173,10 @@ func countReach(id string, edges map[string][]string) int {
 	return len(seen) - 1
 }
 
-// criticalPath finds the longest chain of unresolved tickets linked by deps. A chain of one
-// ticket is not a path, so the result is empty when no unresolved ticket waits on another.
-func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string) bool, warnings []string) ([]*Ticket, []string) {
+// criticalPath finds the longest chain of unresolved tickets linked by deps, ending at a
+// ticket for which last is true (any ticket when last is nil). A chain of one ticket is not a
+// path, so the result is empty when no unresolved ticket waits on another.
+func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string) bool, warnings []string, last func(*Ticket) bool) ([]*Ticket, []string) {
 	const visiting = -1
 	depth := map[string]int{}
 	next := map[string]string{}
@@ -197,7 +208,7 @@ func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string)
 	}
 	var head *Ticket
 	for _, t := range ts {
-		if t.Status == Closed {
+		if t.Status == Closed || (last != nil && !last(t)) {
 			continue
 		}
 		if d := visit(t.ID); head == nil || d > depth[head.ID] || (d == depth[head.ID] && byPriority(t, head) < 0) {

@@ -19,7 +19,11 @@ import (
 // Version is set at build time.
 var Version = "dev"
 
-var jsonOut bool
+var (
+	jsonOut   bool
+	scopeFlag string // --scope: work in this scope instead of the branch's
+	allScopes bool   // -A/--all: every ticket, scoped or not
+)
 
 // Root builds the command tree.
 func Root() *cobra.Command {
@@ -34,14 +38,22 @@ Workflow:  create -> start -> log/handoff -> review -> approve (or reject)
 Queries:   ready, next, blocked, critical-path, list, show, query (JSON)
 Monitor:   rrplan mon          (live TUI)   rrplan mon --once   (plain snapshot)
 
+Scopes:    a scope is a feature. "rrplan scope feature1" binds the current code branch to
+           it; branches created from a bound branch inherit the binding. In a scope, lists,
+           queries and the monitor show its tickets only (-A/--all shows every ticket), new
+           tickets join it, and dependencies on other scopes stay visible as the boundary.
+
 Environment: RRPLAN_ACTOR (who acts, default git user.name), RRPLAN_DIR (plain store
-directory instead of the git branch), RRPLAN_PREFIX (id prefix, default rp).`,
+directory instead of the git branch), RRPLAN_PREFIX (id prefix, default rp),
+RRPLAN_SCOPE (scope, overrides the branch binding).`,
 		Version:       Version,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
 	root.PersistentFlags().BoolVar(&jsonOut, "json", false, "JSON output")
-	root.AddCommand(initCmd(), syncCmd(), importCmd(), monCmd())
+	root.PersistentFlags().StringVar(&scopeFlag, "scope", "", "work in this scope instead of the one bound to the branch (- for unscoped tickets)")
+	root.PersistentFlags().BoolVarP(&allScopes, "all", "A", false, "show every ticket: all scopes and unscoped ones")
+	root.AddCommand(initCmd(), syncCmd(), importCmd(), monCmd(), scopeCmd())
 	root.AddCommand(createCmd(), updateCmd(), editCmd(), depCmd())
 	root.AddCommand(workflowCmds()...)
 	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd())
@@ -95,6 +107,37 @@ func change(s *store.Store, partial, verb string, fn func(t *ticket.Ticket) ([]t
 	return t, err
 }
 
+// currentView is the scope the command works in: --scope, else RRPLAN_SCOPE or the branch
+// binding (inheriting it from the parent branch, which is reported once); -A shows all.
+func currentView() (ticket.View, store.ScopeInfo, error) {
+	info := store.ScopeInfo{Name: scopeFlag, How: "--scope"}
+	if scopeFlag == "" {
+		var err error
+		if info, err = store.CurrentScope(); err != nil {
+			return ticket.View{}, info, err
+		}
+		if info.How == "inherited" {
+			fmt.Fprintf(os.Stderr, "rrplan: branch %s joins scope %s (inherited from %s)\n", info.Branch, info.Name, info.From)
+		}
+	} else if err := ticket.ValidateScope(scopeFlag); err != nil && scopeFlag != ticket.NoScope {
+		return ticket.View{}, info, err
+	}
+	return ticket.View{Scope: info.Name, All: allScopes}, info, nil
+}
+
+// loadView loads every ticket and the analysis restricted to the current view.
+func loadView(s *store.Store) (*store.Snapshot, *ticket.Analysis, error) {
+	v, _, err := currentView()
+	if err != nil {
+		return nil, nil, err
+	}
+	sn, a, err := loadAll(s)
+	if err != nil {
+		return nil, nil, err
+	}
+	return sn, a.In(v), nil
+}
+
 func loadAll(s *store.Store) (*store.Snapshot, *ticket.Analysis, error) {
 	sn, err := (&store.Loader{S: s}).Load()
 	if err != nil {
@@ -112,7 +155,7 @@ func printJSON(v any) error {
 	return enc.Encode(v)
 }
 
-func printList(ts []*ticket.Ticket) error {
+func printList(ts []*ticket.Ticket, v ticket.View) error {
 	if jsonOut {
 		if ts == nil {
 			ts = []*ticket.Ticket{}
@@ -120,7 +163,7 @@ func printList(ts []*ticket.Ticket) error {
 		return printJSON(ts)
 	}
 	for _, t := range ts {
-		fmt.Println(render.Line(t))
+		fmt.Println(render.Line(t) + render.ScopeTag(t, v))
 	}
 	return nil
 }

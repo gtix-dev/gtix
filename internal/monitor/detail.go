@@ -124,7 +124,11 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 	}
 
 	// Identity and state.
-	add(ansi.Truncate(sHead.Render(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+t.Type), w, "…"))
+	scope := ""
+	if t.Scope != "" {
+		scope = "  " + sScope.Faint(false).Render("◇"+t.Scope)
+	}
+	add(ansi.Truncate(sHead.Render(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+t.Type)+scope, w, "…"))
 	add(wrapIndent(sBold.Render(t.Title), w, "", "")...)
 	if len(t.Labels) > 0 {
 		var ls []string
@@ -161,7 +165,11 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 			return
 		}
 		links = append(links, link{len(out), id})
-		add(ansi.Truncate(text+statusMark(r.Status)+" "+sBold.Render(id)+" "+r.Title, w, "…"))
+		title := r.Title
+		if m.d.foreign(r) {
+			title = m.d.tag(r) + " " + sDim.Render(r.Title)
+		}
+		add(ansi.Truncate(text+statusMark(r.Status)+" "+sBold.Render(id)+" "+title, w, "…"))
 	}
 	var children []*ticket.Ticket
 	for _, c := range a.ByID {

@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/rrusinov/rrplan/internal/monitor"
+	"github.com/rrusinov/rrplan/internal/store"
 )
 
 func monCmd() *cobra.Command {
@@ -25,6 +26,20 @@ func monCmd() *cobra.Command {
 			s, err := open()
 			if err != nil {
 				return err
+			}
+			if _, _, err := currentView(); err != nil { // validates --scope, binds an inheriting branch
+				return err
+			}
+			o.All = allScopes
+			o.Scope = func() (string, string) {
+				if scopeFlag != "" {
+					return scopeFlag, "--scope"
+				}
+				info, err := store.CurrentScope()
+				if err != nil {
+					return "", err.Error()
+				}
+				return info.Name, describe(info)
 			}
 			if !once {
 				return monitor.Run(s, o)
@@ -59,6 +74,6 @@ func monCmd() *cobra.Command {
 	c.Flags().IntVar(&width, "width", 0, "snapshot width (default: terminal width or 120)")
 	c.Flags().IntVar(&rows, "rows", 8, "snapshot rows per panel")
 	c.Flags().IntVar(&height, "height", 0, "with --once: render one interactive screen of this height (small sizes use tabs)")
-	c.Flags().StringVar(&focus, "focus", "", "with --height: panel (active, review, ready, more, blocked, critical, epics, activity, warnings) or ticket id to show")
+	c.Flags().StringVar(&focus, "focus", "", "with --height: panel (active, review, ready, more, boundary, blocked, critical, epics, activity, warnings), insights, or a ticket id")
 	return c
 }

@@ -23,7 +23,9 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -72,9 +74,54 @@ func Open() (*Store, error) {
 		return nil, err
 	}
 	if _, err := os.Stat(filepath.Join(root, "tickets")); err != nil {
-		return nil, ErrNotInitialized
+		// The branch exists but its worktree is gone (deleted by hand): check it out again.
+		if !refExists(repo, "refs/heads/"+Branch) {
+			return nil, ErrNotInitialized
+		}
+		if _, _, err := Init(""); err != nil {
+			return nil, fmt.Errorf("restore the store worktree: %w", err)
+		}
+		Notify("the store worktree was missing; checked out branch " + Branch + " again at " + root)
+	}
+	if err := repairWorktree(root); err != nil {
+		return nil, err
 	}
 	return &Store{Root: root, Git: true, Repo: repo}, nil
+}
+
+// repairWorktree fixes the links between the repository and the store worktree, which hold
+// absolute paths and break when the repository is moved or copied. It only writes inside
+// this repository: after a copy, "git worktree repair" would rewrite the original's link.
+func repairWorktree(root string) error {
+	linkPath := filepath.Join(root, ".git")
+	link, err := os.ReadFile(linkPath)
+	if err != nil {
+		return nil // not a linked worktree; nothing to repair
+	}
+	gitdir := filepath.Clean(strings.TrimSpace(strings.TrimPrefix(string(link), "gitdir:")))
+	own := filepath.Join(filepath.Dir(root), "worktrees", filepath.Base(gitdir))
+	if gitdir != own { // moved or copied: the link points into another (or no) repository
+		if _, err := os.Stat(own); err != nil {
+			return fmt.Errorf("store worktree %s: its git data %s is missing", root, own)
+		}
+		if err := os.WriteFile(linkPath, []byte("gitdir: "+own+"\n"), 0o644); err != nil {
+			return err
+		}
+	}
+	back := filepath.Join(own, "gitdir")
+	if cur, err := os.ReadFile(back); err != nil || filepath.Clean(strings.TrimSpace(string(cur))) != linkPath {
+		return os.WriteFile(back, []byte(linkPath+"\n"), 0o644)
+	}
+	return nil
+}
+
+// adminDir is the git directory of the store worktree (<common>/worktrees/<name>).
+func (s *Store) adminDir() string {
+	link, err := os.ReadFile(filepath.Join(s.Root, ".git"))
+	if err != nil {
+		return filepath.Join(s.Root, ".git")
+	}
+	return filepath.Clean(strings.TrimSpace(strings.TrimPrefix(string(link), "gitdir:")))
 }
 
 // locate returns the store path of the repository around the working directory.
@@ -209,9 +256,17 @@ func (s *Store) Append(e ticket.Entry) error {
 	if err != nil {
 		return err
 	}
-	f, err := os.OpenFile(s.path(e.Ticket, ".jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(s.path(e.Ticket, ".jsonl"), os.O_CREATE|os.O_APPEND|os.O_RDWR, 0o644)
 	if err != nil {
 		return err
+	}
+	// A write cut short by a crash leaves a last line without its newline: end it, so the
+	// new entry is not glued onto it and both become unreadable.
+	if info, err := f.Stat(); err == nil && info.Size() > 0 {
+		last := make([]byte, 1)
+		if _, err := f.ReadAt(last, info.Size()-1); err == nil && last[0] != '\n' {
+			line = append([]byte{'\n'}, line...)
+		}
 	}
 	if _, err := f.Write(append(line, '\n')); err != nil {
 		_ = f.Close()
@@ -229,21 +284,29 @@ func (s *Store) Log(id string) ([]ticket.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseLog(data), nil
+	log, _ := parseLog(data)
+	return log, nil
 }
 
-func parseLog(data []byte) []ticket.Entry {
+// parseLog reads a JSONL log, skipping lines that do not parse; it returns how many it
+// skipped (a write cut short by a crash, a bad hand edit).
+func parseLog(data []byte) ([]ticket.Entry, int) {
 	var out []ticket.Entry
+	bad := 0
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 	for sc.Scan() {
 		var e ticket.Entry
-		if json.Unmarshal(sc.Bytes(), &e) == nil {
+		switch {
+		case len(bytes.TrimSpace(sc.Bytes())) == 0:
+		case json.Unmarshal(sc.Bytes(), &e) == nil:
 			out = append(out, e)
+		default:
+			bad++
 		}
 	}
 	slices.SortStableFunc(out, func(a, b ticket.Entry) int { return a.TS.Compare(b.TS) })
-	return out
+	return out, bad
 }
 
 // Mutate runs fn under the store's writer lock and, in git mode, commits what fn changed.
@@ -253,6 +316,12 @@ func (s *Store) Mutate(msg string, fn func() error) error {
 		return err
 	}
 	defer unlock()
+	if s.Git {
+		if err := s.recover(); err != nil {
+			return err
+		}
+		defer s.busy()()
+	}
 	if err := fn(); err != nil {
 		return err
 	}
@@ -260,6 +329,89 @@ func (s *Store) Mutate(msg string, fn func() error) error {
 		return nil
 	}
 	return s.commit(msg)
+}
+
+var (
+	notifyMu sync.Mutex
+	notifyTo = func(msg string) { fmt.Fprintln(os.Stderr, "rrplan: "+msg) }
+)
+
+// Notify reports what the store repaired on its own; by default on stderr.
+func Notify(msg string) {
+	notifyMu.Lock()
+	f := notifyTo
+	notifyMu.Unlock()
+	f(msg)
+}
+
+// SetNotify sends reports to f (the monitor shows them in its footer) and returns the
+// previous receiver. Safe while a sync runs in another goroutine.
+func SetNotify(f func(string)) func(string) {
+	notifyMu.Lock()
+	defer notifyMu.Unlock()
+	prev := notifyTo
+	notifyTo = f
+	return prev
+}
+
+// busyFile marks that rrplan is changing the store's git state; it outlives a crash.
+const busyFile = "rrplan-busy"
+
+// busy writes the marker for the duration of a change; the returned func removes it.
+func (s *Store) busy() func() {
+	if s.Repo == "" {
+		return func() {}
+	}
+	p := filepath.Join(s.adminDir(), busyFile)
+	if _, err := os.Stat(p); err == nil {
+		return func() {} // an earlier crash is not cleaned up yet: keep its marker
+	}
+	_ = os.WriteFile(p, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)
+	return func() { _ = os.Remove(p) }
+}
+
+// recover clears what a crashed rrplan left in the hidden store worktree, before the next
+// change. It runs under the store lock, and acts only when the busy marker shows that an
+// earlier rrplan died while changing git state: then a git lock older than a minute belongs to
+// a git process that died with it, and a rebase in progress is its interrupted sync. Without
+// the marker a rebase in progress is somebody's own git work: rrplan refuses to change
+// anything until it is finished. Stores in RRPLAN_DIR belong to their owners and are left as
+// they are.
+func (s *Store) recover() error {
+	if s.Repo == "" {
+		return nil
+	}
+	admin := s.adminDir()
+	marker := filepath.Join(admin, busyFile)
+	if _, err := os.Stat(marker); err == nil {
+		clean := true
+		for _, lock := range []string{
+			filepath.Join(admin, "index.lock"), filepath.Join(admin, "HEAD.lock"),
+			filepath.Join(filepath.Dir(s.Root), "refs", "heads", Branch+".lock"),
+		} {
+			info, err := os.Stat(lock)
+			switch {
+			case err != nil:
+			case time.Since(info.ModTime()) > time.Minute && os.Remove(lock) == nil:
+				Notify("removed a stale git lock left by a crashed rrplan: " + lock)
+			default:
+				clean = false // too fresh to tell: look again next time
+			}
+		}
+		if s.rebasing() {
+			if _, err := git(s.Root, "rebase", "--abort"); err != nil || s.rebasing() {
+				return fmt.Errorf("an interrupted sync left a rebase in %s that could not be aborted yet (retry in a minute): %v", s.Root, err)
+			}
+			Notify("aborted a sync that was interrupted while rebasing; run `rrplan sync` again")
+		}
+		if clean {
+			_ = os.Remove(marker)
+		}
+	}
+	if s.rebasing() {
+		return fmt.Errorf("a rebase is in progress in %s: finish it or run `git -C %s rebase --abort`", s.Root, s.Root)
+	}
+	return nil
 }
 
 func (s *Store) lock() (func(), error) {
@@ -320,6 +472,7 @@ type cached struct {
 	t    *ticket.Ticket
 	log  []ticket.Entry
 	err  error
+	warn string // the file loaded, with a problem worth showing
 }
 
 // Load reads the current snapshot.
@@ -350,7 +503,10 @@ func (l *Loader) Load() (*Snapshot, error) {
 			case isTicket:
 				c.t, c.err = ticket.Parse(data)
 			default:
-				c.log = parseLog(data)
+				var bad int
+				if c.log, bad = parseLog(data); bad > 0 {
+					c.warn = fmt.Sprintf("%s: %d unreadable log line(s) skipped", name, bad)
+				}
 			}
 		}
 		next[name] = c
@@ -361,6 +517,9 @@ func (l *Loader) Load() (*Snapshot, error) {
 			sn.Tickets = append(sn.Tickets, c.t)
 		default:
 			sn.Logs[strings.TrimSuffix(name, ".jsonl")] = c.log
+			if c.warn != "" {
+				sn.Errors = append(sn.Errors, c.warn)
+			}
 		}
 	}
 	l.cache = next

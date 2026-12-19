@@ -17,8 +17,8 @@ import (
 )
 
 type fields struct {
-	title, typ, prio, desc, parent, acceptance, assignee string
-	labels, deps                                         []string
+	title, typ, prio, desc, parent, acceptance, assignee, scope string
+	labels, deps                                                []string
 }
 
 func (f *fields) register(c *cobra.Command, create bool) {
@@ -26,6 +26,7 @@ func (f *fields) register(c *cobra.Command, create bool) {
 	if !create {
 		fl.StringVar(&f.title, "title", "", "new title")
 		fl.StringVar(&f.assignee, "assignee", "", "assignee (use - to clear)")
+		fl.StringVar(&f.scope, "set-scope", "", "move the ticket to this scope (- for none)")
 	}
 	fl.StringVarP(&f.typ, "type", "t", "", "task|bug|feature|epic|chore")
 	fl.StringVarP(&f.prio, "priority", "p", "", "P0..P4 (P0 highest)")
@@ -94,6 +95,14 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 	if set("label") {
 		t.Labels = splitList(f.labels)
 	}
+	if set("set-scope") {
+		t.Scope = strings.TrimPrefix(f.scope, "-")
+		if t.Scope != "" {
+			if err := ticket.ValidateScope(t.Scope); err != nil {
+				return nil, err
+			}
+		}
+	}
 	return changed, nil
 }
 
@@ -123,6 +132,17 @@ func createCmd() *cobra.Command {
 			if _, err := f.apply(s, c, t); err != nil {
 				return err
 			}
+			// A child joins its parent's scope; anything else joins the scope worked in.
+			v, _, err := currentView()
+			if err != nil {
+				return err
+			}
+			t.Scope = v.Name()
+			if t.Parent != "" && !c.Flags().Changed("scope") {
+				if p, err := s.Get(t.Parent); err == nil && p.Scope != "" {
+					t.Scope = p.Scope
+				}
+			}
 			for _, d := range splitList(f.deps) {
 				did, err := s.Resolve(d)
 				if err != nil {
@@ -141,6 +161,9 @@ func createCmd() *cobra.Command {
 			}
 			if jsonOut {
 				return printJSON(t)
+			}
+			if t.Scope != "" {
+				fmt.Fprintf(os.Stderr, "rrplan: %s joins scope %s\n", id, t.Scope)
 			}
 			fmt.Println(id)
 			return nil

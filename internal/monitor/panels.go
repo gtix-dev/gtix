@@ -32,6 +32,7 @@ var (
 	sReview  = lipgloss.NewStyle().Foreground(cReview)
 	sRecent  = lipgloss.NewStyle().Bold(true).Underline(true)
 	sCursor  = lipgloss.NewStyle().Reverse(true)
+	sScope   = lipgloss.NewStyle().Foreground(cReview).Faint(true)
 	boxStyle = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(cDim)
 	boxFocus = boxStyle.BorderForeground(cAccent)
 )
@@ -43,7 +44,10 @@ type row struct {
 	id                  string
 	lead, title, suffix string // styled
 	metaFirst           bool
-	open                string // panel key this row opens (menu entries)
+	open                string         // panel key this row opens (menu entries)
+	do                  func(m *model) // action of the row (scopes panel)
+	bind                *string        // scope "b" binds the branch to (scopes panel)
+	scope               string         // the scope a scopes-panel row selects
 }
 
 func (r row) line() string {
@@ -70,14 +74,19 @@ type panel struct {
 
 // data is one loaded state of the store with everything the panels need.
 type data struct {
-	s        *store.Store
-	sn       *store.Snapshot
-	a        *ticket.Analysis
-	last     map[string]time.Time
-	sync     store.SyncStatus
-	syncedAt time.Time
-	syncMsg  string
-	now      time.Time
+	s           *store.Store
+	sn          *store.Snapshot
+	a           *ticket.Analysis    // restricted to the scope worked in
+	full        *ticket.Analysis    // the whole plan
+	how         string              // how the scope was chosen
+	branchScope string              // the scope of the branch, even while another is viewed
+	bound       map[string][]string // local branches per scope
+	last        map[string]time.Time
+	sync        store.SyncStatus
+	syncedAt    time.Time
+	syncMsg     string
+	now         time.Time
+	ins         *ticket.Insights // computed on first use
 }
 
 func statusMark(st ticket.Status) string {
@@ -113,6 +122,25 @@ func (d *data) trow(t *ticket.Ticket, prefix, suffix string) row {
 		id = sRecent.Render(t.ID)
 	}
 	return row{id: t.ID, lead: prefix + fmt.Sprintf("%s %s %s", prio(t), statusMark(t.Status), id), title: t.Title, suffix: suffix}
+}
+
+// foreign reports whether t belongs to another scope than the one worked in.
+func (d *data) foreign(t *ticket.Ticket) bool { return d.a.View.Active() && !d.a.View.Shows(t) }
+
+// tag is the dimmed scope marker of a ticket from another scope, "" otherwise.
+func (d *data) tag(t *ticket.Ticket) string {
+	if !d.foreign(t) {
+		return ""
+	}
+	return sScope.Render("◇" + ticket.ScopeLabel(t))
+}
+
+// ref is a ticket id as a reference, tagged when it belongs to another scope.
+func (d *data) ref(t *ticket.Ticket) string {
+	if d.foreign(t) {
+		return sDim.Render(t.ID) + d.tag(t)
+	}
+	return t.ID
 }
 
 func match(t *ticket.Ticket, f string) bool {
@@ -167,14 +195,18 @@ func (d *data) panels(filter string) []panel {
 		}
 		var by []string
 		for _, t := range b.By {
-			by = append(by, t.ID)
+			by = append(by, d.ref(t))
 		}
-		blocked.rows = append(blocked.rows, d.trow(b.T, "", sBad.Render("⟵ "+strings.Join(by, " "))))
+		blocked.rows = append(blocked.rows, d.trow(b.T, "", sBad.Render("⟵ ")+strings.Join(by, " ")))
 	}
 
 	crit := panel{key: "critical", short: "Critical", n: len(a.Critical), title: fmt.Sprintf("Critical path (%d)", len(a.Critical)), empty: "no dependency chains"}
 	for i, t := range a.Critical {
-		crit.rows = append(crit.rows, d.trow(t, sDim.Render(fmt.Sprintf("%2d. ", i+1)), ""))
+		r := d.trow(t, sDim.Render(fmt.Sprintf("%2d. ", i+1)), d.tag(t))
+		if d.foreign(t) {
+			r.title = sDim.Render(t.Title)
+		}
+		crit.rows = append(crit.rows, r)
 	}
 	if bs := render.Bottlenecks(a, 5); len(bs) > 0 {
 		crit.rows = append(crit.rows, row{lead: sDim.Render("most unblocking:")})
@@ -200,8 +232,11 @@ func (d *data) panels(filter string) []panel {
 	}
 
 	activity := panel{key: "activity", short: "Activity", n: -1, title: "Activity", empty: "no log entries"}
-	for _, e := range d.sn.Recent(200) {
+	for _, e := range d.sn.Recent(400) {
 		if f != "" && !strings.Contains(strings.ToLower(e.Ticket+" "+e.Actor+" "+e.Msg), f) {
+			continue
+		}
+		if t := a.ByID[e.Ticket]; t != nil && !a.View.Shows(t) {
 			continue
 		}
 		activity.rows = append(activity.rows, d.activityRow(e))
@@ -211,6 +246,12 @@ func (d *data) panels(filter string) []panel {
 	}
 
 	ps := []panel{active, review, ready, blocked, crit, epics, activity}
+	if sc, ok := d.scopes(); ok {
+		ps = append(ps, sc)
+	}
+	if a.View.Active() {
+		ps = append(ps, d.boundary(f))
+	}
 	if warn := append(append([]string{}, a.Warnings...), d.sn.Errors...); len(warn) > 0 {
 		w := panel{key: "warnings", short: "Warnings", n: len(warn), title: fmt.Sprintf("Warnings (%d)", len(warn))}
 		for _, x := range warn {
@@ -219,6 +260,116 @@ func (d *data) panels(filter string) []panel {
 		ps = append(ps, w)
 	}
 	return ps
+}
+
+// scopes lists every scope like lazygit lists branches: the one in view first marked ▶,
+// progress, status counts, ready and blocked work, dependencies with the scope in view and
+// the local branches bound to it. Enter views a scope, b binds the branch to it. It is shown
+// once any ticket has a scope or a scope is set.
+func (d *data) scopes() (panel, bool) {
+	v := d.a.View
+	cur := ""
+	if v.Active() {
+		cur = v.Scope
+	}
+	stats := ticket.ScopeStats(d.full, d.last, cur)
+	if len(stats) == 0 || (len(stats) == 1 && stats[0].Name == "" && d.branchScope == "" && v.Scope == "") {
+		return panel{}, false
+	}
+	p := panel{key: "scopes", short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b bind branch", len(stats))}
+	if d.how == "picked" {
+		name := d.branchScope
+		p.rows = append(p.rows, row{lead: sTitle.Render("↩ ") + sBold.Render("branch scope"), title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
+			do: func(m *model) { m.pickScope(nil) }})
+	}
+	if v.Scope != "" {
+		label, hint := "All tickets", fmt.Sprintf("%d tickets, every scope", d.full.Total)
+		if v.All {
+			label, hint = "Scope "+ticket.ScopeTitle(v.Scope), "back from all tickets"
+		}
+		p.rows = append(p.rows, row{lead: sTitle.Render("◇ ") + sBold.Render(label), title: sDim.Render(hint), do: func(m *model) { m.toggleAll() }})
+	}
+	nameW := 0
+	for _, s := range stats {
+		nameW = max(nameW, lipgloss.Width(ticket.ScopeTitle(s.Name)))
+	}
+	for _, s := range stats {
+		name := s.Name
+		key := name
+		if key == "" {
+			key = ticket.NoScope
+		}
+		mark := "  "
+		if v.Active() && key == v.Scope {
+			mark = sTitle.Render("▶ ")
+		}
+		title := sBold.Render(fmt.Sprintf("%-*s", nameW, ticket.ScopeTitle(name)))
+		lead := mark + title + " " + progressBar(s.Pct(), 6) + fmt.Sprintf("%4d%%", s.Pct())
+		counts := fmt.Sprintf("%s%d %s%d %s%d %s%d", statusMark(ticket.Open), s.Counts[ticket.Open], statusMark(ticket.InProgress), s.Counts[ticket.InProgress],
+			statusMark(ticket.InReview), s.Counts[ticket.InReview], statusMark(ticket.Closed), s.Counts[ticket.Closed])
+		var more []string
+		if s.Ready > 0 {
+			more = append(more, sTitle.Render(fmt.Sprintf("▶%d", s.Ready)))
+		}
+		if s.Blocked > 0 {
+			more = append(more, sBad.Render(fmt.Sprintf("⟵%d", s.Blocked)))
+		}
+		if s.BlocksUs > 0 {
+			more = append(more, sBad.Render(fmt.Sprintf("blocks us %d", s.BlocksUs)))
+		}
+		if s.WaitsOnUs > 0 {
+			more = append(more, sWarn.Render(fmt.Sprintf("waits on us %d", s.WaitsOnUs)))
+		}
+		if bs := d.bound[name]; name != "" && len(bs) > 0 {
+			b := "⎇ " + bs[0]
+			if len(bs) > 1 {
+				b += fmt.Sprintf(" +%d", len(bs)-1)
+			}
+			more = append(more, sDim.Render(b))
+		}
+		if !s.Last.IsZero() {
+			more = append(more, sDim.Render(ticket.Age(d.now.Sub(s.Last))))
+		}
+		pick, bind := key, name
+		p.rows = append(p.rows, row{lead: lead, suffix: counts, title: strings.Join(more, sDim.Render(" · ")), metaFirst: true,
+			do: func(m *model) { m.pickScope(&pick) }, bind: &bind, scope: key})
+	}
+	return p, true
+}
+
+// boundary lists the dependencies that cross the scope: other scopes' tickets we wait on,
+// and other scopes' tickets waiting on ours. Each row opens the other scope's ticket.
+func (d *data) boundary(f string) panel {
+	a := d.a
+	n := len(a.WaitsOn) + len(a.NeededBy)
+	p := panel{key: "boundary", short: "Boundary", n: n, title: fmt.Sprintf("Boundary (%d) · other scopes", n), empty: "no dependencies on other scopes"}
+	var waits, needed []row
+	for _, e := range a.WaitsOn {
+		if match(e.To, f) || match(e.From, f) {
+			r := d.trow(e.To, "", d.tag(e.To)+" "+sBad.Render("⟵ ")+sDim.Render(e.From.ID))
+			r.title = sDim.Render(e.To.Title)
+			waits = append(waits, r)
+		}
+	}
+	for _, e := range a.NeededBy {
+		if match(e.To, f) || match(e.From, f) {
+			r := d.trow(e.From, "", d.tag(e.From)+" "+sWarn.Render("⟶ ")+sDim.Render(e.To.ID))
+			r.title = sDim.Render(e.From.Title)
+			needed = append(needed, r)
+		}
+	}
+	if len(waits) > 0 {
+		p.rows = append(p.rows, row{lead: sDim.Render(fmt.Sprintf("we wait on (%d):", len(waits)))})
+		p.rows = append(p.rows, waits...)
+	}
+	if len(needed) > 0 {
+		p.rows = append(p.rows, row{lead: sDim.Render(fmt.Sprintf("waiting on us (%d):", len(needed)))})
+		p.rows = append(p.rows, needed...)
+	}
+	if n == 0 {
+		p.rows = nil
+	}
+	return p
 }
 
 func (d *data) activityRow(e ticket.Entry) row {
@@ -268,6 +419,34 @@ func progressBar(pct, width int) string {
 	return sOK.Render(strings.Repeat("█", full)) + sDim.Render(strings.Repeat("░", width-full))
 }
 
+// scopeLabel shows the scope worked in: "◇ feature1 · 42 of 635", "◇ all scopes", or a hint
+// when the branch has none.
+func (d *data) scopeLabel(short bool) string {
+	v := d.a.View
+	switch {
+	case v.Active():
+		name := ticket.ScopeTitle(v.Scope)
+		if short {
+			return sScope.Faint(false).Bold(true).Render("◇" + name)
+		}
+		viewing := ""
+		if d.how == "picked" {
+			viewing = " · viewing, branch ◇" + ticket.ScopeTitle(d.branchScope)
+		}
+		return sScope.Faint(false).Bold(true).Render("◇ "+name) + sDim.Render(fmt.Sprintf(" · %d of %d%s · a: all", d.a.Total, d.full.Total, viewing))
+	case v.Scope != "":
+		if short {
+			return sWarn.Render("◇all")
+		}
+		return sWarn.Render("◇ all scopes") + sDim.Render(" · a: back to "+ticket.ScopeTitle(v.Scope))
+	case short:
+		return ""
+	case strings.Contains(d.how, "not bound"):
+		return sDim.Render("◇ no scope · rrplan scope <name>")
+	}
+	return ""
+}
+
 // header renders the two summary lines.
 func (d *data) header(width int) string {
 	a := d.a
@@ -294,7 +473,7 @@ func (d *data) header(width int) string {
 	if d.syncMsg != "" {
 		sync += " " + d.syncMsg
 	}
-	line1 := sTitle.Render("rrplan") + " " + sDim.Render(where) + "  " + sync
+	line1 := sTitle.Render("rrplan") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + sync
 	clock := sDim.Render(d.now.Local().Format("15:04:05"))
 	if gap := width - lipgloss.Width(line1) - lipgloss.Width(clock); gap > 0 {
 		line1 += strings.Repeat(" ", gap) + clock
@@ -389,10 +568,10 @@ func makeLayout(ps []panel, width int) layout {
 		return out
 	}
 	if width < 110 {
-		return layout{cols: [][]int{pick("ready", "active", "review", "critical", "blocked", "epics", "warnings", "activity")}}
+		return layout{cols: [][]int{pick("ready", "active", "review", "scopes", "boundary", "critical", "blocked", "epics", "warnings", "activity")}}
 	}
 	return layout{
-		cols:   [][]int{pick("ready", "active", "review"), pick("critical", "blocked", "epics", "warnings")},
+		cols:   [][]int{pick("ready", "active", "review"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
 		bottom: pick("activity"),
 	}
 }

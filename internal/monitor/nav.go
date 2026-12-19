@@ -87,28 +87,30 @@ func (m *model) listKey(p panel, key string) bool {
 }
 
 // detailKey handles the navigation keys of the open ticket; it reports whether it used the key.
-func (m *model) detailKey(key string) bool {
-	page := max(1, m.h-2)
+func (m *model) detailKey(key string) bool { return scrollKey(&m.detailOff, key, max(1, m.h-2)) }
+
+// scrollKey applies a navigation key to a line offset of a scrollable page.
+func scrollKey(off *int, key string, page int) bool {
 	switch key {
 	case "j", "down":
-		m.detailOff++
+		*off++
 	case "k", "up":
-		m.detailOff--
+		*off--
 	case "ctrl+d", "d":
-		m.detailOff += page / 2
+		*off += page / 2
 	case "ctrl+u", "u":
-		m.detailOff -= page / 2
+		*off -= page / 2
 	case "pgdown", "f", " ":
-		m.detailOff += page
+		*off += page
 	case "pgup", "b":
-		m.detailOff -= page
+		*off -= page
 	case "g", "home":
-		m.detailOff = 0
+		*off = 0
 	case "G", "end":
-		m.detailOff = 1 << 30 // clamped when drawn
+		*off = 1 << 30 // clamped when drawn
 	default:
 		return false
 	}
-	m.detailOff = max(0, m.detailOff)
+	*off = max(0, *off)
 	return true
 }
