@@ -42,6 +42,7 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Queries   | `next`, `ready`, `blocked`, `critical-path`, `list` (`-c` with closed), `show <id>`, `query` (all as JSON) |
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
+| Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers; `--replace-td` replaces td's section) |
 
 Ids can be abbreviated to any unique prefix or suffix. Every command takes `--json`.
 

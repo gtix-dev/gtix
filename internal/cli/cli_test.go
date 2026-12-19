@@ -157,3 +157,39 @@ func TestEditRefusesToOverwriteAConcurrentChange(t *testing.T) {
 		t.Errorf("edit not saved:\n%s", show)
 	}
 }
+
+func TestAgentsWritesUpdatesAndReplacesTheTdSection(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	td := "# Project\n\n<!-- td-agent-instructions:start -->\n## Working with td\nold\n<!-- td-agent-instructions:end -->\n\n## Rules\nkeep me\n"
+	os.WriteFile("CLAUDE.md", []byte(td), 0o644)
+	if _, _, err := gtixErr(t, dir, "agents", "--write"); err == nil || !strings.Contains(err.Error(), "--replace-td") {
+		t.Fatalf("a td section must not be kept silently: %v", err)
+	}
+	if b, _ := os.ReadFile("CLAUDE.md"); string(b) != td {
+		t.Fatal("CLAUDE.md changed although the command failed")
+	}
+	os.Remove("AGENTS.md")
+	out, _ := gtix(t, dir, "agents", "--write", "--replace-td")
+	if !strings.Contains(out, "AGENTS.md: created") || !strings.Contains(out, "CLAUDE.md: replaced the td section") {
+		t.Fatalf("output %q", out)
+	}
+	b, _ := os.ReadFile("CLAUDE.md")
+	s := string(b)
+	if strings.Contains(s, "td-agent") || !strings.Contains(s, "## Working with gtix") || !strings.HasPrefix(s, "# Project\n\n<!-- gtix-agent-instructions:start -->") || !strings.HasSuffix(s, "-->\n\n## Rules\nkeep me\n") {
+		t.Fatalf("CLAUDE.md:\n%s", s)
+	}
+	if out, _ := gtix(t, dir, "agents", "-w"); strings.Count(out, "up to date") != 2 {
+		t.Fatalf("a second write must change nothing: %q", out)
+	}
+	// an older version of the section is replaced in place
+	old := strings.Replace(s, "## Working with gtix", "## Working with gtix (old)", 1)
+	os.WriteFile("CLAUDE.md", []byte(old), 0o644)
+	gtix(t, dir, "agents", "-w", "CLAUDE.md")
+	if b, _ := os.ReadFile("CLAUDE.md"); string(b) != s {
+		t.Fatalf("not updated in place:\n%s", b)
+	}
+	if out, _ := gtix(t, dir, "agents"); !strings.Contains(out, "gtix claim <id>") {
+		t.Fatalf("print: %q", out)
+	}
+}

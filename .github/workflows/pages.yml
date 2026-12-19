@@ -19,6 +19,8 @@ concurrency:
 
 jobs:
   deploy:
+    # Pages on a free organization serve public repositories only.
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
