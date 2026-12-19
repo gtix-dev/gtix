@@ -1,5 +1,5 @@
 // Package store keeps gtix tickets on disk and, in git mode, commits every change to the
-// dedicated gtix branch.
+// dedicated gtix.dev branch.
 //
 // Layout of the store root:
 //
@@ -33,7 +33,7 @@ import (
 )
 
 // Branch is the git branch that holds the tickets.
-const Branch = "gtix"
+const Branch = "gtix.dev"
 
 // ErrNotInitialized means no store was found for the current directory.
 var ErrNotInitialized = errors.New("no gtix store here: run `gtix.dev init` inside a git repository, or set GTIX_DIR")

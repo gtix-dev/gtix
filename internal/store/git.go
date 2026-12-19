@@ -52,8 +52,22 @@ func forgetWorktree(root string) {
 const gitattributes = "*.jsonl merge=union\n"
 const gitignore = ".lock\n*.tmp\n"
 
+// branchReadme is what GitHub and friends show for the ticket branch: where it comes from.
+const branchReadme = `# Tickets
+
+This branch holds the tickets of this repository, one markdown file per ticket with its log.
+It is managed by gtix, https://gtix.dev, and has no history in common with the code branches:
+do not merge it.
+
+` + "```sh" + `
+go install gtix.dev@latest
+gtix.dev init   # checks this branch out in a hidden worktree, .git/gtix.dev
+gtix.dev list   # or: gtix.dev mon
+` + "```" + `
+`
+
 // Init creates the store. In plain mode (dir given) it creates dir/tickets. In git mode it
-// checks out the gtix branch into <git-common-dir>/gtix, fetching it from origin when
+// checks out the gtix.dev branch into <git-common-dir>/gtix.dev, fetching it from origin when
 // it exists there and creating it as an orphan branch otherwise.
 func Init(dir string) (*Store, string, error) {
 	if dir != "" {
@@ -108,7 +122,7 @@ func Init(dir string) (*Store, string, error) {
 	if err := os.MkdirAll(filepath.Join(root, "tickets"), 0o755); err != nil {
 		return nil, "", err
 	}
-	for name, content := range map[string]string{".gitattributes": gitattributes, ".gitignore": gitignore, "tickets/.keep": ""} {
+	for name, content := range map[string]string{".gitattributes": gitattributes, ".gitignore": gitignore, "README.md": branchReadme, "tickets/.keep": ""} {
 		if err := writeIfMissing(filepath.Join(root, name), content); err != nil {
 			return nil, "", err
 		}
@@ -156,7 +170,7 @@ func (s *Store) commit(msg string) error {
 // SyncStatus describes the store relative to the last fetched remote state.
 type SyncStatus struct {
 	Remote        bool // origin exists
-	Tracking      bool // origin/gtix is known locally
+	Tracking      bool // origin/gtix.dev is known locally
 	Ahead, Behind int
 	Dirty         bool
 }
@@ -200,7 +214,7 @@ func (r SyncResult) String() string {
 	return s
 }
 
-// Sync rebases the local gtix branch onto origin/gtix and pushes it. Conflicts on a
+// Sync rebases the local gtix.dev branch onto origin/gtix.dev and pushes it. Conflicts on a
 // ticket are resolved to the side with the newer `updated` time; logs are unioned.
 func (s *Store) Sync() (SyncResult, error) {
 	var res SyncResult

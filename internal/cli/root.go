@@ -30,8 +30,8 @@ func Root() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "gtix.dev",
 		Short: "Git-distributed ticket tracker for humans and AI agents, with a live monitor",
-		Long: `gtix keeps tickets as markdown files on a dedicated git branch (gtix), checked out
-in a hidden worktree under .git/gtix. Every change is a commit; "gtix.dev sync" exchanges
+		Long: `gtix keeps tickets as markdown files on a dedicated git branch (gtix.dev), checked out
+in a hidden worktree under .git/gtix.dev. Every change is a commit; "gtix.dev sync" exchanges
 them through origin, so every clone and every branch of the code sees the same tickets.
 
 Workflow:  create -> start -> log/handoff -> review -> approve (or reject)

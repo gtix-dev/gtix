@@ -12,8 +12,8 @@ phones get tabs and cards.</sub>
 
 ## Why another one
 
-- **Distributed through git, not a database.** Tickets live on their own branch, `gtix`,
-  checked out in a hidden worktree at `.git/gtix`. Every change is a commit, and
+- **Distributed through git, not a database.** Tickets live on their own branch, `gtix.dev`,
+  checked out in a hidden worktree at `.git/gtix.dev`. Every change is a commit, and
   `gtix.dev sync` exchanges commits through `origin`. Every clone, every worktree and every code
   branch sees the same tickets, and code diffs never contain ticket churn.
 - **Merges without conflicts where it matters.** Each ticket's log is an append-only JSONL file
@@ -29,7 +29,7 @@ phones get tabs and cards.</sub>
 
 ```sh
 go install gtix.dev@latest  # Go 1.24 or newer; or: make build (bin/gtix.dev)
-cd your-repo && gtix.dev init        # creates (or fetches) the gtix branch
+cd your-repo && gtix.dev init        # creates (or fetches) the gtix.dev branch
 gtix.dev create "Fix the parser" -p P1 -t bug -l parser
 gtix.dev mon                         # live dashboard
 ```
@@ -175,13 +175,14 @@ Ids changed in the last two minutes are underlined. The monitor reloads every `-
 ## Storage format
 
 ```
-.git/gtix/                 worktree of branch gtix
+.git/gtix.dev/             worktree of branch gtix.dev
+  README.md                  what the branch is, for anyone browsing it
   .gitattributes             *.jsonl merge=union
   tickets/<id>.md            YAML frontmatter (all fields) + markdown description
   tickets/<id>.jsonl         append-only log: create, status, review, handoff, progress, ...
 ```
 
-Commits on the `gtix` branch run without the repository's hooks (they guard code, not
+Commits on the `gtix.dev` branch run without the repository's hooks (they guard code, not
 tickets); your signing configuration applies as usual.
 
 ### Recovery
@@ -200,7 +201,7 @@ leaves alone (and refuses to change tickets until the rebase is finished). Store
 | files written but not committed | committed by the next change or sync |
 | a log line cut short, or not JSON | skipped and reported as a warning; the next entry is written on a line of its own |
 | a ticket file that does not parse (conflict markers, bad YAML) | skipped and listed under Warnings; `show` names the error |
-| `.git/gtix` deleted | checked out again from the `gtix` branch on the next command; other worktrees are untouched |
+| `.git/gtix.dev` deleted | checked out again from the `gtix.dev` branch on the next command; other worktrees are untouched |
 | the repository moved or copied | the worktree links are repaired inside this repository; a copy gets its own store and never writes into the original |
 | `edit` while somebody else changed the ticket | nothing is saved; your edit stays in the temp file |
 | two clones created the same id | `sync` stops instead of merging two tickets into one |

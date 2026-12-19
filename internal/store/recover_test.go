@@ -201,7 +201,7 @@ func TestSomebodysOwnRebaseAndLockAreLeftAlone(t *testing.T) {
 
 func TestCopiedRepositoryGetsItsOwnStore(t *testing.T) {
 	s, tk, _ := one(t)
-	orig := filepath.Dir(filepath.Dir(s.Root)) // the clone around .git/gtix
+	orig := filepath.Dir(filepath.Dir(s.Root)) // the clone around .git/gtix.dev
 	cp := orig + "-copy"
 	run(t, filepath.Dir(orig), "cp", "-a", orig, cp)
 	t.Chdir(cp)

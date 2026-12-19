@@ -20,7 +20,7 @@ const (
 
 const agentsText = `## Working with gtix
 
-gtix keeps tickets and their history in git (the ` + "`gtix`" + ` branch), so task context survives
+gtix keeps tickets and their history in git (the ` + "`gtix.dev`" + ` branch), so task context survives
 across agent sessions and clones. The command, ` + "`gtix.dev`" + `, is also its website. At the start of a new context, run ` + "`gtix.dev sync`" + ` and then
 ` + "`gtix.dev next`" + ` (the best ticket to take) or ` + "`gtix.dev list`" + ` (the open tickets of this branch's scope).
 ` + "`gtix.dev show <id>`" + ` gives a ticket with its dependencies, log and last handoff.

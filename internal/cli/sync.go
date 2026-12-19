@@ -15,7 +15,7 @@ func initCmd() *cobra.Command {
 	var dir string
 	c := &cobra.Command{
 		Use:   "init",
-		Short: "Create the store: the gtix branch in a hidden worktree (or a plain --dir)",
+		Short: "Create the store: the gtix.dev branch in a hidden worktree (or a plain --dir)",
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			_, msg, err := store.Init(dir)
@@ -33,7 +33,7 @@ func initCmd() *cobra.Command {
 func syncCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "sync",
-		Short: "Pull and push the gtix branch through origin, resolving ticket conflicts",
+		Short: "Pull and push the gtix.dev branch through origin, resolving ticket conflicts",
 		Args:  cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
