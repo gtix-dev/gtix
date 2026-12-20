@@ -46,9 +46,11 @@ gtix runs on Linux and macOS and needs git 2.42 or newer.
 | Store     | `init`, `sync`, `import <json>` |
 | Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
-| Agents    | `context` (your work, its last handoff, what to review, what is next; `--check-handoff` exits 1 when one is due), `agents` (instructions for AGENTS.md / CLAUDE.md) |
+| Agents    | `context` (your work, its last handoff, what to review, what is next; `--check-handoff` exits 1 when one is due), `agents` (print the instructions for AGENTS.md / CLAUDE.md), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |
 | Queries   | `search <words>` (any status and scope; description and log too), `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
 | Upkeep    | `check`: what wants fixing, with the commands that fix it; exit 1 when it found something |
+| Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
+| Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
 
 `ready` lists the open tickets whose dependencies are closed, best first; `next` is the first:
 
@@ -89,9 +91,6 @@ files that could not be read. Each comes with the tickets it is about and the co
 would fix it (`--json`: `kind`, `tickets`, `message`, `fixes`, `safe`). Only the missing
 references are marked safe to fix without asking; the rest are decisions for whoever owns
 the work. It exits with 1 when it found something, so it can gate a script or CI.
-| Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
-| Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
-| Agents    | `agents` (print the instructions), `agents --write` (into AGENTS.md and CLAUDE.md, between markers) |
 
 Ids can be abbreviated to any unique prefix or suffix. The reading commands (`list`, `show`,
 `ready`, `next`, `query`, ...) take `--json`.
