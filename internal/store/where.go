@@ -134,12 +134,6 @@ func realPath(p string) string {
 	return p
 }
 
-// fileOnly is what .gtix says, or nothing.
-func fileOnly(top string) Settings {
-	f, _ := fileSettings(top)
-	return f
-}
-
 // shareable is the repository to write into .gtix for a store whose central repository is
 // central: a relative path as it was given (made relative to the top, where .gtix is read
 // from), since teammates' clones are elsewhere; otherwise central itself.
@@ -331,7 +325,7 @@ func (s *Store) writable() error {
 		return fmt.Errorf("%w (format %d, this gtix knows %d): upgrade gtix to change tickets here", ErrNewerFormat, v, FormatVersion)
 	}
 	if v == 0 {
-		return os.WriteFile(filepath.Join(s.Root, FormatFile), []byte(strconv.Itoa(FormatVersion)+"\n"), 0o644)
+		return os.WriteFile(filepath.Join(s.Root, FormatFile), []byte(formatContent), 0o644)
 	}
 	return nil
 }

@@ -60,13 +60,8 @@ run it before ending a session, and write the handoff it asks for.`,
 				m := mine{JSON: t.JSON(), Commits: -1}
 				log := sn.Logs[t.ID]
 				m.LastHandoff = render.LastHandoff(log)
-				for _, e := range slices.Backward(log) {
-					if e.Kind == ticket.KindStatus && e.To == ticket.InProgress && e.From == ticket.Open {
-						if e.Commit != "" {
-							m.StartedAt, m.Commits = e.Commit, store.CommitsSince(e.Commit)
-						}
-						break
-					}
+				if e := ticket.Started(log); e != nil && e.Commit != "" {
+					m.StartedAt, m.Commits = e.Commit, store.CommitsSince(e.Commit)
 				}
 				m.HandoffDue = handoffDue(log, me)
 				work = append(work, m)
@@ -178,7 +173,6 @@ run it before ending a session, and write the handoff it asks for.`,
 // theirs but the one that started it.
 func handoffDue(log []ticket.Entry, actor string) bool {
 	for _, e := range slices.Backward(log) {
-
 		switch {
 		case e.Kind == ticket.KindHandoff:
 			return false

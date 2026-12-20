@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -51,6 +52,17 @@ const (
 	TypeEpic    = "epic"
 	TypeChore   = "chore"
 )
+
+var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
+
+// ValidateID rejects ids that are not safe as file names: letters, digits, dot, dash and
+// underscore, not starting with a dot, dash or underscore.
+func ValidateID(id string) error {
+	if !validID.MatchString(id) {
+		return fmt.Errorf("invalid ticket id %q", id)
+	}
+	return nil
+}
 
 // Types lists the accepted ticket types.
 var Types = []string{TypeTask, TypeBug, TypeFeature, TypeEpic, TypeChore}
@@ -249,6 +261,16 @@ const (
 	KindUpdate  = "update"
 	KindLink    = "link" // Msg: a commit, PR or URL the work is in
 )
+
+// Started is the entry of log that last moved the ticket from open into progress, or nil.
+func Started(log []Entry) *Entry {
+	for i := len(log) - 1; i >= 0; i-- {
+		if e := log[i]; e.Kind == KindStatus && e.To == InProgress && e.From == Open {
+			return &log[i]
+		}
+	}
+	return nil
+}
 
 // Free-form kinds that gtix writes too, and shows apart from the others.
 const (

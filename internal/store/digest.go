@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -206,7 +205,7 @@ func parseTicketDiff(out string) ([]string, map[string][]string) {
 				file = strings.TrimPrefix(f[3], "b/tickets/")
 			}
 			id := strings.TrimSuffix(strings.TrimSuffix(file, ".md"), ".jsonl")
-			if id == file || ValidateID(id) != nil || strings.Contains(id, "/") {
+			if id == file || ticket.ValidateID(id) != nil || strings.Contains(id, "/") {
 				file = ""
 				continue
 			}
@@ -240,11 +239,7 @@ func parseTicketDiff(out string) ([]string, map[string][]string) {
 // catFiles reads many blobs with one git process; a spec that does not exist is left out.
 func catFiles(dir string, specs []string) map[string][]byte {
 	got := map[string][]byte{}
-	cmd := exec.Command("git", "-C", dir, "cat-file", "--batch")
-	cmd.Env = storeEnv()
-	if detached.Load() {
-		Detach(cmd)
-	}
+	cmd := gitCmd(dir, "cat-file", "--batch")
 	cmd.Stdin = strings.NewReader(strings.Join(specs, "\n") + "\n")
 	var stdout bytes.Buffer
 	cmd.Stdout = &stdout

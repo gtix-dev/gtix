@@ -101,7 +101,7 @@ func mdTicket(b *bytes.Buffer, a *ticket.Analysis, t *ticket.Ticket) {
 		fields = append(fields, "parent "+t.Parent)
 	}
 	b.WriteString(strings.Join(fields, " · ") + "\n\n")
-	if ws := waitsOn(a, t); len(ws) > 0 {
+	if ws := a.UnresolvedDeps(t); len(ws) > 0 {
 		ids := make([]string, len(ws))
 		for i, d := range ws {
 			ids[i] = fmt.Sprintf("%s (%s)", d.ID, d.Status)

@@ -3,15 +3,17 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"gtix.dev/internal/harness"
-	"gtix.dev/internal/safepath"
-	"gtix.dev/internal/store"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"gtix.dev/internal/harness"
+	"gtix.dev/internal/safepath"
+	"gtix.dev/internal/store"
 )
 
 // The block "gtix agents --write" keeps in AGENTS.md and CLAUDE.md. Bump the version when the
@@ -102,19 +104,9 @@ An entry gtix finds already is left as it is. A harness is one file in internal/
 				if r, err := store.CodeRoot(); err == nil {
 					root = r
 				}
-				files = []string{filepath.Join(root, "AGENTS.md")}
-				if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err == nil {
-					files = append(files, filepath.Join(root, "CLAUDE.md"))
-				}
+				files = defaultAgentFiles(root)
 			}
-			for _, f := range files {
-				how, err := writeAgents(f)
-				if err != nil {
-					return err
-				}
-				fmt.Fprintf(c.OutOrStdout(), "%s: %s\n", f, how)
-			}
-			return nil
+			return writeAgentFiles(c.OutOrStdout(), files)
 		},
 	}
 	c.Flags().BoolVarP(&write, "write", "w", false, "write the section into the files")
@@ -156,14 +148,29 @@ func writeAgents(path string) (string, error) {
 	default:
 		out, how = strings.TrimRight(s, "\n")+"\n\n"+block+"\n", "appended the gtix section"
 	}
-	mode := os.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		mode = info.Mode().Perm()
+	return how, safepath.WriteFile(path, []byte(out))
+}
+
+// defaultAgentFiles are the instruction files of the repository at root: AGENTS.md, and
+// CLAUDE.md where there is one.
+func defaultAgentFiles(root string) []string {
+	files := []string{filepath.Join(root, "AGENTS.md")}
+	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err == nil {
+		files = append(files, filepath.Join(root, "CLAUDE.md"))
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", err
+	return files
+}
+
+// writeAgentFiles puts the gtix block into each file, saying what it did to out.
+func writeAgentFiles(out io.Writer, files []string) error {
+	for _, f := range files {
+		how, err := writeAgents(f)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "%s: %s\n", f, how)
 	}
-	return how, os.WriteFile(path, []byte(out), mode)
+	return nil
 }
 
 func installHarnesses(c *cobra.Command, list, via string, user bool) error {
@@ -203,8 +210,12 @@ func installHarnesses(c *cobra.Command, list, via string, user bool) error {
 	if len(hs) == 0 {
 		return errors.New("no agent harness found on this machine: name them")
 	}
+	whom := "for this project"
+	if user {
+		whom = "for you"
+	}
 	for _, h := range harness.Unserved(e, hs, user, via) {
-		fmt.Fprintf(c.ErrOrStderr(), "gtix: %s: nothing to add with --via %s %s; try another --via or --user\n", h.Name, via, map[bool]string{true: "for you", false: "for this project"}[user])
+		fmt.Fprintf(c.ErrOrStderr(), "gtix: %s: nothing to add with --via %s %s; try another --via or --user\n", h.Name, via, whom)
 	}
 	steps := harness.Steps(e, hs, user, via)
 	if len(steps) == 0 {

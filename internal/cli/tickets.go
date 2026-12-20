@@ -218,15 +218,12 @@ func clearDash(v string) string {
 
 // checkParent refuses a parent that is the ticket itself or one of its descendants.
 func checkParent(s *store.Store, id, parent string) error {
-	for p, n := parent, 0; p != "" && n < 10000; n++ {
-		if p == id {
-			return fmt.Errorf("%s cannot be the parent of %s: that would make a cycle", parent, id)
-		}
-		t, err := s.Get(p)
-		if err != nil {
-			return nil
-		}
-		p = t.Parent
+	get := func(id string) *ticket.Ticket {
+		t, _ := s.Get(id) // nil when it cannot be read
+		return t
+	}
+	if ticket.ParentCycle(id, parent, get) {
+		return fmt.Errorf("%s cannot be the parent of %s: that would make a cycle", parent, id)
 	}
 	return nil
 }
@@ -458,7 +455,7 @@ func depCmd() *cobra.Command {
 			}
 			_, err = change(s, args[0], "dep add", func(t *ticket.Ticket) ([]ticket.Entry, error) {
 				for _, d := range deps {
-					if d == t.ID || reaches(sn.Tickets, d, t.ID) {
+					if d == t.ID || ticket.DependsOn(sn.Tickets, d, t.ID) {
 						return nil, fmt.Errorf("%s -> %s would create a cycle", t.ID, d)
 					}
 					if !slices.Contains(t.Deps, d) {
@@ -498,29 +495,6 @@ func depCmd() *cobra.Command {
 		},
 	})
 	return dep
-}
-
-// reaches reports whether from depends, directly or transitively, on to.
-func reaches(ts []*ticket.Ticket, from, to string) bool {
-	byID := map[string]*ticket.Ticket{}
-	for _, t := range ts {
-		byID[t.ID] = t
-	}
-	seen := map[string]bool{}
-	stack := []string{from}
-	for len(stack) > 0 {
-		n := stack[len(stack)-1]
-		stack = stack[:len(stack)-1]
-		if n == to {
-			return true
-		}
-		if seen[n] || byID[n] == nil {
-			continue
-		}
-		seen[n] = true
-		stack = append(stack, byID[n].Deps...)
-	}
-	return false
 }
 
 func renameCmd() *cobra.Command {

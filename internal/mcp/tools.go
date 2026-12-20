@@ -159,12 +159,11 @@ func checkString(p param, s string) error {
 }
 
 var (
-	validID   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`) // as the store's ids
 	validWord = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 )
 
 func isID(s string) error {
-	if len(s) > 100 || !validID.MatchString(s) {
+	if len(s) > 100 || ticket.ValidateID(s) != nil {
 		return fmt.Errorf("%q is not a ticket id (letters, digits, . _ -; a unique prefix will do)", s)
 	}
 	return nil

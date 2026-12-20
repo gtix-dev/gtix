@@ -111,17 +111,6 @@ var groupKeys = []struct{ key, title string }{
 	{"blocked", "Blocked"}, {"closed", "Closed"},
 }
 
-// waitsOn lists the unresolved dependencies of t (from the whole plan), by priority.
-func waitsOn(a *ticket.Analysis, t *ticket.Ticket) []*ticket.Ticket {
-	var out []*ticket.Ticket
-	for _, id := range t.Deps {
-		if d := a.ByID[id]; d != nil && d.Status != ticket.Closed {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
 // groups puts each ticket in exactly one section: in progress, in review and closed by
 // status; an open ticket waiting on unfinished work is blocked, any other open ticket
 // (ready work first, best first, then epics and the rest) is open. Empty sections are kept,
@@ -135,13 +124,10 @@ func groups(d *Data) []group {
 	by := map[string][]*ticket.Ticket{}
 	for _, t := range d.Tickets {
 		key := string(t.Status)
-		if t.Status == ticket.Open && len(waitsOn(a, t)) > 0 {
+		if t.Status == ticket.Open && len(a.UnresolvedDeps(t)) > 0 {
 			key = "blocked"
 		}
 		by[key] = append(by[key], t)
-	}
-	prio := func(x, y *ticket.Ticket) int {
-		return cmp.Or(cmp.Compare(x.Priority, y.Priority), x.Created.Compare(y.Created), cmp.Compare(x.ID, y.ID))
 	}
 	var out []group
 	for _, k := range groupKeys {
@@ -160,14 +146,14 @@ func groups(d *Data) []group {
 					}
 					return 1
 				}
-				return prio(x, y)
+				return ticket.ByPriority(x, y)
 			})
 		case "closed": // the newest first
 			slices.SortStableFunc(ts, func(x, y *ticket.Ticket) int {
 				return cmp.Or(y.ClosedAt.Compare(x.ClosedAt), cmp.Compare(x.ID, y.ID))
 			})
 		default:
-			slices.SortStableFunc(ts, prio)
+			slices.SortStableFunc(ts, ticket.ByPriority)
 		}
 		n := len(ts)
 		if k.key == "closed" { // the analysis counts the closed tickets of the view, listed or not

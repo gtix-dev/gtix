@@ -148,7 +148,7 @@ func (a *Analysis) Approvable() (ready []*Ticket, waiting map[string]int) {
 		if dx, dy := depth(x), depth(y); dx != dy {
 			return dy - dx
 		}
-		return byPriority(x, y)
+		return ByPriority(x, y)
 	})
 	return ready, waiting
 }

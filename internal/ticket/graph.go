@@ -80,7 +80,19 @@ func (a *Analysis) Dependents(id string) []*Ticket {
 			out = append(out, t)
 		}
 	}
-	slices.SortFunc(out, byPriority)
+	slices.SortFunc(out, ByPriority)
+	return out
+}
+
+// Children lists the tickets whose parent is id, by id.
+func (a *Analysis) Children(id string) []*Ticket {
+	var out []*Ticket
+	for _, t := range a.ByID {
+		if t.Parent == id {
+			out = append(out, t)
+		}
+	}
+	slices.SortFunc(out, func(x, y *Ticket) int { return cmp.Compare(x.ID, y.ID) })
 	return out
 }
 
@@ -101,6 +113,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		d, ok := a.ByID[id]
 		return ok && d.Status != Closed
 	}
+	a.unresolved = unresolved
 
 	// Reverse edges among unresolved tickets, for the unblock counts.
 	dependents := map[string][]string{}
@@ -131,12 +144,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	strayUnder := map[string][]string{} // closed ticket -> the unfinished tickets directly below it
 	strayAll := map[string]int{}        // closed ticket -> all unfinished tickets below it
 	for _, t := range sorted {
-		var by []*Ticket
-		for _, d := range t.Deps {
-			if unresolved(d) {
-				by = append(by, a.ByID[d])
-			}
-		}
+		by := a.UnresolvedDeps(t)
 		if t.Status != Closed {
 			if above := a.closedAncestor(t); above != nil {
 				a.Strays[t.ID] = true
@@ -202,11 +210,11 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 			cmp.Compare(a.activeAbove(y), a.activeAbove(x)), cmp.Compare(Milestone(x), Milestone(y)),
 			cmp.Compare(a.Unblocks[y.ID], a.Unblocks[x.ID]), x.Created.Compare(y.Created))
 	})
-	slices.SortStableFunc(a.Active, byPriority)
-	slices.SortStableFunc(a.Review, byPriority)
-	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return byPriority(x.T, y.T) })
+	slices.SortStableFunc(a.Active, ByPriority)
+	slices.SortStableFunc(a.Review, ByPriority)
+	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return ByPriority(x.T, y.T) })
 
-	a.sorted, a.unresolved = sorted, unresolved
+	a.sorted = sorted
 	var cycles []string
 	a.Critical, cycles = criticalPath(sorted, a.ByID, unresolved, a.Wanted)
 	for _, w := range cycles {
@@ -346,7 +354,19 @@ func (a *Analysis) closedAncestor(t *Ticket) *Ticket {
 	return nil
 }
 
-func byPriority(x, y *Ticket) int {
+// UnresolvedDeps lists the unresolved tickets t depends on: known to the analysis and not closed.
+func (a *Analysis) UnresolvedDeps(t *Ticket) []*Ticket {
+	var out []*Ticket
+	for _, d := range t.Deps {
+		if a.unresolved(d) {
+			out = append(out, a.ByID[d])
+		}
+	}
+	return out
+}
+
+// ByPriority orders tickets by priority, then the older first, then by id.
+func ByPriority(x, y *Ticket) int {
 	return cmp.Or(cmp.Compare(x.Priority, y.Priority), x.Created.Compare(y.Created), cmp.Compare(x.ID, y.ID))
 }
 
@@ -389,7 +409,7 @@ func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string)
 			if !unresolved(d) {
 				continue
 			}
-			if l := visit(d); l > best || (l == best && l > 0 && byPriority(byID[d], byID[bestDep]) < 0) {
+			if l := visit(d); l > best || (l == best && l > 0 && ByPriority(byID[d], byID[bestDep]) < 0) {
 				best, bestDep = l, d
 			}
 		}
@@ -404,7 +424,7 @@ func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string)
 		if t.Status == Closed || (last != nil && !last(t)) {
 			continue
 		}
-		if d := visit(t.ID); head == nil || d > depth[head.ID] || (d == depth[head.ID] && byPriority(t, head) < 0) {
+		if d := visit(t.ID); head == nil || d > depth[head.ID] || (d == depth[head.ID] && ByPriority(t, head) < 0) {
 			head = t
 		}
 	}
@@ -462,7 +482,7 @@ func epics(ts []*Ticket, byID map[string]*Ticket) []Epic {
 		}
 		out = append(out, e)
 	}
-	slices.SortStableFunc(out, func(x, y Epic) int { return byPriority(x.T, y.T) })
+	slices.SortStableFunc(out, func(x, y Epic) int { return ByPriority(x.T, y.T) })
 	return out
 }
 

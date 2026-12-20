@@ -1,7 +1,6 @@
 package monitor
 
 import (
-	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -192,12 +191,7 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 		}
 		add(ansi.Truncate(text+statusMark(r.Status)+" "+sBold.Render(id)+" "+title, w, "…"))
 	}
-	var children []*ticket.Ticket
-	for _, c := range a.ByID {
-		if c.Parent == t.ID {
-			children = append(children, c)
-		}
-	}
+	children := a.Children(t.ID)
 	dependents := a.Dependents(t.ID)
 	if t.Parent != "" || len(t.Deps) > 0 || len(dependents) > 0 || len(children) > 0 {
 		blank()
@@ -218,7 +212,7 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 					closed++
 				}
 			}
-			add(sDim.Render(fmt.Sprintf("children %d/%d closed ", closed, len(children))) + progressBar(closed*100/len(children), 10))
+			add(sDim.Render(fmt.Sprintf("children %d/%d closed ", closed, len(children))) + progressBar(ticket.Percent(closed, len(children)), 10))
 			slices.SortFunc(children, func(x, y *ticket.Ticket) int {
 				if (x.Status == ticket.Closed) != (y.Status == ticket.Closed) {
 					if x.Status == ticket.Closed {
@@ -226,8 +220,7 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 					}
 					return -1
 				}
-				// a total order: map iteration is random, ties must not reshuffle per refresh
-				return cmp.Or(cmp.Compare(x.Priority, y.Priority), x.Created.Compare(y.Created), cmp.Compare(x.ID, y.ID))
+				return ticket.ByPriority(x, y)
 			})
 			for i, c := range children {
 				if i == 12 {

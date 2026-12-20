@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"gtix.dev/internal/safepath"
 )
 
 // JSONFile adds the server to a JSON file, at the object under Keys ("mcpServers").
@@ -178,7 +180,7 @@ func mergeYAML(path string, keys []string, name string, entry any) (string, erro
 	if len(bytes.TrimSpace(data)) == 0 {
 		how = "created"
 	}
-	return how, writeKeepingMode(path, b.Bytes())
+	return how, safepath.WriteFile(path, b.Bytes())
 }
 
 func skillStep(e Env, dir string) Step {
@@ -245,7 +247,7 @@ func mergeJSON(path string, keys []string, name string, entry any, fresh map[str
 	if empty {
 		how = "created"
 	}
-	return how, writeKeepingMode(path, out)
+	return how, safepath.WriteFile(path, out)
 }
 
 // appendBlock adds a block at the end of a text file unless has finds it there.
@@ -258,9 +260,9 @@ func appendBlock(path, block string, has func(string) bool) (string, error) {
 		return "has a gtix entry already, left as it is", nil
 	}
 	if len(bytes.TrimSpace(data)) == 0 {
-		return "created", writeKeepingMode(path, []byte(block))
+		return "created", safepath.WriteFile(path, []byte(block))
 	}
-	return "added", writeKeepingMode(path, []byte(strings.TrimRight(string(data), "\n")+"\n\n"+block))
+	return "added", safepath.WriteFile(path, []byte(strings.TrimRight(string(data), "\n")+"\n\n"+block))
 }
 
 // writeSkill writes the skill, updates one gtix wrote earlier, and leaves a skill of the
@@ -269,7 +271,7 @@ func writeSkill(path, text, marker string) (string, error) {
 	data, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		return "created", writeKeepingMode(path, []byte(text))
+		return "created", safepath.WriteFile(path, []byte(text))
 	case err != nil:
 		return "", err
 	case string(data) == text:
@@ -277,41 +279,5 @@ func writeSkill(path, text, marker string) (string, error) {
 	case marker == "" || !strings.Contains(string(data), marker):
 		return "a gtix skill not written by gtix is there, left as it is", nil
 	}
-	return "updated", writeKeepingMode(path, []byte(text))
-}
-
-func writeKeepingMode(path string, data []byte) error {
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		path = real // a configuration kept elsewhere (dotfiles) stays a link to it
-	}
-	mode := os.FileMode(0o644)
-	if info, err := os.Stat(path); err == nil {
-		mode = info.Mode().Perm()
-	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	// a new file renamed over the old one: a crash halfway leaves the old configuration, not an empty one
-	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".gtix-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name()) // after the rename there is nothing left to remove
-	if err := f.Chmod(mode); err != nil {
-		f.Close()
-		return err
-	}
-	if _, err := f.Write(data); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), path)
+	return "updated", safepath.WriteFile(path, []byte(text))
 }

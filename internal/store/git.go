@@ -18,20 +18,27 @@ import (
 	"gtix.dev/internal/ticket"
 )
 
-// git runs git inside dir. Repository hooks are disabled: they guard the code, and the
-// tickets branch must not run a code repository's lint or build hooks on every change.
-func git(dir string, args ...string) (string, error) {
+// gitCmd is git with args inside the store repository dir, set up as every store command
+// is. Repository hooks are disabled: they guard the code, and the tickets branch must not
+// run a code repository's lint or build hooks on every change.
+func gitCmd(dir string, args ...string) *exec.Cmd {
 	// core.symlinks=false: a link committed to the ticket branch is checked out as a plain
 	// file, so nothing in the store can point outside it
 	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "core.hooksPath=/dev/null", "-c", "core.symlinks=false"}, args...)...)
-	var out, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &stderr
 	// LC_ALL=C: gtix reads git's messages (a push rejected because another clone pushed
 	// first), which a translated git would word differently.
 	cmd.Env = append(storeEnv(), "GIT_EDITOR=true", "GIT_TERMINAL_PROMPT=0", "LC_ALL=C")
 	if detached.Load() {
 		Detach(cmd)
 	}
+	return cmd
+}
+
+// git runs git inside the store repository dir and returns its output.
+func git(dir string, args ...string) (string, error) {
+	cmd := gitCmd(dir, args...)
+	var out, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
 		return out.String(), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
@@ -208,7 +215,7 @@ func InitWith(o InitOptions) (*Store, string, error) {
 			how += "; " + SettingsFile + " names " + describeWhere(f.Repo, f.Branch) + ": gtix init --adopt switches to it once everything here is synced"
 		}
 		if o.Shared {
-			w, err := WriteSettingsFile(top, Settings{Repo: shareable(top, s.Central, set, envSettings(), fileOnly(top)), Branch: pinnedBranch(s)})
+			w, err := writeShared(top, s, set)
 			if err != nil {
 				return nil, "", err
 			}
@@ -233,13 +240,21 @@ func InitWith(o InitOptions) (*Store, string, error) {
 		return nil, "", err
 	}
 	if o.Shared {
-		w, err := WriteSettingsFile(top, Settings{Repo: shareable(top, s.Central, set, envSettings(), fileOnly(top)), Branch: pinnedBranch(s)})
+		w, err := writeShared(top, s, set)
 		if err != nil {
 			return nil, "", err
 		}
 		how += "; " + w
 	}
 	return s, how, nil
+}
+
+// writeShared writes the .gtix file that points teammates' clones at the store s, which
+// init set up from set, and says what it did.
+func writeShared(top string, s *Store, set Settings) (string, error) {
+	file, _ := fileSettings(top)
+	repo := shareable(top, s.Central, set, envSettings(), file)
+	return WriteSettingsFile(top, Settings{Repo: repo, Branch: pinnedBranch(s)})
 }
 
 // initDir makes a plain store in o.Dir. A directory that GTIX_DIR or gtix.dir does not name

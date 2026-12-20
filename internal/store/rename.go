@@ -9,6 +9,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"gtix.dev/internal/ticket"
 )
 
 // IDCollision is a sync stopped by two different tickets that two clones created with the
@@ -26,7 +28,7 @@ func (e *IDCollision) Unwrap() error { return ErrIDCollision }
 // RenameTicket gives ticket old the id new: its files, its log and every reference to it
 // (parent, deps) in other tickets. Call it inside Mutate.
 func (s *Store) RenameTicket(old, new string) error {
-	if err := ValidateID(new); err != nil {
+	if err := ticket.ValidateID(new); err != nil {
 		return err
 	}
 	if _, err := os.Lstat(s.path(new, ".md")); !errors.Is(err, fs.ErrNotExist) {

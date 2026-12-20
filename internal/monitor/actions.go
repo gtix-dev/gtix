@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -18,26 +17,20 @@ import (
 // monitor checks, logs and commits exactly as the command line does. Nothing is pushed:
 // that stays with sync.
 type action struct {
-	key, verb string
-	from      []ticket.Status // statuses it applies to; nil: any but closed
-	reason    bool            // asks for a reason first, which it needs; without, runs at once
+	key string
+	ticket.Transition
 }
 
 // Actions without a reason run at once; reject and close ask for theirs first.
 var actions = []action{
-	{"a", "approve", []ticket.Status{ticket.InReview}, false},
-	{"x", "reject", []ticket.Status{ticket.InReview}, true},
-	{"R", "review", []ticket.Status{ticket.InProgress}, false},
-	{"C", "close", nil, true},
-	{"O", "reopen", []ticket.Status{ticket.Closed}, false},
+	{"a", ticket.Approve},
+	{"x", ticket.Reject},
+	{"R", ticket.Review},
+	{"C", ticket.Close},
+	{"O", ticket.Reopen},
 }
 
-func (a action) fits(t *ticket.Ticket) bool {
-	if a.from == nil {
-		return t.Status != ticket.Closed
-	}
-	return slices.Contains(a.from, t.Status)
-}
+func (a action) fits(t *ticket.Ticket) bool { return a.Allows(t.Status) }
 
 // ask is an action waiting for its confirmation (and reason) in the footer.
 type ask struct {
@@ -87,7 +80,7 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 			m.flash(sBad.Render("this monitor cannot change tickets"))
 			return nil, true
 		}
-		q := &ask{a: action{key: "n", verb: "create", reason: true}, create: true}
+		q := &ask{a: action{key: "n", Transition: ticket.Transition{Name: "create", NeedsReason: true}}, create: true}
 		if t := m.selected(); t != nil && t.Type == ticket.TypeEpic && t.Status != ticket.Closed {
 			q.id = t.ID
 		}
@@ -116,9 +109,9 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		case m.o.Act == nil:
 			m.flash(sBad.Render("this monitor cannot change tickets"))
 		case !a.fits(t):
-			m.flash(sBad.Render(fmt.Sprintf("%s is %s: cannot %s it", t.ID, t.Status.Label(), a.verb)))
-		case !a.reason:
-			return m.run(a.verb, t.ID, []string{a.verb, t.ID}), true
+			m.flash(sBad.Render(fmt.Sprintf("%s is %s: cannot %s it", t.ID, t.Status.Label(), a.Name)))
+		case !a.NeedsReason:
+			return m.run(a.Name, t.ID, []string{a.Name, t.ID}), true
 		default:
 			m.ask = &ask{a: a, id: t.ID}
 		}
@@ -133,18 +126,22 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 	switch k.Type {
 	case tea.KeyEsc:
 		m.ask = nil
-		m.flash(sDim.Render(q.a.verb + " cancelled"))
+		m.flash(sDim.Render(q.a.Name + " cancelled"))
 	case tea.KeyEnter:
 		reason := strings.TrimSpace(q.input)
-		if q.a.reason && reason == "" {
-			m.flash(sBad.Render(q.a.verb + " needs " + map[bool]string{true: "a title", false: "a reason"}[q.create]))
+		if q.a.NeedsReason && reason == "" {
+			what := "a reason"
+			if q.create {
+				what = "a title"
+			}
+			m.flash(sBad.Render(q.a.Name + " needs " + what))
 			return nil
 		}
 		if m.busy() { // keep what was typed: enter again once the running action is done
 			return nil
 		}
 		m.ask = nil
-		args := []string{q.a.verb, q.id}
+		args := []string{q.a.Name, q.id}
 		switch {
 		case q.create:
 			args = []string{"create", reason}
@@ -154,7 +151,7 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		case reason != "":
 			args = append(args, "--reason", reason)
 		}
-		return m.run(q.a.verb, q.id, args)
+		return m.run(q.a.Name, q.id, args)
 	case tea.KeyBackspace:
 		if r := []rune(q.input); len(r) > 0 {
 			q.input = string(r[:len(r)-1])
@@ -269,14 +266,14 @@ func pastTense(verb string) string {
 func (m *model) askLine() string {
 	q := m.ask
 	need := " · reason: "
-	head := q.a.verb + " " + q.id
+	head := q.a.Name + " " + q.id
 	if q.create {
 		head, need = "new ticket", " · title: "
 		if q.id != "" {
 			head += " under " + q.id
 		}
 	}
-	return sTitle.Render(head) + need + q.input + "█" + sDim.Render("  enter "+q.a.verb+" · esc cancel")
+	return sTitle.Render(head) + need + q.input + "█" + sDim.Render("  enter "+q.a.Name+" · esc cancel")
 }
 
 // actionButtons are the actions the open ticket allows, as footer buttons.
@@ -286,7 +283,7 @@ func (m *model) actionButtons(t *ticket.Ticket) ([]string, []tea.KeyMsg) {
 	if m.o.Act != nil {
 		for _, a := range actions {
 			if a.fits(t) {
-				labels, keys = append(labels, a.key+" "+a.verb), append(keys, runeKey(rune(a.key[0])))
+				labels, keys = append(labels, a.key+" "+a.Name), append(keys, runeKey(rune(a.key[0])))
 			}
 		}
 	}

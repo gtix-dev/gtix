@@ -21,7 +21,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,16 +33,6 @@ import (
 
 // ErrNotInitialized means no store was found for the current directory.
 var ErrNotInitialized = errors.New("no gtix store here: run `gtix init` inside a git repository, or set GTIX_DIR")
-
-var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
-
-// ValidateID rejects ids that are not safe as file names.
-func ValidateID(id string) error {
-	if !validID.MatchString(id) {
-		return fmt.Errorf("invalid ticket id %q", id)
-	}
-	return nil
-}
 
 // Store is an opened ticket store.
 type Store struct {
@@ -380,7 +369,7 @@ func (s *Store) idFormat() (string, int) {
 	for _, e := range ents {
 		stem, ok := strings.CutSuffix(e.Name(), ".md")
 		i := strings.LastIndexByte(stem, '-')
-		if !ok || i <= 0 || ValidateID(stem) != nil {
+		if !ok || i <= 0 || ticket.ValidateID(stem) != nil {
 			continue
 		}
 		h := stem[i+1:]
@@ -397,7 +386,7 @@ func (s *Store) idFormat() (string, int) {
 
 // Get reads one ticket.
 func (s *Store) Get(id string) (*ticket.Ticket, error) {
-	if err := ValidateID(id); err != nil {
+	if err := ticket.ValidateID(id); err != nil {
 		return nil, err
 	}
 	data, err := readRegular(s.path(id, ".md"), maxTicketSize)
@@ -464,7 +453,7 @@ func (s *Store) Exists(id string) bool {
 
 // Resolve expands a unique id prefix or suffix to a full id.
 func (s *Store) Resolve(partial string) (string, error) {
-	if err := ValidateID(partial); err != nil {
+	if err := ticket.ValidateID(partial); err != nil {
 		return "", err
 	}
 	if _, err := os.Stat(s.path(partial, ".md")); err == nil {
@@ -477,7 +466,7 @@ func (s *Store) Resolve(partial string) (string, error) {
 	var hits []string
 	for _, e := range entries {
 		id, ok := strings.CutSuffix(e.Name(), ".md")
-		if ok && ValidateID(id) == nil && (strings.HasPrefix(id, partial) || strings.HasSuffix(id, partial)) {
+		if ok && ticket.ValidateID(id) == nil && (strings.HasPrefix(id, partial) || strings.HasSuffix(id, partial)) {
 			hits = append(hits, id)
 		}
 	}
@@ -510,7 +499,7 @@ func rendered(t *ticket.Ticket) ([]byte, error) {
 
 // Put writes a ticket. Call it inside Mutate.
 func (s *Store) Put(t *ticket.Ticket) error {
-	if err := ValidateID(t.ID); err != nil {
+	if err := ticket.ValidateID(t.ID); err != nil {
 		return err
 	}
 	data, err := rendered(t)
@@ -526,7 +515,7 @@ func (s *Store) Put(t *ticket.Ticket) error {
 
 // Append adds an entry to the ticket's log. Call it inside Mutate.
 func (s *Store) Append(e ticket.Entry) error {
-	if err := ValidateID(e.Ticket); err != nil {
+	if err := ticket.ValidateID(e.Ticket); err != nil {
 		return err
 	}
 	if _, err := s.Get(e.Ticket); err != nil { // no log for a missing or refused ticket file
@@ -564,7 +553,7 @@ func (s *Store) Append(e ticket.Entry) error {
 
 // Log reads a ticket's log in time order.
 func (s *Store) Log(id string) ([]ticket.Entry, error) {
-	if err := ValidateID(id); err != nil {
+	if err := ticket.ValidateID(id); err != nil {
 		return nil, err
 	}
 	data, err := readRegular(s.path(id, ".jsonl"), maxLogSize)
@@ -890,7 +879,7 @@ func (l *Loader) Load() (*Snapshot, error) {
 			switch {
 			case err != nil:
 				c.err = err
-			case ValidateID(stem) != nil:
+			case ticket.ValidateID(stem) != nil:
 				c.err = errors.New("not a valid ticket file name")
 			case isTicket:
 				if c.t, c.err = ticket.Parse(data); c.err == nil {
@@ -922,7 +911,7 @@ func (l *Loader) Load() (*Snapshot, error) {
 		have[t.ID] = true
 	}
 	for id := range sn.Logs {
-		if !have[id] && ValidateID(id) == nil {
+		if !have[id] && ticket.ValidateID(id) == nil {
 			if _, err := os.Lstat(l.S.path(id, ".md")); errors.Is(err, fs.ErrNotExist) {
 				sn.Errors = append(sn.Errors, id+".jsonl: a log without its ticket (renamed or deleted in another clone?)")
 			}

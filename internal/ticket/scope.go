@@ -115,9 +115,8 @@ func (a *Analysis) In(v View) *Analysis {
 		if t.Status == Closed {
 			continue
 		}
-		for _, d := range t.Deps {
-			dt := a.ByID[d]
-			if dt == nil || !a.unresolved(d) || v.Shows(t) == v.Shows(dt) {
+		for _, dt := range a.UnresolvedDeps(t) {
+			if v.Shows(t) == v.Shows(dt) {
 				continue
 			}
 			if v.Shows(t) {
@@ -178,9 +177,8 @@ func ScopeStats(a *Analysis, last map[string]time.Time, current string) []ScopeS
 			if t.Status == Closed {
 				continue
 			}
-			for _, d := range t.Deps {
-				dt := a.ByID[d]
-				if dt == nil || !a.unresolved(d) || dt.Scope == t.Scope {
+			for _, dt := range a.UnresolvedDeps(t) {
+				if dt.Scope == t.Scope {
 					continue
 				}
 				switch {

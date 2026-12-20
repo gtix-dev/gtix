@@ -199,7 +199,7 @@ something is wrong; the tickets are added in one commit. The importers read file
 // scopes and plausible times.
 func validateImport(it *ImportTicket) error {
 	t := &it.Ticket
-	if err := store.ValidateID(t.ID); err != nil {
+	if err := ticket.ValidateID(t.ID); err != nil {
 		return err
 	}
 	if _, err := ticket.ParseStatus(string(t.Status)); err != nil {
@@ -241,7 +241,7 @@ func validateImport(it *ImportTicket) error {
 		if ref == "" {
 			continue
 		}
-		if err := store.ValidateID(ref); err != nil {
+		if err := ticket.ValidateID(ref); err != nil {
 			return err
 		}
 		if ref == t.ID {

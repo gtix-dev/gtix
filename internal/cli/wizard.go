@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -380,16 +379,8 @@ func carryOut(out io.Writer, p *plan, setup store.Setup, e harness.Env) error {
 		if root == "" {
 			root = "."
 		}
-		files := []string{filepath.Join(root, "AGENTS.md")}
-		if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err == nil {
-			files = append(files, filepath.Join(root, "CLAUDE.md"))
-		}
-		for _, f := range files {
-			how, err := writeAgents(f)
-			if err != nil {
-				return err
-			}
-			fmt.Fprintf(out, "%s: %s\n", f, how)
+		if err := writeAgentFiles(out, defaultAgentFiles(root)); err != nil {
+			return err
 		}
 	}
 	if len(p.install) > 0 {

@@ -41,16 +41,6 @@ func at(e ticket.Entry, since func(string) int) string {
 	return s
 }
 
-// started is the entry that last moved a ticket from open into progress, or nil.
-func started(log []ticket.Entry) *ticket.Entry {
-	for i := len(log) - 1; i >= 0; i-- {
-		if e := log[i]; e.Kind == ticket.KindStatus && e.To == ticket.InProgress && e.From == ticket.Open {
-			return &log[i]
-		}
-	}
-	return nil
-}
-
 // entryLines is how many wrapped lines of one log entry show unless Full.
 const entryLines = 6
 
@@ -105,14 +95,7 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 			w("  %s\n", ref(d.ID))
 		}
 	}
-	var kids []*ticket.Ticket
-	for _, k := range a.ByID {
-		if k.Parent == t.ID {
-			kids = append(kids, k)
-		}
-	}
-	if len(kids) > 0 {
-		slices.SortFunc(kids, func(x, y *ticket.Ticket) int { return strings.Compare(x.ID, y.ID) })
+	if kids := a.Children(t.ID); len(kids) > 0 {
 		w("children:\n")
 		for _, k := range kids {
 			w("  %s\n", ref(k.ID))
@@ -124,7 +107,7 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 	if t.Acceptance != "" {
 		w("\nAcceptance criteria:\n%s\n", strings.TrimRight(t.Acceptance, "\n"))
 	}
-	if s := started(log); s != nil && t.Status != ticket.Closed && t.Status != ticket.Open {
+	if s := ticket.Started(log); s != nil && t.Status != ticket.Closed && t.Status != ticket.Open {
 		if where := at(*s, o.Since); where != "" {
 			w("started %s by %s, %s\n", s.TS.Local().Format("2006-01-02 15:04"), s.Actor, where)
 		}
