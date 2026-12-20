@@ -532,6 +532,17 @@ func (d *data) scopeLabel(short bool) string {
 }
 
 // header renders the two summary lines.
+// uncommitted says how many changes wait for s to commit them, or that some do.
+func (d *data) uncommitted() string {
+	switch {
+	case d.sync.Pending > 0:
+		return sWarn.Render(fmt.Sprintf("✎ %d to commit (s)", d.sync.Pending))
+	case d.sync.Dirty:
+		return sWarn.Render("✎ uncommitted (s)")
+	}
+	return ""
+}
+
 func (d *data) header(width int) string {
 	a := d.a
 	where := "plain store " + d.s.Root
@@ -553,6 +564,9 @@ func (d *data) header(width int) string {
 	}
 	if !d.syncedAt.IsZero() {
 		sync += sDim.Render(" · synced " + ticket.Age(d.now.Sub(d.syncedAt)) + " ago")
+	}
+	if u := d.uncommitted(); u != "" {
+		sync += "  " + u
 	}
 	if d.syncMsg != "" {
 		sync += " " + d.syncMsg

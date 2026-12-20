@@ -32,6 +32,9 @@ func (d *data) compactHeader(width int) string {
 			sync = sWarn.Render(sync)
 		}
 	}
+	if u := d.uncommitted(); u != "" {
+		sync += " " + u
+	}
 	if d.syncMsg != "" {
 		sync += " " + d.syncMsg
 	}

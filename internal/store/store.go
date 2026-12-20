@@ -429,7 +429,66 @@ func (s *Store) Mutate(msg string, fn func() error) error {
 	if !s.Git {
 		return nil
 	}
+	if os.Getenv(DeferEnv) == "1" {
+		return s.addPending(msg)
+	}
 	return s.commit(msg)
+}
+
+// DeferEnv set to 1 makes changes wait for the next sync (or commit) instead of committing
+// each one: the monitor sets it for the commands it runs, so approving twenty tickets and
+// pressing s makes one commit and one push. The files are written as usual, so every reader
+// sees the change at once; only the commit waits.
+const DeferEnv = "GTIX_DEFER_COMMIT"
+
+// pendingFile lists, one per line, the changes written but not committed yet; the commit
+// that takes them up uses them as its message. It lives in the worktree's git directory, so
+// it is never committed itself.
+const pendingFile = "gtix-pending"
+
+func (s *Store) pendingPath() string { return filepath.Join(s.adminDir(), pendingFile) }
+
+func (s *Store) addPending(msg string) error {
+	f, err := os.OpenFile(s.pendingPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(strings.ReplaceAll(msg, "\n", " ") + "\n")
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// Pending lists the changes waiting for a commit, oldest first.
+func (s *Store) Pending() []string {
+	if !s.Git {
+		return nil
+	}
+	b, err := os.ReadFile(s.pendingPath())
+	if err != nil {
+		return nil
+	}
+	return strings.FieldsFunc(string(b), func(r rune) bool { return r == '\n' })
+}
+
+// Commit commits the pending changes now, without contacting origin, and returns how many
+// it committed: what s does in a monitor whose repository has no remote.
+func (s *Store) Commit() (int, error) {
+	if !s.Git {
+		return 0, nil
+	}
+	unlock, err := s.lock()
+	if err != nil {
+		return 0, err
+	}
+	defer unlock()
+	if err := s.recover(); err != nil {
+		return 0, err
+	}
+	defer s.busy()()
+	n := len(s.Pending())
+	return n, s.commit("gtix: pending changes")
 }
 
 var (

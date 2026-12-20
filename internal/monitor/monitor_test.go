@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -873,8 +874,8 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 	}
 }
 
-// The monitor acts on the selected ticket through the commands: approve asks for an
-// optional reason, reject and close need one, actions that do not fit the status are
+// The monitor acts on the selected ticket through the commands: approve, review and reopen
+// run at once, reject and close need a reason, actions that do not fit the status are
 // refused, esc cancels, and the open ticket shows its actions as buttons.
 func TestMonitorActions(t *testing.T) {
 	s := fixture(t)
@@ -902,15 +903,17 @@ func TestMonitorActions(t *testing.T) {
 		}
 	}
 
-	m.focus = "review"
-	keys("a")
-	if m.ask == nil || m.ask.id != "r" {
-		t.Fatalf("a did not ask to approve r: %+v", m.ask)
+	press := func(r rune) { // a key whose command runs at once
+		_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		if cmd != nil {
+			m.Update(cmd())
+		}
 	}
-	keys("lgtm")
-	enter()
-	if len(ran) != 1 || strings.Join(ran[0], " ") != "approve r --reason lgtm" {
-		t.Fatalf("ran %v", ran)
+
+	m.focus = "review"
+	press('a')
+	if len(ran) != 1 || strings.Join(ran[0], " ") != "approve r" {
+		t.Fatalf("a did not approve r at once: ran %v, ask %+v", ran, m.ask)
 	}
 	if m.ask != nil || !strings.Contains(m.note, "approved r") {
 		t.Fatalf("after approve: ask %v note %q", m.ask, m.note)
@@ -935,8 +938,7 @@ func TestMonitorActions(t *testing.T) {
 		ran = append(ran, args)
 		return "P2 c [in_review] Third step\ngtix: note: c: linked commit 0123456789ab is not on the current branch (main)\n", nil
 	}
-	keys("R")
-	enter()
+	press('R')
 	if !strings.Contains(m.note, "is not on the current branch") {
 		t.Fatalf("the command's note was dropped: %q", m.note)
 	}
@@ -952,8 +954,7 @@ func TestMonitorActions(t *testing.T) {
 	if m.ask != nil {
 		t.Fatal("asked to close a closed ticket")
 	}
-	keys("O")
-	enter()
+	press('O')
 	if strings.Join(ran[len(ran)-1], " ") != "reopen z" {
 		t.Fatalf("ran %v", ran)
 	}
@@ -1008,5 +1009,123 @@ func TestMonitorCreatesTickets(t *testing.T) {
 	}
 	if m.detail != "a" || !strings.Contains(m.note, "created a") {
 		t.Fatalf("the new ticket is not open: %q %q", m.detail, m.note)
+	}
+}
+
+// A failed action opens a popup with everything the command said; any key closes it, and
+// the keys work as before. A commit that failed after the change was saved says so.
+func TestMonitorActionFailurePopup(t *testing.T) {
+	s := fixture(t)
+	out := "gtix: saved, not committed yet (the next change or `gtix.dev sync` commits it): git commit: exit status 128\n" +
+		"git signs commits with /k: load it into your ssh-agent (ssh-add /k), then run `gtix.dev sync`\n"
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+		return out, errors.New("exit status 1")
+	}})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.View()
+	m.focus = "review"
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	m.Update(cmd())
+	v := m.View()
+	if m.pop == nil || !strings.Contains(v, "approve r: saved, not committed yet") || !strings.Contains(v, "ssh-add /k") ||
+		!strings.Contains(v, "any key or tap closes this") {
+		t.Fatalf("no popup for the failed approve:\n%s", v)
+	}
+	if n := strings.Count(v, "\n") + 1; n != 40 {
+		t.Fatalf("the popup changed the screen height to %d lines", n)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")}) // closes it, does not move
+	if m.pop != nil || m.focus != "review" {
+		t.Fatalf("a key did not close the popup: %+v", m.pop)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.detail != "r" {
+		t.Fatalf("enter after the popup did not open the ticket: %q", m.detail)
+	}
+
+	m.o.Act = func(args ...string) (string, error) { return "gtix: r is closed\n", errors.New("exit status 1") }
+	m.back()
+	m.focus = "review"
+	m.View()
+	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	m.Update(cmd())
+	if m.pop == nil || !strings.Contains(m.View(), "approve r failed") {
+		t.Fatal("no popup for a failed approve")
+	}
+	m.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: 1, Y: 1})
+	if m.pop != nil {
+		t.Fatal("a tap did not close the popup")
+	}
+
+	m.Update(syncDoneMsg{err: errors.New("git push: Permission denied (publickey)"), asked: true})
+	if m.pop == nil || !strings.Contains(m.View(), "Permission denied") {
+		t.Fatal("no popup for a failed sync")
+	}
+	m.pop = nil
+	m.Update(syncDoneMsg{err: errors.New("git push: Permission denied (publickey)")})
+	if m.pop != nil {
+		t.Fatal("a periodic sync repeated the popup of the same error")
+	}
+}
+
+// While an action runs, its key does nothing: a second a must not approve again, nor approve
+// the ticket that moves up once the first is closed.
+func TestMonitorOneActionAtATime(t *testing.T) {
+	s := fixture(t)
+	var ran [][]string
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+		ran = append(ran, args)
+		return "", nil
+	}})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
+	m.View()
+	m.focus = "review"
+	_, first := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	_, second := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
+	if first == nil || second != nil || !strings.Contains(m.note, "approve r still runs") {
+		t.Fatalf("a second a while the first runs: %v %q", second, m.note)
+	}
+	m.Update(first())
+	if len(ran) != 1 || m.acting != "" {
+		t.Fatalf("ran %v, acting %q", ran, m.acting)
+	}
+}
+
+// The popup is drawn on the phone layout too, and keeps the screen's size.
+func TestMonitorPopupOnPhone(t *testing.T) {
+	s := fixture(t)
+	m := newModel(s, Options{Interval: time.Hour})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 30})
+	m.popup(sBad, "sync failed", []string{"git push: Permission denied (publickey)"})
+	v := m.View()
+	if !strings.Contains(v, "sync failed") || !strings.Contains(v, "any key or tap") {
+		t.Fatalf("no popup on the phone layout:\n%s", v)
+	}
+	for i, l := range strings.Split(v, "\n") {
+		if w := ansi.StringWidth(l); w > 48 {
+			t.Fatalf("line %d is %d wide:\n%s", i, w, l)
+		}
+	}
+}
+
+// The help page names the build, so a monitor left running across an upgrade says so.
+func TestMonitorHelpShowsVersion(t *testing.T) {
+	m := newModel(fixture(t), Options{Interval: time.Hour, Version: "v9.9.9"})
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.help = true
+	if v := m.View(); !strings.HasPrefix(v, "gtix monitor v9.9.9\n") {
+		t.Fatalf("help page: %q", firstLine(v))
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 
 	"gtix.dev/internal/ticket"
@@ -33,10 +34,33 @@ func git(dir string, args ...string) (string, error) {
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	cmd.Env = append(storeEnv(), "GIT_EDITOR=true", "GIT_TERMINAL_PROMPT=0")
+	if detached.Load() {
+		Detach(cmd)
+	}
 	if err := cmd.Run(); err != nil {
 		return out.String(), fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
 	return out.String(), nil
+}
+
+var detached atomic.Bool
+
+// Detached makes every git the store runs from now on start without the terminal (see
+// Detach). The monitor sets it: a passphrase prompt of ssh-keygen, ssh or a pinentry would
+// otherwise take the keyboard from the dashboard and leave it waiting for an answer that
+// cannot be typed. Such a git fails at once instead, and its error says what it needed.
+// The command line keeps the terminal, so a prompt there works as in git itself.
+func Detached() { detached.Store(true) }
+
+// Detach makes cmd start in a session of its own, without a controlling terminal, and
+// without GPG_TTY: nothing it starts can open /dev/tty to ask a question. Programs that ask
+// in a window of their own (SSH_ASKPASS with a display, a graphical pinentry) still can.
+func Detach(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if cmd.Env == nil {
+		cmd.Env = os.Environ()
+	}
+	cmd.Env = slices.DeleteFunc(cmd.Env, func(kv string) bool { return strings.HasPrefix(kv, "GPG_TTY=") })
 }
 
 // repoLocalEnv are the variables git sets for hooks and aliases (from git rev-parse
@@ -219,11 +243,90 @@ func (s *Store) commit(msg string) error {
 			return err
 		}
 	}
+	pending := s.Pending()
 	if _, err := git(s.Root, "diff", "--cached", "--quiet"); err == nil {
-		return nil // nothing staged
+		_ = os.Remove(s.pendingPath()) // nothing staged: whatever was pending is committed
+		return nil
 	}
-	_, err := git(s.Root, "commit", "-q", "-m", msg)
-	return err
+	switch {
+	case len(pending) == 1 && msg == "gtix: pending changes":
+		msg = pending[0]
+	case len(pending) > 0: // one commit for the batch, every change named in it
+		lines := pending
+		if msg != "gtix: pending changes" {
+			lines = append(lines, msg)
+		}
+		msg = fmt.Sprintf("gtix: %d changes\n\n%s", len(lines), strings.Join(lines, "\n"))
+	}
+	if _, err := git(s.Root, "commit", "-q", "-m", msg); err != nil {
+		e := &UncommittedError{Err: err}
+		if low := strings.ToLower(err.Error()); strings.Contains(low, "sign") || strings.Contains(low, "passphrase") ||
+			strings.Contains(low, "load key") || strings.Contains(low, "failed to write commit object") {
+			e.Hint = signingHint(s.Root)
+		}
+		return e
+	}
+	_ = os.Remove(s.pendingPath())
+	return nil
+}
+
+// UncommittedError is a commit of the store that failed after the change was written: the
+// tickets show the change, and the next change or sync commits it. Its message says so, with
+// what git needed when that can be told from the configuration (a signing key to unlock).
+type UncommittedError struct {
+	Err  error
+	Hint string
+}
+
+// Saved is how the message of an UncommittedError starts; the monitor looks for it in the
+// output of the commands it runs.
+const Saved = "saved, not committed yet"
+
+func (e *UncommittedError) Error() string {
+	msg := Saved + " (the next change or `gtix.dev sync` commits it): " + e.Err.Error()
+	if e.Hint != "" {
+		msg += "\n" + e.Hint
+	}
+	return msg
+}
+
+func (e *UncommittedError) Unwrap() error { return e.Err }
+
+// NeedsYou reports whether err is git stopping for something only the user can give: a
+// signing key to unlock, a passphrase, a password or a host key to confirm for origin.
+func NeedsYou(err error) bool {
+	var unc *UncommittedError
+	if errors.As(err, &unc) {
+		return unc.Hint != ""
+	}
+	low := strings.ToLower(err.Error())
+	for _, s := range []string{"permission denied", "passphrase", "authentication failed", "could not read username",
+		"could not read password", "host key verification failed", "terminal prompts disabled", "load key"} {
+		if strings.Contains(low, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// signingHint says how to unlock the key git signs commits with, when it signs them.
+func signingHint(dir string) string {
+	if on, _ := git(dir, "config", "--bool", "commit.gpgsign"); strings.TrimSpace(on) != "true" {
+		return ""
+	}
+	format, _ := git(dir, "config", "gpg.format")
+	key, _ := git(dir, "config", "user.signingkey")
+	key = strings.TrimSpace(key)
+	switch strings.TrimSpace(format) {
+	case "ssh":
+		if k := strings.TrimSuffix(key, ".pub"); k != key {
+			return "git signs commits with " + k + ": load it into your ssh-agent (ssh-add " + k + "), then run `gtix.dev sync`"
+		}
+		return "git signs commits with an SSH key: load it into your ssh-agent (ssh-add), then run `gtix.dev sync`"
+	case "x509":
+		return "git signs commits with an X.509 certificate: unlock it, then run `gtix.dev sync`"
+	}
+	return "git signs commits with GPG: unlock the key in gpg-agent (for example by signing anything in a terminal), then run `gtix.dev sync`"
 }
 
 // SyncStatus describes the store relative to the last fetched remote state.
@@ -231,7 +334,8 @@ type SyncStatus struct {
 	Remote        bool // origin exists
 	Tracking      bool // origin/gtix.dev is known locally
 	Ahead, Behind int
-	Dirty         bool
+	Dirty         bool // changes written but not committed
+	Pending       int  // of them, the changes the monitor left for s to commit
 }
 
 // Status reports ahead/behind against the last fetch, without contacting the remote.
@@ -245,6 +349,7 @@ func (s *Store) Status() SyncStatus {
 	if out, err := git(s.Root, "--no-optional-locks", "status", "--porcelain"); err == nil {
 		st.Dirty = strings.TrimSpace(out) != ""
 	}
+	st.Pending = len(s.Pending())
 	st.Remote = hasRemote(s.Root)
 	if !st.Remote || !refExists(s.Root, "refs/remotes/"+Remote+"/"+Branch) {
 		return st
@@ -390,7 +495,9 @@ func (s *Store) rebase(res *SyncResult) error {
 				_, _ = git(s.Root, "rebase", "--abort")
 				return fmt.Errorf("resolving %s: %w", ticket.Clean(f, false), rerr)
 			}
-			res.Resolved = append(res.Resolved, ticket.Clean(filepath.Base(f), false))
+			if name := ticket.Clean(filepath.Base(f), false); !slices.Contains(res.Resolved, name) { // once per sync
+				res.Resolved = append(res.Resolved, name)
+			}
 		}
 		_, err = git(s.Root, "rebase", "--continue")
 	}

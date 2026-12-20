@@ -28,11 +28,20 @@ func monCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			o.Version = Version
+			store.Detached() // sync from the monitor must not ask on the terminal it draws on
 			o.Act = func(args ...string) (string, error) {
-				out, err := monitor.SelfCommand(args...).CombinedOutput()
+				cmd := monitor.SelfCommand(args...)
+				cmd.Env = append(os.Environ(), store.DeferEnv+"=1") // s commits them all at once
+				store.Detach(cmd)                                   // nor may the commands it runs: they would take its keyboard
+				out, err := cmd.CombinedOutput()
 				return string(out), err
 			}
-			o.Edit = func(id string) *exec.Cmd { return monitor.SelfCommand("edit", id) }
+			o.Edit = func(id string) *exec.Cmd {
+				cmd := monitor.SelfCommand("edit", id)
+				cmd.Env = append(os.Environ(), store.DeferEnv+"=1")
+				return cmd
+			}
 			if _, _, err := currentView(); err != nil { // validates --scope, binds an inheriting branch
 				return err
 			}

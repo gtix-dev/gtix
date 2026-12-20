@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -385,4 +387,26 @@ func firstClaim(t *testing.T, a *Store) string {
 		t.Fatal(err)
 	}
 	return got.Claim
+}
+
+// Detach starts a command in a session of its own (no terminal to ask on) and without GPG_TTY.
+func TestDetach(t *testing.T) {
+	t.Setenv("GPG_TTY", "/dev/pts/9")
+	sid := "ps -o sid= -p $$" // Linux; macOS's ps has no session id
+	if runtime.GOOS != "linux" {
+		sid = "echo $$"
+	}
+	cmd := exec.Command("sh", "-c", "echo \"tty=${GPG_TTY:-none}\"; "+sid)
+	Detach(cmd)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := strings.Fields(string(out))
+	if len(f) != 2 || f[0] != "tty=none" || cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setsid {
+		t.Fatalf("not detached: %q", out)
+	}
+	if f[1] != strconv.Itoa(cmd.Process.Pid) {
+		t.Fatalf("not a session of its own: sid %s, pid %d", f[1], cmd.Process.Pid)
+	}
 }

@@ -10,6 +10,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
 
@@ -19,15 +20,16 @@ import (
 type action struct {
 	key, verb string
 	from      []ticket.Status // statuses it applies to; nil: any but closed
-	reason    int             // 0 none asked, 1 optional, 2 required
+	reason    int             // 0 runs at once, 1 asks for an optional one, 2 needs one
 }
 
+// Actions without a reason run at once; reject and close ask for theirs first.
 var actions = []action{
-	{"a", "approve", []ticket.Status{ticket.InReview}, 1},
+	{"a", "approve", []ticket.Status{ticket.InReview}, 0},
 	{"x", "reject", []ticket.Status{ticket.InReview}, 2},
 	{"R", "review", []ticket.Status{ticket.InProgress}, 0},
 	{"C", "close", nil, 2},
-	{"O", "reopen", []ticket.Status{ticket.Closed}, 1},
+	{"O", "reopen", []ticket.Status{ticket.Closed}, 0},
 }
 
 func (a action) fits(t *ticket.Ticket) bool {
@@ -93,10 +95,11 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		return nil, true
 	case "e":
 		t := m.selected()
-		if t == nil || m.o.Edit == nil {
+		if t == nil || m.o.Edit == nil || m.busy() {
 			return nil, true
 		}
 		id := t.ID
+		m.acting = "edit " + id
 		return tea.ExecProcess(m.o.Edit(id), func(err error) tea.Msg {
 			return actDoneMsg{verb: "edit", id: id, err: err}
 		}), true
@@ -107,12 +110,15 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		}
 		t := m.selected()
 		switch {
+		case m.busy():
 		case t == nil:
 			m.flash(sDim.Render("select a ticket first"))
 		case m.o.Act == nil:
 			m.flash(sBad.Render("this monitor cannot change tickets"))
 		case !a.fits(t):
 			m.flash(sBad.Render(fmt.Sprintf("%s is %s: cannot %s it", t.ID, strings.ReplaceAll(string(t.Status), "_", " "), a.verb)))
+		case a.reason == 0:
+			return m.run(a.verb, t.ID, []string{a.verb, t.ID}), true
 		default:
 			m.ask = &ask{a: a, id: t.ID}
 		}
@@ -134,6 +140,9 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 			m.flash(sBad.Render(q.a.verb + " needs " + map[bool]string{true: "a title", false: "a reason"}[q.create]))
 			return nil
 		}
+		if m.busy() { // keep what was typed: enter again once the running action is done
+			return nil
+		}
 		m.ask = nil
 		args := []string{q.a.verb, q.id}
 		switch {
@@ -145,12 +154,7 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		case reason != "":
 			args = append(args, "--reason", reason)
 		}
-		act, verb, id := m.o.Act, q.a.verb, q.id
-		m.flash(sDim.Render(verb + " " + id + "…"))
-		return func() tea.Msg {
-			out, err := act(args...)
-			return actDoneMsg{verb: verb, id: id, out: out, err: err}
-		}
+		return m.run(q.a.verb, q.id, args)
 	case tea.KeyBackspace:
 		if r := []rune(q.input); len(r) > 0 {
 			q.input = string(r[:len(r)-1])
@@ -161,14 +165,63 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// done shows the outcome of an action and the store as it is now.
+// busy says whether an action still runs, in the footer too: a second press of a, or a tap
+// while the first approve runs, must not act again, nor on the ticket that moved up after it.
+func (m *model) busy() bool {
+	if m.acting != "" {
+		m.flash(sDim.Render(m.acting + " still runs…"))
+		return true
+	}
+	return false
+}
+
+// run runs the command of an action in the background; done shows how it went.
+func (m *model) run(verb, id string, args []string) tea.Cmd {
+	if m.busy() {
+		return nil
+	}
+	m.acting = verb + " " + id
+	act := m.o.Act
+	m.flash(sDim.Render(verb + " " + id + "…"))
+	return func() tea.Msg {
+		out, err := act(args...)
+		return actDoneMsg{verb: verb, id: id, out: out, err: err}
+	}
+}
+
+// done shows the outcome of an action and the store as it is now. A failure opens a popup
+// with all the command said, not only a line in the footer that goes away.
 func (m *model) done(msg actDoneMsg) {
+	m.acting = ""
 	m.reload()
+	if msg.err != nil && msg.verb == "edit" { // the editor had the terminal: what it said is there
+		m.popup(sBad, "edit "+msg.id+" failed", []string{msg.err.Error(), "",
+			"What gtix said is on the terminal under the monitor (scroll back after q). A change",
+			"saved but not committed (a signing key not loaded) is committed by the next change or sync."})
+		m.flash(sBad.Render("edit " + msg.id + " failed"))
+		return
+	}
+	if msg.err != nil {
+		text := strings.TrimSpace(msg.out)
+		if text == "" {
+			text = msg.err.Error()
+		}
+		var lines []string
+		for _, l := range strings.Split(text, "\n") {
+			lines = append(lines, strings.TrimPrefix(l, "gtix: "))
+		}
+		what := strings.TrimSpace(msg.verb + " " + msg.id)
+		if strings.Contains(text, store.Saved) {
+			lines = append(lines, "", "The monitor cannot ask for a passphrase. Unlock the key as above, or run the command in a terminal.")
+			m.popup(sWarn, what+": saved, not committed yet", lines)
+			m.flash(sWarn.Render(what + ": saved, not committed yet"))
+			return
+		}
+		m.popup(sBad, what+" failed", lines)
+		m.flash(sBad.Render(what + " failed: " + firstLine(lines[0])))
+		return
+	}
 	switch {
-	case msg.err != nil && msg.out != "":
-		m.flash(sBad.Render(msg.verb + " failed: " + firstLine(strings.TrimPrefix(strings.TrimSpace(msg.out), "gtix: "))))
-	case msg.err != nil:
-		m.flash(sBad.Render(msg.verb + " failed: " + firstLine(msg.err.Error())))
 	case msg.verb == "edit":
 		m.flash(sOK.Render("edited " + msg.id))
 	case msg.verb == "create":
@@ -181,13 +234,13 @@ func (m *model) done(msg actDoneMsg) {
 		if m.d.full.ByID[id] != nil {
 			m.show(id) // the new ticket, to check it or edit it (e)
 		}
-		m.flash(sOK.Render("created " + id + " · local until sync · e edits it"))
+		m.flash(sOK.Render("created " + id + " · s commits and syncs · e edits it"))
 	default:
 		st := ""
 		if t := m.d.full.ByID[msg.id]; t != nil {
 			st = " → " + strings.ReplaceAll(string(t.Status), "_", " ")
 		}
-		note := sOK.Render(fmt.Sprintf("%s %s%s · local until sync", pastTense(msg.verb), msg.id, st))
+		note := sOK.Render(fmt.Sprintf("%s %s%s · s commits and syncs", pastTense(msg.verb), msg.id, st))
 		for _, l := range strings.Split(msg.out, "\n") { // what the command noted, e.g. an unmerged commit
 			if n, ok := strings.CutPrefix(strings.TrimSpace(l), "gtix: note: "); ok {
 				note += " · " + sWarn.Render(n)

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -271,5 +272,30 @@ func TestGtixDirStoreIsNotChangedDuringARebase(t *testing.T) {
 	d := &Store{Root: s.Root, Git: true} // the same worktree opened as GTIX_DIR
 	if err := d.Mutate("x", func() error { return d.Put(tk) }); err == nil || !d.rebasing() {
 		t.Fatalf("must refuse and leave the rebase alone: %v", err)
+	}
+}
+
+// A commit that cannot be signed leaves the change saved but uncommitted: the error says so
+// and how to unlock the key, the tickets show the change, and the next change commits it.
+func TestUnsignedCommitIsSavedAndCommittedLater(t *testing.T) {
+	s, tk, _ := one(t)
+	run(t, s.Root, "git", "config", "commit.gpgsign", "true")
+	run(t, s.Root, "git", "config", "gpg.format", "ssh")
+	run(t, s.Root, "git", "config", "user.signingkey", "/nonexistent/key.pub")
+	tk.Title = "renamed"
+	err := s.Mutate("test rename", func() error { return s.Put(tk) })
+	var unc *UncommittedError
+	if !errors.As(err, &unc) || !strings.HasPrefix(err.Error(), Saved) || !strings.Contains(err.Error(), "ssh-add /nonexistent/key") {
+		t.Fatalf("want an UncommittedError with the ssh-add hint, got %v", err)
+	}
+	if got, err := s.Get(tk.ID); err != nil || got.Title != "renamed" {
+		t.Fatalf("the change is not saved: %v %v", got, err)
+	}
+	run(t, s.Root, "git", "config", "commit.gpgsign", "false")
+	if err := s.Mutate("test next", func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if st := out(t, s.Root, "status", "--porcelain"); st != "" {
+		t.Fatalf("the saved change was not committed by the next one:\n%s", st)
 	}
 }

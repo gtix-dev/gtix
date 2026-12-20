@@ -30,8 +30,11 @@ type Options struct {
 	// Act runs a gtix command (approve, reject, review, close, reopen, with its arguments)
 	// and returns its output; Edit gives the command that edits a ticket in $EDITOR. Without
 	// them the monitor only shows.
-	Act  func(args ...string) (string, error)
-	Edit func(id string) *exec.Cmd
+	Act func(args ...string) (string, error)
+	// Version is the program's version, shown on the help page: a monitor left running
+	// across an upgrade says which build it is.
+	Version string
+	Edit    func(id string) *exec.Cmd
 
 	closed bool    // the recently closed panel is shown ("c")
 	pick   *string // scope chosen in the scopes panel for this session; nil follows the branch
@@ -149,8 +152,11 @@ type (
 	tickMsg     time.Time
 	syncTickMsg time.Time
 	syncDoneMsg struct {
-		res store.SyncResult
-		err error
+		res       store.SyncResult
+		err       error
+		asked     bool // the user pressed s
+		local     bool // there is no remote: the pending changes were only committed
+		committed int  // how many, then
 	}
 )
 
@@ -161,15 +167,19 @@ type model struct {
 	d    *data
 	w, h int
 
-	focus     string         // key of the focused panel
-	sel, off  map[string]int // cursor and scroll per panel key
-	filter    string
-	filtering bool
-	help      bool
-	syncing   bool
-	err       error
+	focus      string         // key of the focused panel
+	sel, off   map[string]int // cursor and scroll per panel key
+	filter     string
+	filtering  bool
+	help       bool
+	syncing    bool
+	syncErr    string // the error of the last sync, if it failed
+	quitWarned bool   // q said once that changes are not committed yet
+	err        error
 
 	ask    *ask   // an action waiting for confirmation in the footer
+	acting string // the action whose command runs, "" for none: no other starts meanwhile
+	pop    *popup // a message over the screen until a key or a tap closes it
 	note   string // short confirmation shown in the footer for a few seconds
 	noteAt time.Time
 
@@ -306,7 +316,7 @@ func (m *model) open(r row) {
 func (m *model) Init() tea.Cmd {
 	cmds := []tea.Cmd{tick(m.o.Interval)}
 	if m.o.SyncEvery > 0 {
-		cmds = append(cmds, m.syncNow())
+		cmds = append(cmds, m.syncNow(false))
 	}
 	return tea.Batch(cmds...)
 }
@@ -315,15 +325,25 @@ func tick(d time.Duration) tea.Cmd {
 	return tea.Tick(d, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
-func (m *model) syncNow() tea.Cmd {
+// syncNow syncs in the background; asked is a sync the user started (s), whose failure always
+// opens a popup. A periodic sync (--sync) opens one only when its error changes, so a remote
+// that stays out of reach does not cover the screen every minute.
+func (m *model) syncNow(asked bool) tea.Cmd {
 	if !m.s.Git || m.syncing {
 		return nil
 	}
 	m.syncing = true
 	m.d.syncMsg = sDim.Render("syncing…")
+	if !m.d.sync.Remote { // nothing to exchange: s still commits what the actions left
+		m.d.syncMsg = sDim.Render("committing…")
+		return func() tea.Msg {
+			n, err := m.s.Commit()
+			return syncDoneMsg{committed: n, local: true, err: err, asked: asked}
+		}
+	}
 	return func() tea.Msg {
 		res, err := m.s.Sync()
-		return syncDoneMsg{res, err}
+		return syncDoneMsg{res: res, err: err, asked: asked}
 	}
 }
 
@@ -383,6 +403,49 @@ func (m *model) bindScope(name string) {
 
 func (m *model) flash(s string) { m.note, m.noteAt = s, time.Now() }
 
+// popup is a message drawn over whatever is on screen: what went wrong, in full. The screen
+// under it keeps its place, and any key or tap closes it.
+type popup struct {
+	style lipgloss.Style
+	title string
+	lines []string
+}
+
+func (m *model) popup(st lipgloss.Style, title string, lines []string) {
+	m.pop = &popup{style: st, title: title, lines: lines}
+}
+
+// overlay draws the popup over the middle of screen.
+func (m *model) overlay(screen string) string {
+	w := min(m.w-4, 76)
+	if w < 20 {
+		w = m.w
+	}
+	body := m.pop.style.Bold(true).Render(m.pop.title) + "\n\n" +
+		strings.Join(m.pop.lines, "\n") + "\n\n" + sDim.Render("any key or tap closes this")
+	box := lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(m.pop.style.GetForeground()).
+		Padding(0, 1).Width(max(w-2, 1)).Render(body)
+	boxLines := strings.Split(box, "\n")
+	if len(boxLines) > m.h { // keep the end, where the key to close it is
+		boxLines = boxLines[len(boxLines)-m.h:]
+	}
+	lines := strings.Split(screen, "\n")
+	for len(lines) < m.h {
+		lines = append(lines, "")
+	}
+	bw := lipgloss.Width(boxLines[0])
+	x, y := max((m.w-bw)/2, 0), max((m.h-len(boxLines))/2, 0)
+	for i, b := range boxLines {
+		l := lines[y+i]
+		left := ansi.Truncate(l, x, "")
+		if pad := x - ansi.StringWidth(left); pad > 0 {
+			left += strings.Repeat(" ", pad)
+		}
+		lines[y+i] = left + "\x1b[0m" + b + "\x1b[0m" + ansi.TruncateLeft(l, x+bw, "")
+	}
+	return strings.Join(lines, "\n")
+}
+
 // tail is the footer's right part: a fresh note, else the given hint.
 func (m *model) tail(hint string) string {
 	if m.note != "" && time.Since(m.noteAt) < 6*time.Second {
@@ -413,15 +476,33 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.reload()
 		return m, tick(m.o.Interval)
 	case syncTickMsg:
-		return m, m.syncNow()
+		return m, m.syncNow(false)
 	case syncDoneMsg:
 		m.syncing = false
 		m.reload()
 		if msg.err != nil {
 			m.d.syncMsg = sBad.Render("sync failed: " + firstLine(msg.err.Error()))
+			if text := msg.err.Error(); msg.asked || text != m.syncErr {
+				lines := strings.Split(text, "\n")
+				if store.NeedsYou(msg.err) {
+					lines = append(lines, "", "The monitor cannot ask for a passphrase or a password: unlock the key (ssh-add), or run `gtix.dev sync` in a terminal.")
+				}
+				m.popup(sBad, "sync failed", lines)
+			}
+			m.syncErr = msg.err.Error()
 		} else {
+			m.syncErr = ""
 			m.d.syncedAt, m.d.syncMsg = time.Now(), ""
-			if msg.res.Pulled+msg.res.Pushed > 0 || len(msg.res.Resolved) > 0 {
+			switch {
+			case msg.local && msg.committed > 0:
+				m.d.syncedAt = time.Time{}
+				m.flash(sOK.Render(fmt.Sprintf("committed %d change(s) · no remote to push to", msg.committed)))
+			case msg.local:
+				m.d.syncedAt = time.Time{}
+				if msg.asked {
+					m.flash(sDim.Render("nothing to commit · no remote to push to"))
+				}
+			case msg.res.Pulled+msg.res.Pushed > 0 || len(msg.res.Resolved) > 0:
 				m.d.syncMsg = sOK.Render(msg.res.String())
 			}
 		}
@@ -442,6 +523,10 @@ func firstLine(s string) string { return strings.SplitN(s, "\n", 2)[0] }
 
 func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
+	if m.pop != nil && key != "ctrl+c" {
+		m.pop = nil
+		return nil
+	}
 	if k, ok := strings.CutPrefix(string(k.Runes), "\x00focus:"); ok && k != "" { // tab bar
 		m.help, m.detail, m.filtering, m.stack = false, "", false, nil
 		m.focus = k
@@ -493,7 +578,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		case "A":
 			m.toggleAll()
 		case "s":
-			return m.syncNow()
+			return m.syncNow(true)
 		case "r":
 			m.reload()
 		case "?":
@@ -539,6 +624,15 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	case "S":
 		m.focus = "scopes"
 	case "q":
+		if (m.d.sync.Pending > 0 || m.d.sync.Dirty) && !m.quitWarned { // once: the second q quits
+			m.quitWarned = true
+			n := "changes"
+			if m.d.sync.Pending > 0 {
+				n = fmt.Sprintf("%d change(s)", m.d.sync.Pending)
+			}
+			m.flash(sWarn.Render(n + " not committed yet: s commits them · q again quits (the next gtix command commits them)"))
+			return nil
+		}
 		return tea.Quit
 	case "?":
 		m.help = true
@@ -559,7 +653,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	case "r":
 		m.reload()
 	case "s":
-		return m.syncNow()
+		return m.syncNow(true)
 	case "tab", "l", "right", "]":
 		m.focus = ps[order[(cur+1)%len(order)]].key
 	case "shift+tab", "h", "left", "[":
@@ -646,12 +740,20 @@ More for the rest. Rows become cards with the title wrapped.
 Underlined ids changed in the last two minutes. Press any key to close.`
 
 func (m *model) View() string {
+	v := m.screenView()
+	if m.pop != nil && m.w > 0 {
+		v = m.overlay(v)
+	}
+	return v
+}
+
+func (m *model) screenView() string {
 	m.rects, m.buttons, m.hits = nil, nil, nil
 	if m.w == 0 {
 		return "loading…"
 	}
 	if m.help {
-		return helpText
+		return strings.Replace(helpText, "gtix monitor", strings.TrimSpace("gtix monitor "+m.o.Version), 1)
 	}
 	if m.detail != "" {
 		return m.detailView()
@@ -784,6 +886,12 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 	}
 	if m.o.InvertScroll {
 		wheel = -wheel
+	}
+	if m.pop != nil {
+		if wheel == 0 {
+			m.pop = nil
+		}
+		return nil
 	}
 	if m.help {
 		m.help = false

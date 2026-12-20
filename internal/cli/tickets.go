@@ -86,6 +86,9 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		}
 		return add
 	}
+	if err := f.oneStdin(c); err != nil {
+		return nil, err
+	}
 	if set("description") || set("description-file") {
 		d, err := f.text(c, "description", f.desc, f.descFile)
 		if err != nil {
@@ -162,8 +165,28 @@ func (f *fields) text(c *cobra.Command, name, val, file string) (string, error) 
 	return val, nil
 }
 
+// oneStdin refuses more than one text flag that reads stdin ("-"). Stdin can be read once: a second
+// field given "-" would get nothing, and update would clear that field without a word.
+func (f *fields) oneStdin(c *cobra.Command) error {
+	var dash []string
+	for _, x := range []struct {
+		flag, val string
+	}{{"description", f.desc}, {"description-file", f.descFile}, {"acceptance", f.acceptance}, {"acceptance-file", f.accFile}} {
+		if c.Flags().Changed(x.flag) && x.val == "-" {
+			dash = append(dash, "--"+x.flag)
+		}
+	}
+	if len(dash) > 1 {
+		return fmt.Errorf("%s all read stdin (-), which can be read once: give one of them -, the others a file", strings.Join(dash, " and "))
+	}
+	return nil
+}
+
 // readStdinOnce replaces a "-" of a text field by stdin, so that several tickets get it.
 func (f *fields) readStdinOnce(c *cobra.Command) error {
+	if err := f.oneStdin(c); err != nil {
+		return err
+	}
 	for _, x := range []struct {
 		flag string
 		val  *string

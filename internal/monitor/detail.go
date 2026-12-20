@@ -62,9 +62,21 @@ var (
 	reHead   = regexp.MustCompile(`^#{1,6}\s+(.*)$`)
 )
 
+// inline renders code spans and bold. Code is verbatim: bold applies only between the spans,
+// so the ** of `f(**kw)` stays.
 func inline(s string) string {
-	s = reCode.ReplaceAllStringFunc(s, func(m string) string { return sCode.Render(strings.Trim(m, "`")) })
-	return reBold.ReplaceAllStringFunc(s, func(m string) string { return sBold.Render(strings.Trim(m, "*")) })
+	bold := func(t string) string {
+		return reBold.ReplaceAllStringFunc(t, func(m string) string { return sBold.Render(strings.Trim(m, "*")) })
+	}
+	var b strings.Builder
+	last := 0
+	for _, loc := range reCode.FindAllStringSubmatchIndex(s, -1) {
+		b.WriteString(bold(s[last:loc[0]]))
+		b.WriteString(sCode.Render(s[loc[2]:loc[3]]))
+		last = loc[1]
+	}
+	b.WriteString(bold(s[last:]))
+	return b.String()
 }
 
 // markdown renders the common subset of markdown found in tickets: headings, bullets with
