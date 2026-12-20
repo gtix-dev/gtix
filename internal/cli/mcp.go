@@ -16,8 +16,6 @@ import (
 	"gtix.dev/internal/store"
 )
 
-func init() { register(mcpCmd) }
-
 func mcpCmd() *cobra.Command {
 	var timeout time.Duration
 	c := &cobra.Command{

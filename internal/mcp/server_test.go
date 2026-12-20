@@ -37,7 +37,7 @@ func session(t *testing.T, f *fake, lines ...string) []map[string]any {
 		t.Fatal(err)
 	}
 	var answers []map[string]any
-	for _, l := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(out.String()), "\n") {
 		if l == "" {
 			continue
 		}

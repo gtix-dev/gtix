@@ -55,7 +55,7 @@ func genPlan(n int, seed int64) *benchPlan {
 		}
 		return Open
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		created := benchNow.Add(-time.Duration(n-i) * 7 * time.Minute)
 		t := &Ticket{ID: fmt.Sprintf("gt-%06x", i), Title: fmt.Sprintf("Ticket %d", i), Type: "task",
 			Priority: r.Intn(5), Created: created, Updated: created.Add(time.Duration(r.Intn(600)) * time.Minute)}

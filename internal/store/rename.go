@@ -86,7 +86,7 @@ func (s *Store) RenameTicket(old, new string) error {
 // and lines it cannot read.
 func renameInLog(data []byte, id string) []byte {
 	var out bytes.Buffer
-	for _, line := range bytes.Split(bytes.TrimRight(data, "\n"), []byte("\n")) {
+	for line := range bytes.SplitSeq(bytes.TrimRight(data, "\n"), []byte("\n")) {
 		var m map[string]json.RawMessage
 		if json.Unmarshal(line, &m) == nil {
 			m["ticket"], _ = json.Marshal(id)

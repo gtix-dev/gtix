@@ -330,7 +330,7 @@ func (d *data) found(f string) panel {
 	}
 	p := panel{key: "found", short: "Found", n: len(hits), title: fmt.Sprintf("Found (%d) · every status and scope · esc clears", len(hits)), empty: "no ticket matches"}
 	for _, t := range hits {
-		where := sDim.Render(strings.ReplaceAll(string(t.Status), "_", " "))
+		where := sDim.Render(t.Status.Label())
 		switch {
 		case blocked[t.ID]:
 			where = sBad.Render("blocked")
@@ -457,9 +457,9 @@ func (d *data) activityRow(e ticket.Entry) row {
 	switch e.Kind {
 	case ticket.KindStatus, ticket.KindReview:
 		kind = sWarn.Render(kind)
-	case "blocker":
+	case ticket.KindBlocker:
 		kind = sBad.Render(kind)
-	case "decision", ticket.KindHandoff:
+	case ticket.KindDecision, ticket.KindHandoff:
 		kind = sReview.Render(kind)
 	case ticket.KindCreate:
 		kind = sOK.Render(kind)
@@ -585,10 +585,7 @@ func (d *data) header(width int) string {
 	}
 
 	closed := a.Counts[ticket.Closed]
-	pct := 0
-	if a.Total > 0 {
-		pct = closed * 100 / a.Total
-	}
+	pct := ticket.Percent(closed, a.Total)
 	line2 := fmt.Sprintf("%s open %d  %s in progress %d  %s in review %d  %s closed %d   %s ready %d  %s blocked %d   %s %d%%",
 		statusMark(ticket.Open), a.Counts[ticket.Open], statusMark(ticket.InProgress), a.Counts[ticket.InProgress],
 		statusMark(ticket.InReview), a.Counts[ticket.InReview], statusMark(ticket.Closed), closed,

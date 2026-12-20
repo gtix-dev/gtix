@@ -45,7 +45,7 @@ func clone(t *testing.T, remote, name string) *Store {
 		run(t, dir, "sh", "-c", "echo code > README && git add README && git commit -qm code && git push -q origin HEAD")
 	}
 	t.Chdir(dir)
-	s, _, err := Init("")
+	s, _, err := InitWith(InitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestTwoClonesSyncAndResolveConflicts(t *testing.T) {
 func TestPlainStoreHasNoGit(t *testing.T) {
 	isolateGit(t)
 	dir := t.TempDir()
-	s, _, err := Init(dir)
+	s, _, err := InitWith(InitOptions{Dir: dir})
 	if err != nil || s.Git {
 		t.Fatalf("Init plain: %+v %v", s, err)
 	}
@@ -214,7 +214,7 @@ func twoClones(t *testing.T, cloneArgs ...string) (a, b *Store, dirA, dirB strin
 	run(t, base, append(append([]string{"git", "clone", "-q"}, cloneArgs...), "file://"+remote, "b")...)
 	t.Chdir(dirB)
 	var err error
-	if b, _, err = Init(""); err != nil {
+	if b, _, err = InitWith(InitOptions{}); err != nil {
 		t.Fatal(err)
 	}
 	return a, b, dirA, dirB, tk

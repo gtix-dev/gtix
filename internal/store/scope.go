@@ -31,13 +31,9 @@ type ScopeInfo struct {
 	From string `json:"from,omitempty"`
 }
 
-func codeGit(args ...string) (string, error) {
-	return codeCmd(args...)
-}
-
 // branchScope reads the binding of a branch: the scope and whether one is set at all.
 func branchScope(branch string) (string, bool) {
-	out, err := codeGit("config", "--get", "branch."+branch+"."+scopeKey)
+	out, err := codeCmd("config", "--get", "branch."+branch+"."+scopeKey)
 	return out, err == nil
 }
 
@@ -50,10 +46,10 @@ func CurrentScope() (ScopeInfo, error) {
 		}
 		return ScopeInfo{Name: s, How: "GTIX_SCOPE"}, nil
 	}
-	if _, err := codeGit("rev-parse", "--git-dir"); err != nil {
+	if _, err := codeCmd("rev-parse", "--git-dir"); err != nil {
 		return ScopeInfo{How: "no git"}, nil
 	}
-	branch, err := codeGit("symbolic-ref", "--short", "-q", "HEAD")
+	branch, err := codeCmd("symbolic-ref", "--short", "-q", "HEAD")
 	if err != nil || branch == "" {
 		return ScopeInfo{How: "detached"}, nil
 	}
@@ -115,7 +111,7 @@ func BindScope(branch, name string) error {
 			return err
 		}
 	}
-	if _, err := codeGit("config", "branch."+branch+"."+scopeKey, name); err != nil {
+	if _, err := codeCmd("config", "branch."+branch+"."+scopeKey, name); err != nil {
 		return fmt.Errorf("bind %s to scope %q: %w", branch, name, err)
 	}
 	return nil
@@ -134,7 +130,7 @@ func readReflog(path string) []reflogEntry {
 		return nil
 	}
 	var out []reflogEntry
-	for _, l := range strings.Split(strings.TrimSpace(string(data)), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(string(data)), "\n") {
 		head, msg, ok := strings.Cut(l, "\t")
 		f := strings.Fields(head)
 		if !ok || len(f) < 4 {
@@ -166,7 +162,7 @@ func (e reflogEntry) checkout() (from, to string, ok bool) {
 // Every worktree's HEAD log is read, so a branch created in another worktree is found too.
 // Two of these within the same second can be mistaken for each other.
 func createdFrom(branch string) []string {
-	common, err := codeGit("rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := codeCmd("rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return nil
 	}
@@ -256,7 +252,7 @@ func onlyIf(b string) []string {
 // localBranch returns name if it is a local branch.
 func localBranch(name string) string {
 	name = strings.TrimPrefix(name, "refs/heads/")
-	if _, err := codeGit("show-ref", "--verify", "-q", "refs/heads/"+name); err != nil {
+	if _, err := codeCmd("show-ref", "--verify", "-q", "refs/heads/"+name); err != nil {
 		return ""
 	}
 	return name
@@ -265,12 +261,12 @@ func localBranch(name string) string {
 // ScopeBranches lists the local branches bound to each scope in this clone, sorted; branches
 // bound to no scope are under "".
 func ScopeBranches() map[string][]string {
-	out, err := codeGit("config", "--get-regexp", `^branch\..*\.`+strings.ToLower(scopeKey)+`$`)
+	out, err := codeCmd("config", "--get-regexp", `^branch\..*\.`+strings.ToLower(scopeKey)+`$`)
 	if err != nil || out == "" {
 		return nil
 	}
 	by := map[string][]string{}
-	for _, l := range strings.Split(out, "\n") {
+	for l := range strings.SplitSeq(out, "\n") {
 		key, scope, _ := strings.Cut(l, " ")
 		branch := strings.TrimSuffix(strings.TrimPrefix(key, "branch."), "."+strings.ToLower(scopeKey))
 		by[scope] = append(by[scope], branch)
@@ -286,7 +282,7 @@ func ResolveCommit(ref string) (string, error) {
 	if strings.HasPrefix(ref, "-") {
 		return "", fmt.Errorf("%q is not a commit", ref)
 	}
-	out, err := codeGit("rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	out, err := codeCmd("rev-parse", "--verify", "--quiet", ref+"^{commit}")
 	if err != nil || out == "" {
 		return "", fmt.Errorf("%q is not a commit of this repository", ref)
 	}
@@ -295,20 +291,20 @@ func ResolveCommit(ref string) (string, error) {
 
 // OnCurrentBranch reports whether a commit of the code repository is contained in HEAD.
 func OnCurrentBranch(sha string) bool {
-	_, err := codeGit("merge-base", "--is-ancestor", sha, "HEAD")
+	_, err := codeCmd("merge-base", "--is-ancestor", sha, "HEAD")
 	return err == nil
 }
 
 // HeadCommit is the commit checked out in the code repository and how many files differ
 // from it (uncommitted changes); "" when there is none.
 func HeadCommit() (string, int) {
-	sha, err := codeGit("rev-parse", "--verify", "--quiet", "HEAD")
+	sha, err := codeCmd("rev-parse", "--verify", "--quiet", "HEAD")
 	if err != nil {
 		return "", 0
 	}
-	out, _ := codeGit("status", "--porcelain", "--untracked-files=normal")
+	out, _ := codeCmd("status", "--porcelain", "--untracked-files=normal")
 	n := 0
-	for _, l := range strings.Split(out, "\n") {
+	for l := range strings.SplitSeq(out, "\n") {
 		if strings.TrimSpace(l) != "" {
 			n++
 		}
@@ -321,7 +317,7 @@ func CommitsSince(sha string) int {
 	if !OnCurrentBranch(sha) { // another branch: a count would mix in unrelated work
 		return -1
 	}
-	out, err := codeGit("rev-list", "--count", sha+"..HEAD")
+	out, err := codeCmd("rev-list", "--count", sha+"..HEAD")
 	if err != nil {
 		return -1
 	}

@@ -224,7 +224,7 @@ func validateImport(it *ImportTicket) error {
 		return err
 	}
 	if t.Type == "" {
-		t.Type = "task"
+		t.Type = ticket.TypeTask
 	}
 	if err := ticket.ValidateType(t.Type); err != nil {
 		return err

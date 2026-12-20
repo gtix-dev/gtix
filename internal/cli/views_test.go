@@ -26,7 +26,7 @@ func TestCriticalPathTextAndJSON(t *testing.T) {
 	base := idOf(gtix(t, dir, "create", "base"))
 	mid := idOf(gtix(t, dir, "create", "mid"))
 	top := idOf(gtix(t, dir, "create", "top"))
-	idOf(gtix(t, dir, "create", "loose"))
+	gtix(t, dir, "create", "loose")
 	gtix(t, dir, "dep", "add", mid, base)
 	gtix(t, dir, "dep", "add", top, mid)
 
@@ -79,7 +79,7 @@ func TestNextExplainsItsChoice(t *testing.T) {
 	dir := repoWithStore(t)
 	low := idOf(gtix(t, dir, "create", "groundwork", "-p", "P4"))
 	urgent := idOf(gtix(t, dir, "create", "urgent", "-p", "P0"))
-	idOf(gtix(t, dir, "create", "ordinary", "-p", "P2"))
+	gtix(t, dir, "create", "ordinary", "-p", "P2")
 	gtix(t, dir, "dep", "add", urgent, low)
 	out, _ := gtix(t, dir, "next")
 	if !strings.HasPrefix(out, "P4 "+low) || !strings.Contains(out, "ranked as P0: "+urgent+" waits on it") ||
@@ -113,7 +113,7 @@ func TestNextWarnsAboutLeftoverWork(t *testing.T) {
 // next in a scope offers the scope's ticket, not a more urgent one of another scope.
 func TestNextStaysInTheScope(t *testing.T) {
 	dir := repoWithStore(t)
-	idOf(gtix(t, dir, "create", "elsewhere", "-p", "P0"))
+	gtix(t, dir, "create", "elsewhere", "-p", "P0")
 	mine := idOf(gtix(t, dir, "--scope", "feat", "create", "mine", "-p", "P3"))
 	if out, _ := gtix(t, dir, "--scope", "feat", "next"); !strings.HasPrefix(out, "P3 "+mine) {
 		t.Errorf("next in scope feat:\n%s", out)

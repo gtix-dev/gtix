@@ -147,10 +147,6 @@ type InitOptions struct {
 	PinDir bool   // with Dir: save it for the repository around the working directory (gtix.dir)
 }
 
-// Init creates the store as InitWith does with the configured repository and branch; with
-// dir, a plain store there.
-func Init(dir string) (*Store, string, error) { return InitWith(InitOptions{Dir: dir}) }
-
 // InitWith creates the store. In plain mode (Dir) it creates Dir/tickets. In git mode the
 // tickets live on a branch: of the code repository, checked out in a worktree at .git/gtix
 // (fetched from origin when it exists there, else created), or of a central repository,
@@ -467,7 +463,7 @@ func initCentral(common, top string, set Settings, adopting bool) (*Store, strin
 		}
 		_, _ = git(root, "branch", "--set-upstream-to", s.trackRef())
 		how = "fetched branch " + branch + " from " + set.Repo
-	} else if strings.Contains(err.Error(), "exit status 128") || strings.Contains(err.Error(), "fatal:") {
+	} else if exitCode(err) != 2 { // 2: reached, no such branch yet
 		_ = os.RemoveAll(root)
 		return nil, "", fmt.Errorf("cannot reach %s: %w", set.Repo, err)
 	}
@@ -503,6 +499,16 @@ func refExists(dir, ref string) bool {
 	return err == nil
 }
 
+// exitCode is the exit status of the git command that failed with err; -1 when it did not
+// run or did not exit.
+func exitCode(err error) int {
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return ee.ExitCode()
+	}
+	return -1
+}
+
 func hasRemote(dir string) bool {
 	out, err := git(dir, "remote")
 	return err == nil && slices.Contains(strings.Fields(out), Remote)
@@ -520,9 +526,14 @@ func (s *Store) commit(msg string) error {
 	if _, err := git(s.Root, "add", "-A", "--", "."); err != nil {
 		return err
 	}
-	if found, _ := filepath.Glob(filepath.Join(s.Root, "tickets", "*.*")); len(found) > 0 {
-		if _, err := git(s.Root, "add", "-A", "-f", "--", ":(glob)tickets/*.md", ":(glob)tickets/*.jsonl"); err != nil &&
-			!strings.Contains(err.Error(), "did not match") {
+	var specs []string // only patterns that match: git refuses a pathspec that matches nothing
+	for _, ext := range []string{"md", "jsonl"} {
+		if found, _ := filepath.Glob(filepath.Join(s.Root, "tickets", "*."+ext)); len(found) > 0 {
+			specs = append(specs, ":(glob)tickets/*."+ext)
+		}
+	}
+	if len(specs) > 0 {
+		if _, err := git(s.Root, append([]string{"add", "-A", "-f", "--"}, specs...)...); err != nil {
 			return err
 		}
 	}
@@ -602,7 +613,7 @@ func signingHint(dir string) string {
 	key = strings.TrimSpace(key)
 	switch strings.TrimSpace(format) {
 	case "ssh":
-		if k := strings.TrimSuffix(key, ".pub"); k != key {
+		if k, ok := strings.CutSuffix(key, ".pub"); ok {
 			return "git signs commits with " + k + ": load it into your ssh-agent (ssh-add " + k + "), then run `gtix sync`"
 		}
 		return "git signs commits with an SSH key: load it into your ssh-agent (ssh-add), then run `gtix sync`"
@@ -927,7 +938,7 @@ func stage(dir string, n int, file string) ([]byte, bool) {
 func unionLines(a, b []byte) []byte {
 	seen := map[string]bool{}
 	var lines []string
-	for _, l := range strings.Split(string(a)+"\n"+string(b), "\n") {
+	for l := range strings.SplitSeq(string(a)+"\n"+string(b), "\n") {
 		if l = strings.TrimSpace(l); l != "" && !seen[l] {
 			seen[l] = true
 			lines = append(lines, l)

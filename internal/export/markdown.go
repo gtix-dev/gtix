@@ -20,7 +20,7 @@ func md(s string) string { return mdEscaper.Replace(strings.Join(strings.Fields(
 // markdown already, and quoted its headings cannot break the outline of the document.
 func quote(s string) string {
 	var b strings.Builder
-	for _, l := range strings.Split(strings.TrimRight(s, "\n"), "\n") {
+	for l := range strings.SplitSeq(strings.TrimRight(s, "\n"), "\n") {
 		if l = strings.TrimRight(l, " \t"); l == "" {
 			b.WriteString(">\n")
 		} else {

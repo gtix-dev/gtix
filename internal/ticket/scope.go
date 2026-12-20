@@ -109,7 +109,7 @@ func (a *Analysis) In(v View) *Analysis {
 			out.Warnings = append(out.Warnings, is.Message)
 		}
 	}
-	out.Critical, _ = criticalPath(a.sorted, a.ByID, a.unresolved, nil, func(t *Ticket) bool { return v.Shows(t) && a.Wanted(t) })
+	out.Critical, _ = criticalPath(a.sorted, a.ByID, a.unresolved, func(t *Ticket) bool { return v.Shows(t) && a.Wanted(t) })
 	out.WaitsOn, out.NeededBy = nil, nil
 	for _, t := range a.sorted {
 		if t.Status == Closed {
@@ -142,12 +142,7 @@ type ScopeStat struct {
 }
 
 // Pct is the share of closed tickets, 0..100.
-func (s ScopeStat) Pct() int {
-	if s.Total == 0 {
-		return 0
-	}
-	return s.Counts[Closed] * 100 / s.Total
-}
+func (s ScopeStat) Pct() int { return Percent(s.Counts[Closed], s.Total) }
 
 // ScopeStats summarizes every scope of a whole-plan analysis, named scopes by name and the
 // unscoped tickets last; dependency counts are relative to the scope current (a name, NoScope
@@ -201,16 +196,19 @@ func ScopeStats(a *Analysis, last map[string]time.Time, current string) []ScopeS
 	for _, s := range by {
 		out = append(out, *s)
 	}
-	slices.SortFunc(out, func(x, y ScopeStat) int {
-		if (x.Name == "") != (y.Name == "") {
-			if x.Name == "" {
-				return 1
-			}
-			return -1
-		}
-		return strings.Compare(x.Name, y.Name)
-	})
+	slices.SortFunc(out, func(x, y ScopeStat) int { return compareScopes(x.Name, y.Name) })
 	return out
+}
+
+// compareScopes orders scope names: by name, the unscoped ("") last.
+func compareScopes(x, y string) int {
+	if (x == "") != (y == "") {
+		if x == "" {
+			return 1
+		}
+		return -1
+	}
+	return strings.Compare(x, y)
 }
 
 // ScopeCount is one scope of the plan with its ticket counts.
@@ -238,15 +236,7 @@ func Scopes(ts []*Ticket) []ScopeCount {
 	for _, c := range by {
 		out = append(out, *c)
 	}
-	slices.SortFunc(out, func(x, y ScopeCount) int {
-		if (x.Name == "") != (y.Name == "") {
-			if x.Name == "" {
-				return 1
-			}
-			return -1
-		}
-		return strings.Compare(x.Name, y.Name)
-	})
+	slices.SortFunc(out, func(x, y ScopeCount) int { return compareScopes(x.Name, y.Name) })
 	return out
 }
 

@@ -13,8 +13,6 @@ import (
 	"gtix.dev/internal/ticket"
 )
 
-func init() { register(statusCmd) }
-
 // digestMax caps each list of the sync digest: a sync after a holiday must not scroll the
 // summary off the screen. --json has everything.
 const digestMax = 10
@@ -192,7 +190,7 @@ func printStatus(o statusJSON, v ticket.View) {
 func counts(m map[ticket.Status]int) string {
 	var parts []string
 	for _, st := range ticket.Statuses {
-		parts = append(parts, fmt.Sprintf("%d %s", m[st], strings.ReplaceAll(string(st), "_", " ")))
+		parts = append(parts, fmt.Sprintf("%d %s", m[st], st.Label()))
 	}
 	return strings.Join(parts, " · ")
 }

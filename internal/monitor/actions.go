@@ -20,16 +20,16 @@ import (
 type action struct {
 	key, verb string
 	from      []ticket.Status // statuses it applies to; nil: any but closed
-	reason    int             // 0 runs at once, 1 asks for an optional one, 2 needs one
+	reason    bool            // asks for a reason first, which it needs; without, runs at once
 }
 
 // Actions without a reason run at once; reject and close ask for theirs first.
 var actions = []action{
-	{"a", "approve", []ticket.Status{ticket.InReview}, 0},
-	{"x", "reject", []ticket.Status{ticket.InReview}, 2},
-	{"R", "review", []ticket.Status{ticket.InProgress}, 0},
-	{"C", "close", nil, 2},
-	{"O", "reopen", []ticket.Status{ticket.Closed}, 0},
+	{"a", "approve", []ticket.Status{ticket.InReview}, false},
+	{"x", "reject", []ticket.Status{ticket.InReview}, true},
+	{"R", "review", []ticket.Status{ticket.InProgress}, false},
+	{"C", "close", nil, true},
+	{"O", "reopen", []ticket.Status{ticket.Closed}, false},
 }
 
 func (a action) fits(t *ticket.Ticket) bool {
@@ -87,8 +87,8 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 			m.flash(sBad.Render("this monitor cannot change tickets"))
 			return nil, true
 		}
-		q := &ask{a: action{key: "n", verb: "create", reason: 2}, create: true}
-		if t := m.selected(); t != nil && t.Type == "epic" && t.Status != ticket.Closed {
+		q := &ask{a: action{key: "n", verb: "create", reason: true}, create: true}
+		if t := m.selected(); t != nil && t.Type == ticket.TypeEpic && t.Status != ticket.Closed {
 			q.id = t.ID
 		}
 		m.ask = q
@@ -116,8 +116,8 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		case m.o.Act == nil:
 			m.flash(sBad.Render("this monitor cannot change tickets"))
 		case !a.fits(t):
-			m.flash(sBad.Render(fmt.Sprintf("%s is %s: cannot %s it", t.ID, strings.ReplaceAll(string(t.Status), "_", " "), a.verb)))
-		case a.reason == 0:
+			m.flash(sBad.Render(fmt.Sprintf("%s is %s: cannot %s it", t.ID, t.Status.Label(), a.verb)))
+		case !a.reason:
 			return m.run(a.verb, t.ID, []string{a.verb, t.ID}), true
 		default:
 			m.ask = &ask{a: a, id: t.ID}
@@ -136,7 +136,7 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		m.flash(sDim.Render(q.a.verb + " cancelled"))
 	case tea.KeyEnter:
 		reason := strings.TrimSpace(q.input)
-		if q.a.reason == 2 && reason == "" {
+		if q.a.reason && reason == "" {
 			m.flash(sBad.Render(q.a.verb + " needs " + map[bool]string{true: "a title", false: "a reason"}[q.create]))
 			return nil
 		}
@@ -207,7 +207,7 @@ func (m *model) done(msg actDoneMsg) {
 			text = msg.err.Error()
 		}
 		var lines []string
-		for _, l := range strings.Split(text, "\n") {
+		for l := range strings.SplitSeq(text, "\n") {
 			lines = append(lines, strings.TrimPrefix(l, "gtix: "))
 		}
 		what := strings.TrimSpace(msg.verb + " " + msg.id)
@@ -226,7 +226,7 @@ func (m *model) done(msg actDoneMsg) {
 		m.flash(sOK.Render("edited " + msg.id))
 	case msg.verb == "create":
 		id := ""
-		for _, l := range strings.Split(msg.out, "\n") { // the id; notes start with gtix:
+		for l := range strings.SplitSeq(msg.out, "\n") { // the id; notes start with gtix:
 			if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "gtix:") {
 				id = l
 			}
@@ -238,15 +238,16 @@ func (m *model) done(msg actDoneMsg) {
 	default:
 		st := ""
 		if t := m.d.full.ByID[msg.id]; t != nil {
-			st = " → " + strings.ReplaceAll(string(t.Status), "_", " ")
+			st = " → " + t.Status.Label()
 		}
-		note := sOK.Render(fmt.Sprintf("%s %s%s · s commits and syncs", pastTense(msg.verb), msg.id, st))
-		for _, l := range strings.Split(msg.out, "\n") { // what the command noted, e.g. an unmerged commit
+		var note strings.Builder
+		note.WriteString(sOK.Render(fmt.Sprintf("%s %s%s · s commits and syncs", pastTense(msg.verb), msg.id, st)))
+		for l := range strings.SplitSeq(msg.out, "\n") { // what the command noted, e.g. an unmerged commit
 			if n, ok := strings.CutPrefix(strings.TrimSpace(l), "gtix: note: "); ok {
-				note += " · " + sWarn.Render(n)
+				note.WriteString(" · " + sWarn.Render(n))
 			}
 		}
-		m.flash(note)
+		m.flash(note.String())
 	}
 }
 
@@ -267,7 +268,7 @@ func pastTense(verb string) string {
 // askLine is the footer while an action waits for confirmation.
 func (m *model) askLine() string {
 	q := m.ask
-	need := map[int]string{0: "", 1: " · reason (optional): ", 2: " · reason: "}[q.a.reason]
+	need := " · reason: "
 	head := q.a.verb + " " + q.id
 	if q.create {
 		head, need = "new ticket", " · title: "
@@ -275,11 +276,7 @@ func (m *model) askLine() string {
 			head += " under " + q.id
 		}
 	}
-	line := sTitle.Render(head) + need
-	if q.a.reason > 0 {
-		line += q.input + "█"
-	}
-	return line + sDim.Render("  enter "+q.a.verb+" · esc cancel")
+	return sTitle.Render(head) + need + q.input + "█" + sDim.Render("  enter "+q.a.verb+" · esc cancel")
 }
 
 // actionButtons are the actions the open ticket allows, as footer buttons.

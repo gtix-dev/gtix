@@ -47,10 +47,7 @@ func (d *data) compactHeader(width int) string {
 		line1 += strings.Repeat(" ", gap) + clock
 	}
 	closed := a.Counts[ticket.Closed]
-	pct := 0
-	if a.Total > 0 {
-		pct = closed * 100 / a.Total
-	}
+	pct := ticket.Percent(closed, a.Total)
 	line2 := fmt.Sprintf("%s%d %s%d %s%d %s%d %s%d %s%d %s %d%%",
 		statusMark(ticket.Open), a.Counts[ticket.Open], statusMark(ticket.InProgress), a.Counts[ticket.InProgress],
 		statusMark(ticket.InReview), a.Counts[ticket.InReview], statusMark(ticket.Closed), closed,

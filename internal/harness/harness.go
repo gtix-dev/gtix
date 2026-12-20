@@ -138,10 +138,8 @@ func (e Env) guard(p string, do func(io.Writer) (string, error)) func(io.Writer)
 
 // Found reports whether the harness is installed here.
 func (h Harness) Found(e Env) bool {
-	for _, b := range h.Bins {
-		if e.Look(b) {
-			return true
-		}
+	if slices.ContainsFunc(h.Bins, e.Look) {
+		return true
 	}
 	for _, d := range h.Dirs {
 		if _, err := os.Stat(e.path(d)); err == nil {

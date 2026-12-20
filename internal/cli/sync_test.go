@@ -87,7 +87,7 @@ func TestClaimRefusesATicketClaimedElsewhere(t *testing.T) {
 	}
 	t.Setenv("GTIX_ACTOR", "bob")
 	_, _, err := gtixErr(t, b, "claim", id)
-	if err == nil || !strings.Contains(err.Error(), id+" is in_progress: cannot start it") {
+	if err == nil || !strings.Contains(err.Error(), id+" is in progress: cannot start it") {
 		t.Fatalf("b's claim must be refused: %v", err)
 	}
 	if show, _ := gtix(t, b, "show", id); !strings.Contains(show, "alice") || strings.Contains(show, "bob") {

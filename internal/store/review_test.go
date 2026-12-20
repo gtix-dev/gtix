@@ -375,12 +375,12 @@ func TestIDCollisionWhoseSettlingCommitFails(t *testing.T) {
 
 func TestOversizedTicketsAndOrphanLogs(t *testing.T) {
 	s, _ := freshStore(t)
-	tk, e := newTicket("gt-big", "big")
+	tk, _ := newTicket("gt-big", "big")
 	tk.Description = strings.Repeat("x", maxTicketSize)
 	if err := s.Mutate("big", func() error { return s.Put(tk) }); err == nil {
 		t.Fatal("a ticket the readers refuse was written")
 	}
-	tk, e = newTicket("gt-a", "a")
+	tk, e := newTicket("gt-a", "a")
 	put(t, s, tk, e)
 	os.Remove(s.path("gt-a", ".md"))
 	if err := s.Mutate("log", func() error { return s.Append(e) }); err == nil {

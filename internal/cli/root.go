@@ -55,14 +55,11 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.PersistentFlags().BoolVar(&jsonOut, "json", false, "JSON output")
 	root.PersistentFlags().StringVar(&scopeFlag, "scope", "", "work in this scope instead of the one bound to the branch (- for unscoped tickets)")
 	root.PersistentFlags().BoolVarP(&allScopes, "all", "A", false, "show every ticket: all scopes and unscoped ones")
-	root.AddCommand(initCmd(), syncCmd(), importCmd(), monCmd(), scopeCmd(), agentsCmd())
+	root.AddCommand(initCmd(), syncCmd(), statusCmd(), importCmd(), exportCmd(), monCmd(), mcpCmd(), scopeCmd(), agentsCmd())
 	root.AddCommand(createCmd(), updateCmd(), editCmd(), renameCmd(), depCmd())
 	root.AddCommand(workflowCmds()...)
 	root.AddCommand(deferCmds()...)
 	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd(), linkCmd(), approvableCmd(), searchCmd(), contextCmd())
-	for _, c := range registered {
-		root.AddCommand(c())
-	}
 	return root
 }
 
@@ -184,14 +181,23 @@ func loadView(s *store.Store) (*store.Snapshot, *ticket.Analysis, error) {
 }
 
 func loadAll(s *store.Store) (*store.Snapshot, *ticket.Analysis, error) {
-	sn, err := (&store.Loader{S: s}).Load()
+	sn, err := load(s)
 	if err != nil {
 		return nil, nil, err
+	}
+	return sn, ticket.Analyze(sn.Tickets, sn.LastActivity(), 0, time.Now()), nil
+}
+
+// load reads the store, warning on stderr about the files it could not read.
+func load(s *store.Store) (*store.Snapshot, error) {
+	sn, err := (&store.Loader{S: s}).Load()
+	if err != nil {
+		return nil, err
 	}
 	for _, e := range sn.Errors {
 		fmt.Fprintln(os.Stderr, "gtix: warning:", e)
 	}
-	return sn, ticket.Analyze(sn.Tickets, sn.LastActivity(), 0, time.Now()), nil
+	return sn, nil
 }
 
 func printJSON(v any) error {
@@ -216,7 +222,7 @@ func printList(ts []*ticket.Ticket, v ticket.View) error {
 func splitList(vals []string) []string {
 	var out []string
 	for _, v := range vals {
-		for _, p := range strings.Split(v, ",") {
+		for p := range strings.SplitSeq(v, ",") {
 			if p = strings.TrimSpace(p); p != "" && !slices.Contains(out, p) {
 				out = append(out, p)
 			}

@@ -184,7 +184,7 @@ func installHarnesses(c *cobra.Command, list, via string, user bool) error {
 			hs = append(hs, h)
 		}
 	}
-	for _, k := range strings.Split(list, ",") {
+	for k := range strings.SplitSeq(list, ",") {
 		k = strings.TrimSpace(k)
 		if k == "found" {
 			for _, h := range harness.All() {

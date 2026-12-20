@@ -20,7 +20,7 @@ type transition struct {
 	from       []ticket.Status // allowed current statuses; nil = any but the target
 	to         ticket.Status
 	needReason bool
-	edit       func(t *ticket.Ticket, c *cobra.Command) error // extra field changes
+	edit       func(t *ticket.Ticket, reason string) error // extra field changes
 }
 
 func workflowCmds() []*cobra.Command {
@@ -29,34 +29,37 @@ func workflowCmds() []*cobra.Command {
 		startTransition,
 		{use: "stop", short: "Stop work: in_progress -> open, unassigned",
 			from: []ticket.Status{ticket.InProgress}, to: ticket.Open,
-			edit: func(t *ticket.Ticket, _ *cobra.Command) error { t.Assignee, t.Claim = "", ""; return nil }},
+			edit: func(t *ticket.Ticket, _ string) error { t.Assignee, t.Claim = "", ""; return nil }},
 		{use: "review", short: "Submit for review: in_progress -> in_review",
 			from: []ticket.Status{ticket.InProgress}, to: ticket.InReview},
 		{use: "approve", short: "Approve a reviewed ticket: in_review -> closed (not by its implementer unless --self-review)",
 			from: []ticket.Status{ticket.InReview}, to: ticket.Closed,
-			edit: func(t *ticket.Ticket, _ *cobra.Command) error {
+			edit: func(t *ticket.Ticket, reason string) error {
 				actor := store.Actor()
 				if actor == t.Assignee && !selfReview {
 					return errors.New("you implemented this ticket: ask someone else to review, or pass --self-review with --reason")
+				}
+				if actor == t.Assignee && strings.TrimSpace(reason) == "" {
+					return errors.New("approving your own work needs a reason (--reason or second argument)")
 				}
 				t.Reviewer, t.ClosedAt = actor, now()
 				return nil
 			}},
 		{use: "reject", short: "Reject a reviewed ticket: in_review -> in_progress, back to its implementer",
 			from: []ticket.Status{ticket.InReview}, to: ticket.InProgress, needReason: true,
-			edit: func(t *ticket.Ticket, _ *cobra.Command) error { t.Reviewer = store.Actor(); return nil }},
+			edit: func(t *ticket.Ticket, _ string) error { t.Reviewer = store.Actor(); return nil }},
 		{use: "close", short: "Close without review (duplicates, won't fix, cleanup)",
 			to: ticket.Closed, needReason: true,
-			edit: func(t *ticket.Ticket, _ *cobra.Command) error { t.ClosedAt = now(); return nil }},
+			edit: func(t *ticket.Ticket, _ string) error { t.ClosedAt = now(); return nil }},
 		{use: "reopen", short: "Reopen a closed ticket",
 			from: []ticket.Status{ticket.Closed}, to: ticket.Open,
-			edit: func(t *ticket.Ticket, _ *cobra.Command) error { t.ClosedAt = time.Time{}; return nil }},
+			edit: func(t *ticket.Ticket, _ string) error { t.ClosedAt = time.Time{}; return nil }},
 	}
 	var cmds []*cobra.Command
 	for _, tr := range ts {
 		c := transitionCmd(tr)
 		if tr.use == "approve" {
-			c.Flags().BoolVar(&selfReview, "self-review", false, "allow the implementer to approve (recorded in the log)")
+			c.Flags().BoolVar(&selfReview, "self-review", false, "allow the implementer to approve, with a reason (recorded in the log)")
 		}
 		cmds = append(cmds, c)
 	}
@@ -65,7 +68,7 @@ func workflowCmds() []*cobra.Command {
 
 var startTransition = transition{use: "start", short: "Start work: open -> in_progress, assigned to you on the current branch",
 	from: []ticket.Status{ticket.Open}, to: ticket.InProgress,
-	edit: func(t *ticket.Ticket, _ *cobra.Command) error {
+	edit: func(t *ticket.Ticket, _ string) error {
 		t.Assignee, t.Branch, t.Claim = store.Actor(), store.CodeBranch(), store.NewClaim()
 		return nil
 	}}
@@ -87,7 +90,7 @@ func transitionCmd(tr transition) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			t, err := doTransition(s, args[0], tr, reason, c)
+			t, err := doTransition(s, args[0], tr, reason)
 			if err != nil {
 				return err
 			}
@@ -102,14 +105,14 @@ func transitionCmd(tr transition) *cobra.Command {
 	return c
 }
 
-func doTransition(s *store.Store, id string, tr transition, reason string, c *cobra.Command) (*ticket.Ticket, error) {
+func doTransition(s *store.Store, id string, tr transition, reason string) (*ticket.Ticket, error) {
 	return change(s, id, tr.use, func(t *ticket.Ticket) ([]ticket.Entry, error) {
 		from := t.Status
 		if from == tr.to || (tr.from != nil && !slices.Contains(tr.from, from)) {
-			return nil, fmt.Errorf("%s is %s: cannot %s it", t.ID, from, tr.use)
+			return nil, fmt.Errorf("%s is %s: cannot %s it", t.ID, from.Label(), tr.use)
 		}
 		if tr.edit != nil {
-			if err := tr.edit(t, c); err != nil {
+			if err := tr.edit(t, reason); err != nil {
 				return nil, err
 			}
 		}
@@ -149,7 +152,7 @@ also holds for two agents that act under the same name.`,
 			if err != nil {
 				return err
 			}
-			t, err := doTransition(s, args[0], startTransition, "claimed", c)
+			t, err := doTransition(s, args[0], startTransition, "claimed")
 			if err != nil {
 				return err
 			}

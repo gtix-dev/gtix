@@ -28,6 +28,9 @@ const (
 	Closed     Status = "closed"
 )
 
+// Label is the status as people read it: "in review" for in_review.
+func (s Status) Label() string { return strings.ReplaceAll(string(s), "_", " ") }
+
 // Statuses lists every status in lifecycle order.
 var Statuses = []Status{Open, InProgress, InReview, Closed}
 
@@ -40,8 +43,17 @@ func ParseStatus(s string) (Status, error) {
 	return "", fmt.Errorf("invalid status %q (want one of open, in_progress, in_review, closed)", s)
 }
 
+// Ticket types.
+const (
+	TypeTask    = "task"
+	TypeBug     = "bug"
+	TypeFeature = "feature"
+	TypeEpic    = "epic"
+	TypeChore   = "chore"
+)
+
 // Types lists the accepted ticket types.
-var Types = []string{"task", "bug", "feature", "epic", "chore"}
+var Types = []string{TypeTask, TypeBug, TypeFeature, TypeEpic, TypeChore}
 
 // ValidateType checks a ticket type.
 func ValidateType(t string) error {
@@ -114,12 +126,7 @@ func hasAlias(n *yaml.Node) bool {
 	if n.Kind == yaml.AliasNode {
 		return true
 	}
-	for _, c := range n.Content {
-		if hasAlias(c) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(n.Content, hasAlias)
 }
 
 // unknownKeys returns the key and value nodes of the mapping fm that Ticket has no field for.
@@ -241,6 +248,12 @@ const (
 	KindReview  = "review"
 	KindUpdate  = "update"
 	KindLink    = "link" // Msg: a commit, PR or URL the work is in
+)
+
+// Free-form kinds that gtix writes too, and shows apart from the others.
+const (
+	KindDecision = "decision"
+	KindBlocker  = "blocker"
 )
 
 // Entry is one line of a ticket's append-only log.

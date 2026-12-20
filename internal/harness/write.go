@@ -194,8 +194,8 @@ func skillStep(e Env, dir string) Step {
 func mergeJSON(path string, keys []string, name string, entry any, fresh map[string]any) (string, error) {
 	snippet := func() string {
 		v := any(map[string]any{name: entry})
-		for i := len(keys) - 1; i >= 0; i-- {
-			v = map[string]any{keys[i]: v}
+		for _, key := range slices.Backward(keys) {
+			v = map[string]any{key: v}
 		}
 		b, _ := json.Marshal(v)
 		return string(b)

@@ -132,19 +132,19 @@ func TestCopyKeysFlashWhatTheyCopy(t *testing.T) {
 // With nothing selected (an empty store), the keys that act on a ticket do nothing or say
 // to select one; none of them returns a command.
 func TestActionKeysWithNothingSelected(t *testing.T) {
-	s, _, err := store.Init(t.TempDir())
+	s, _, err := store.InitWith(store.InitOptions{Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ran := 0
 	m := loaded(t, s, Options{Act: func(...string) (string, error) { ran++; return "", nil },
 		Edit: func(string) *exec.Cmd { return exec.Command("true") }}, 160, 40)
-	for _, k := range []rune("yYe") {
+	for _, k := range "yYe" {
 		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.note != "" || m.acting != "" {
 			t.Errorf("%c with nothing selected: cmd %v note %q acting %q", k, cmd, m.note, m.acting)
 		}
 	}
-	for _, k := range []rune("axRCO") {
+	for _, k := range "axRCO" {
 		m.note = ""
 		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.ask != nil || !strings.Contains(m.note, "select a ticket first") {
 			t.Errorf("%c with nothing selected: cmd %v ask %v note %q", k, cmd, m.ask, m.note)
@@ -251,7 +251,7 @@ func TestNewTicketWhileAnActionRuns(t *testing.T) {
 // commit named after them, and the header stops counting them.
 func TestSyncWithoutRemoteCommitsPending(t *testing.T) {
 	isolatedRepo(t)
-	s, _, err := store.Init("")
+	s, _, err := store.InitWith(store.InitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,7 +495,7 @@ func TestSyncWithRemotePushesPending(t *testing.T) {
 	gitIn(t, filepath.Dir(remote), "init", "-q", "--bare", remote)
 	gitIn(t, repo, "remote", "add", "origin", remote)
 	gitIn(t, repo, "push", "-q", "origin", "HEAD")
-	s, _, err := store.Init("")
+	s, _, err := store.InitWith(store.InitOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

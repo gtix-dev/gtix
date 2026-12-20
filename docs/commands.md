@@ -77,7 +77,7 @@ Ids can be abbreviated to any unique prefix or suffix. The reading commands (`li
 
 Lifecycle: `open → in_progress → in_review → closed`, with `reject` back to `in_progress`,
 `stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`. The implementer
-cannot approve their own work unless they say `--self-review`.
+cannot approve their own work unless they say `--self-review` and give a reason.
 
 ## Environment
 

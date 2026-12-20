@@ -70,7 +70,7 @@ func writeBenchStore(b *testing.B, root string, n int) {
 // benchPlainStore is a plain store (no git) of n tickets.
 func benchPlainStore(b *testing.B, n int) *Store {
 	b.Helper()
-	s, _, err := Init(b.TempDir())
+	s, _, err := InitWith(InitOptions{Dir: b.TempDir()})
 	if err != nil {
 		b.Fatal(err)
 	}

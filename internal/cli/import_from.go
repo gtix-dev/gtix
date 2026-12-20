@@ -173,7 +173,7 @@ func ghTicket(is ghIssue, id string) (ImportTicket, error) {
 	t := ticket.Ticket{
 		ID:          id,
 		Title:       strings.TrimSpace(is.Title),
-		Type:        "task",
+		Type:        ticket.TypeTask,
 		Priority:    2, // as create gives it; labels may change it below
 		Created:     is.CreatedAt,
 		Updated:     is.UpdatedAt,
@@ -265,15 +265,15 @@ func labelType(name string) (string, bool) {
 	l := strings.ToLower(stripLabelKey(name, "type", "kind"))
 	switch l {
 	case "bug", "defect":
-		return "bug", true
+		return ticket.TypeBug, true
 	case "feature", "enhancement", "feature request":
-		return "feature", true
+		return ticket.TypeFeature, true
 	case "epic":
-		return "epic", true
+		return ticket.TypeEpic, true
 	case "chore", "maintenance":
-		return "chore", true
+		return ticket.TypeChore, true
 	case "task":
-		return "task", true
+		return ticket.TypeTask, true
 	}
 	return "", false
 }

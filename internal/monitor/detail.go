@@ -25,7 +25,7 @@ var (
 // badge is the status as a coloured block: " IN PROGRESS ".
 func badge(st ticket.Status) string {
 	bg := map[ticket.Status]lipgloss.TerminalColor{ticket.Open: cDim, ticket.InProgress: cWarn, ticket.InReview: cReview, ticket.Closed: cOK}[st]
-	return sBlack.Background(bg).Render(" " + strings.ToUpper(strings.ReplaceAll(string(st), "_", " ")) + " ")
+	return sBlack.Background(bg).Render(" " + strings.ToUpper(st.Label()) + " ")
 }
 
 // idBadge is the ticket id at the top of its page, on a bright background, so the eye finds
@@ -84,7 +84,7 @@ func inline(s string) string {
 func markdown(text string, width int, indent string) []string {
 	var out []string
 	code := false
-	for _, raw := range strings.Split(strings.ReplaceAll(text, "\t", "    "), "\n") {
+	for raw := range strings.SplitSeq(strings.ReplaceAll(text, "\t", "    "), "\n") {
 		l := strings.TrimRight(raw, " ")
 		if strings.HasPrefix(strings.TrimSpace(l), "```") {
 			code = !code
@@ -92,7 +92,7 @@ func markdown(text string, width int, indent string) []string {
 		}
 		switch {
 		case code:
-			for _, c := range strings.Split(ansi.Hardwrap(l, max(width-len(indent)-2, 8), true), "\n") {
+			for c := range strings.SplitSeq(ansi.Hardwrap(l, max(width-len(indent)-2, 8), true), "\n") {
 				out = append(out, indent+sCode.Render("│ "+c))
 			}
 		case l == "":

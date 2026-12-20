@@ -147,7 +147,7 @@ func TestAgentFeedback(t *testing.T) {
 		if !strings.Contains(out, "more lines") || !strings.Contains(out, "--full") {
 			t.Fatalf("no cut:\n%s", out)
 		}
-		for _, l := range strings.Split(out, "\n") {
+		for l := range strings.SplitSeq(out, "\n") {
 			if len(l) > 110 {
 				t.Fatalf("unwrapped line of %d", len(l))
 			}

@@ -14,8 +14,6 @@ import (
 	"gtix.dev/internal/ticket"
 )
 
-func init() { register(exportCmd) }
-
 func exportCmd() *cobra.Command {
 	var format, outPath, project string
 	var closed bool

@@ -142,7 +142,9 @@ func (d *data) ganttPanel(w int) ([]string, []string) {
 	var acts []string
 	from := in.Now
 	for _, s := range in.Schedule {
-		from = minTime(from, s.Start)
+		if s.Start.Before(from) {
+			from = s.Start
+		}
 	}
 	to := in.Finish
 	titleW := 0
@@ -575,11 +577,4 @@ func (m *model) insightsView() string {
 	foot := m.buttonBar(headH+view, []string{"◀ board", "▲", "▼"}, []tea.KeyMsg{runeKey('i'), {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}},
 		fmt.Sprintf("insights · %d-%d/%d · tab: next box · ←→: item · enter or tap: a ticket opens, a person, type or label filters", m.insOff+1, end, len(lines)))
 	return head + "\n" + body + "\n" + foot
-}
-
-func minTime(a, b time.Time) time.Time {
-	if a.Before(b) {
-		return a
-	}
-	return b
 }

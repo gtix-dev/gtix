@@ -10,7 +10,7 @@ import (
 // #label, type:x, p0..p4, or text in its id, title, labels, assignee, branch or type.
 func Match(t *Ticket, filter string) bool {
 	hay := strings.ToLower(t.ID + " " + t.Title + " " + strings.Join(t.Labels, " ") + " " + t.Assignee + " " + t.Branch + " " + t.Type)
-	for _, w := range strings.Fields(strings.ToLower(filter)) {
+	for w := range strings.FieldsSeq(strings.ToLower(filter)) {
 		if ok, special := matchSpecial(t, w); special {
 			if !ok {
 				return false

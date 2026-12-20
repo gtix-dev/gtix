@@ -23,11 +23,14 @@ type Epic struct {
 }
 
 // Pct is the share of closed descendants, 0..100.
-func (e Epic) Pct() int {
-	if e.Total == 0 {
+func (e Epic) Pct() int { return Percent(e.Closed, e.Total) }
+
+// Percent is part's share of total, 0..100, rounded down; 0 when total is 0.
+func Percent(part, total int) int {
+	if total == 0 {
 		return 0
 	}
-	return e.Closed * 100 / e.Total
+	return part * 100 / total
 }
 
 // Analysis is everything the CLI queries and the monitor derive from a set of tickets.
@@ -147,7 +150,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 		case t.Status == Closed:
 		case len(by) > 0:
 			a.Blocked = append(a.Blocked, Blocked{T: t, By: by})
-		case t.Status == Open && t.Type != "epic":
+		case t.Status == Open && t.Type != TypeEpic:
 			a.Ready = append(a.Ready, t)
 		}
 		switch t.Status {
@@ -205,7 +208,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 
 	a.sorted, a.unresolved = sorted, unresolved
 	var cycles []string
-	a.Critical, cycles = criticalPath(sorted, a.ByID, unresolved, nil, a.Wanted)
+	a.Critical, cycles = criticalPath(sorted, a.ByID, unresolved, a.Wanted)
 	for _, w := range cycles {
 		a.warn(a.cycleIssue(w))
 	}
@@ -213,9 +216,12 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	return a
 }
 
+// LabelDeferred is the label gtix defer puts on a ticket.
+const LabelDeferred = "deferred"
+
 // laterLabels put a ticket off: ready ranks it after the work that is wanted now. A label
 // that ends in "-later" counts too (search-later).
-var laterLabels = []string{"deferred", "optional", "later", "someday", "icebox", "wontfix", "parked"}
+var laterLabels = []string{LabelDeferred, "optional", "later", "someday", "icebox", "wontfix", "parked"}
 
 // IsLater reports whether a ticket itself carries a "not now" label.
 func IsLater(t *Ticket) bool {
@@ -307,7 +313,7 @@ func (a *Analysis) rank(sorted []*Ticket, dependents map[string][]string) {
 			case d == nil || d.Status == Closed:
 			case a.Later[d.ID]:
 				what := ""
-				if d.Type == "epic" {
+				if d.Type == TypeEpic {
 					what = "the epic "
 				}
 				a.warn(Issue{Kind: IssueWaitsOnLater, Tickets: []string{t.ID, d.ID},
@@ -363,7 +369,7 @@ func countReach(id string, edges map[string][]string) int {
 // criticalPath finds the longest chain of unresolved tickets linked by deps, ending at a
 // ticket for which last is true (any ticket when last is nil). A chain of one ticket is not a
 // path, so the result is empty when no unresolved ticket waits on another.
-func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string) bool, warnings []string, last func(*Ticket) bool) ([]*Ticket, []string) {
+func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string) bool, last func(*Ticket) bool) (chain []*Ticket, warnings []string) {
 	const visiting = -1
 	depth := map[string]int{}
 	next := map[string]string{}
@@ -410,7 +416,6 @@ func criticalPath(ts []*Ticket, byID map[string]*Ticket, unresolved func(string)
 	if head == nil || depth[head.ID] < 2 {
 		return nil, warnings
 	}
-	var chain []*Ticket
 	seen := map[string]bool{}
 	for id := head.ID; id != "" && !seen[id]; id = next[id] {
 		seen[id] = true
@@ -429,7 +434,7 @@ func epics(ts []*Ticket, byID map[string]*Ticket) []Epic {
 	}
 	var out []Epic
 	for _, t := range ts {
-		if t.Status == Closed || (t.Type != "epic" && len(children[t.ID]) == 0) {
+		if t.Status == Closed || (t.Type != TypeEpic && len(children[t.ID]) == 0) {
 			continue
 		}
 		e := Epic{T: t}

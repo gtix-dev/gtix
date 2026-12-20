@@ -187,6 +187,9 @@ func TestUnknownFrontmatterKeysSurviveARewrite(t *testing.T) {
 	}
 	tk.Title = "estimate" // a value that reads like the unknown key must not hide it
 	out, err := tk.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !strings.Contains(string(out), "estimate: 3") {
 		t.Fatalf("a title equal to an unknown key dropped it:\n%s", out)
 	}

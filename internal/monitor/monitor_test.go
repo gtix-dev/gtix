@@ -21,7 +21,7 @@ import (
 
 func fixture(t *testing.T) *store.Store {
 	t.Helper()
-	s, _, err := store.Init(t.TempDir())
+	s, _, err := store.InitWith(store.InitOptions{Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,8 +131,8 @@ func TestModelNavigatesFiltersAndOpensDetail(t *testing.T) {
 func at(t *testing.T, view, text string) (x, y int) {
 	t.Helper()
 	for y, l := range strings.Split(ansi.Strip(view), "\n") {
-		if i := strings.Index(l, text); i >= 0 {
-			return lipgloss.Width(l[:i]), y
+		if before, _, ok := strings.Cut(l, text); ok {
+			return lipgloss.Width(before), y
 		}
 	}
 	t.Fatalf("%q not on screen:\n%s", text, ansi.Strip(view))
@@ -454,7 +454,7 @@ func TestInsightsPageFitsAndIsReachable(t *testing.T) {
 }
 
 func TestInsightsHandleEmptyStoresTinyScreensTouchAndHelp(t *testing.T) {
-	empty, _, err := store.Init(t.TempDir())
+	empty, _, err := store.InitWith(store.InitOptions{Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -594,7 +594,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 }
 
 func TestForecastFitsLongIDs(t *testing.T) {
-	s, _, err := store.Init(t.TempDir())
+	s, _, err := store.InitWith(store.InitOptions{Dir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -707,7 +707,7 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 400, Height: 40}) // the header names the temp dir: long on macOS
 	f2 := "f2"
 	m.pickScope(&f2)
-	header := strings.SplitN(ansi.Strip(m.View()), "\n", 2)[0]
+	header, _, _ := strings.Cut(ansi.Strip(m.View()), "\n")
 	if !strings.Contains(header, "◇ f2 · 2 of 8 · viewing, branch: all tickets") || strings.Contains(header, "(unscoped)") {
 		t.Fatalf("header: %s", header)
 	}

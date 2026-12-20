@@ -6,7 +6,7 @@ gtix is made for AI agents as much as for people: `next`, `ready`, `claim`, `han
 `--json` everywhere, instructions for `AGENTS.md` / `CLAUDE.md`, an MCP server, and one
 command that connects the agent harnesses on your machine (Claude Code, Codex CLI, VS Code,
 OpenCode, MiniMax Code, …). The implementer cannot approve their own work unless they say
-`--self-review`.
+`--self-review` and give a reason.
 
 ## Instructions for AGENTS.md
 

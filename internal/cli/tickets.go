@@ -196,8 +196,7 @@ func (f *fields) readStdinOnce(c *cobra.Command) error {
 			if err != nil {
 				return err
 			}
-			if strings.HasSuffix(x.flag, "-file") { // the text itself now
-				name := strings.TrimSuffix(x.flag, "-file")
+			if name, ok := strings.CutSuffix(x.flag, "-file"); ok { // the text itself now
 				c.Flags().Set(name, d)
 				*x.val = ""
 				c.Flags().Lookup(x.flag).Changed = false
@@ -253,7 +252,7 @@ func createCmd() *cobra.Command {
 				return err
 			}
 			ts := now()
-			t := &ticket.Ticket{ID: id, Title: args[0], Status: ticket.Open, Type: "task", Priority: 2,
+			t := &ticket.Ticket{ID: id, Title: args[0], Status: ticket.Open, Type: ticket.TypeTask, Priority: 2,
 				Branch: store.CodeBranch(), Created: ts, Updated: ts}
 			if _, err := f.apply(s, c, t); err != nil {
 				return err
@@ -332,7 +331,7 @@ one commit; if it fails for any of them, none is changed. --log adds the same lo
 				}
 				es := []ticket.Entry{entry(t.ID, ticket.KindUpdate, "changed "+strings.Join(changed, ", "))}
 				if note != "" {
-					es = append(es, entry(t.ID, "decision", note))
+					es = append(es, entry(t.ID, ticket.KindDecision, note))
 				}
 				return es, nil
 			})
@@ -410,7 +409,6 @@ func editCmd() *cobra.Command {
 			}
 			after, err := ticket.Parse(edited)
 			if err != nil {
-				keep = true
 				return fmt.Errorf("edited ticket is invalid, nothing saved, your edit is in %s: %w", tmp.Name(), err)
 			}
 			if after.ID != id {
@@ -419,16 +417,16 @@ func editCmd() *cobra.Command {
 			if _, err := ticket.ParseStatus(string(after.Status)); err != nil {
 				return saved(err)
 			}
+			errRaced := errors.New("changed while you were editing")
 			_, err = change(s, id, "edit", func(t *ticket.Ticket) ([]ticket.Entry, error) {
 				if !t.Updated.Equal(before.Updated) {
-					keep = true
-					return nil, fmt.Errorf("%s changed while you were editing; nothing saved, your edit is in %s", id, tmp.Name())
+					return nil, errRaced
 				}
 				*t = *after
 				return []ticket.Entry{entry(id, ticket.KindUpdate, "edited")}, nil
 			})
-			if err != nil && strings.Contains(err.Error(), "your edit is in") {
-				return err
+			if errors.Is(err, errRaced) {
+				return fmt.Errorf("%s %w; nothing saved, your edit is in %s", id, err, tmp.Name())
 			}
 			return saved(err)
 		},
@@ -571,10 +569,10 @@ it out. undefer takes it up again. A note in the log alone does not put work off
 				return errors.New("defer needs a reason (--reason): it is what the next reader needs")
 			}
 			return relabel(args, "defer", func(t *ticket.Ticket) []ticket.Entry {
-				if !slices.Contains(t.Labels, "deferred") {
-					t.Labels = append(t.Labels, "deferred")
+				if !slices.Contains(t.Labels, ticket.LabelDeferred) {
+					t.Labels = append(t.Labels, ticket.LabelDeferred)
 				}
-				return []ticket.Entry{entry(t.ID, "decision", "deferred: "+reason)}
+				return []ticket.Entry{entry(t.ID, ticket.KindDecision, "deferred: "+reason)}
 			})
 		},
 	}
@@ -587,7 +585,7 @@ it out. undefer takes it up again. A note in the log alone does not put work off
 		RunE: func(c *cobra.Command, args []string) error {
 			return relabel(args, "undefer", func(t *ticket.Ticket) []ticket.Entry {
 				t.Labels = slices.DeleteFunc(t.Labels, func(l string) bool { return ticket.IsLater(&ticket.Ticket{Labels: []string{l}}) })
-				return []ticket.Entry{entry(t.ID, "decision", strings.TrimSpace("taken up again: "+why))}
+				return []ticket.Entry{entry(t.ID, ticket.KindDecision, strings.TrimSpace("taken up again: "+why))}
 			})
 		},
 	}

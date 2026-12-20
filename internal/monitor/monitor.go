@@ -638,9 +638,9 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		case "?":
 			m.help = true
 		case "tab", "shift+tab":
-			m.insightsBox(map[bool]int{true: 1, false: -1}[key == "tab"])
+			m.insightsBox(sign(key == "tab"))
 		case "l", "h", "right", "left", "n", "p":
-			m.insightsStep(map[bool]int{true: 1, false: -1}[key == "l" || key == "right" || key == "n"])
+			m.insightsStep(sign(key == "l" || key == "right" || key == "n"))
 		case "enter":
 			if m.insSel >= 0 && m.insSel < len(m.insAll) {
 				m.insightsAct(m.insAll[m.insSel].act)
@@ -1044,4 +1044,12 @@ func (m *model) box(p panel, w, h int) string {
 		sel = -1
 	}
 	return box(p, w, h, sel, off, focused)
+}
+
+// sign is 1 for forward, -1 for back.
+func sign(forward bool) int {
+	if forward {
+		return 1
+	}
+	return -1
 }

@@ -43,7 +43,7 @@ func addTicket(t *testing.T, s *Store, id, title string) {
 func refsMatching(t *testing.T, dir, part string) []string {
 	t.Helper()
 	var got []string
-	for _, r := range strings.Fields(out(t, dir, "for-each-ref", "--format=%(refname)")) {
+	for r := range strings.FieldsSeq(out(t, dir, "for-each-ref", "--format=%(refname)")) {
 		if strings.Contains(r, part) {
 			got = append(got, r)
 		}

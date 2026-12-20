@@ -169,7 +169,7 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 		}
 		cut := false
 		for _, e := range shown {
-			head := fmt.Sprintf("%4s ago  %-10s %-8s ", ticket.Age(time.Since(e.TS)), clip(e.Actor, 10), e.Kind)
+			head := entryHead(e, time.Now())
 			lines := wrap(EntryMsg(e), max(30, width-2-len([]rune(head))))
 			if !o.Full && len(lines) > entryLines {
 				lines = append(lines[:entryLines-1], fmt.Sprintf("… %d more lines", len(lines)-entryLines+1))
@@ -205,9 +205,9 @@ func Links(log []ticket.Entry) []string {
 // wrap breaks text into lines of at most n runes, at spaces where it can.
 func wrap(s string, n int) []string {
 	var out []string
-	for _, para := range strings.Split(s, "\n") {
+	for para := range strings.SplitSeq(s, "\n") {
 		line := ""
-		for _, word := range strings.Fields(para) {
+		for word := range strings.FieldsSeq(para) {
 			for len([]rune(word)) > n { // a word longer than the line
 				if line != "" {
 					out, line = append(out, line), ""
@@ -256,13 +256,10 @@ func EntryMsg(e ticket.Entry) string {
 	return strings.Join(strings.Fields(msg), " ")
 }
 
-// EntryLine renders a log entry on one line; msgMax > 0 truncates the message.
-func EntryLine(e ticket.Entry, now time.Time, msgMax int) string {
-	msg := EntryMsg(e)
-	if msgMax > 0 && len([]rune(msg)) > msgMax {
-		msg = string([]rune(msg)[:msgMax-1]) + "…"
-	}
-	return fmt.Sprintf("%4s ago  %-10s %-8s %s", ticket.Age(now.Sub(e.TS)), clip(e.Actor, 10), e.Kind, msg)
+// entryHead is what precedes a log entry's message: its age, the actor in ten columns and
+// the kind in eight.
+func entryHead(e ticket.Entry, now time.Time) string {
+	return fmt.Sprintf("%4s ago  %-10s %-8s ", ticket.Age(now.Sub(e.TS)), clip(e.Actor, 10), e.Kind)
 }
 
 func clip(s string, n int) string {
@@ -305,7 +302,7 @@ func ScopeTag(t *ticket.Ticket, v ticket.View) string {
 func Line(t *ticket.Ticket) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s [%s] %s", t.PriorityLabel(), t.ID, t.Status, t.Title)
-	if t.Type != "task" {
+	if t.Type != ticket.TypeTask {
 		fmt.Fprintf(&b, "  (%s)", t.Type)
 	}
 	if t.Assignee != "" {

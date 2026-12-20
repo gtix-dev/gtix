@@ -194,3 +194,25 @@ func TestAgentsWritesAndUpdatesItsSection(t *testing.T) {
 		t.Fatal("files without --write must be refused")
 	}
 }
+
+func TestSelfReviewNeedsAReason(t *testing.T) {
+	t.Setenv("GTIX_SCOPE", "")
+	t.Setenv("GTIX_ACTOR", "me")
+	store := t.TempDir()
+	t.Setenv("GTIX_DIR", store)
+	dir := t.TempDir()
+	gtix(t, dir, "init", "--dir", store)
+	id := strings.TrimSpace(first(gtix(t, dir, "create", "Mine")))
+	gtix(t, dir, "start", id)
+	gtix(t, dir, "review", id)
+	if _, _, err := gtixErr(t, dir, "approve", id); err == nil || !strings.Contains(err.Error(), "you implemented this ticket") {
+		t.Fatalf("approving your own work must be refused: %v", err)
+	}
+	if _, _, err := gtixErr(t, dir, "approve", "--self-review", id); err == nil || !strings.Contains(err.Error(), "needs a reason") {
+		t.Fatalf("a self-review without a reason must be refused: %v", err)
+	}
+	gtix(t, dir, "approve", "--self-review", "--reason", "solo project", id)
+	if show, _ := gtix(t, dir, "show", id); !strings.Contains(show, "self-review: solo project") {
+		t.Errorf("the self-review is not logged with its reason:\n%s", show)
+	}
+}

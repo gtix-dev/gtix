@@ -15,7 +15,7 @@ import (
 // in review, with recent activity so the activity and insights panels have content.
 func benchStore(b *testing.B, n int) *store.Store {
 	b.Helper()
-	s, _, err := store.Init(b.TempDir())
+	s, _, err := store.InitWith(store.InitOptions{Dir: b.TempDir()})
 	if err != nil {
 		b.Fatal(err)
 	}

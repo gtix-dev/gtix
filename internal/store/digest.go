@@ -197,7 +197,7 @@ func parseTicketDiff(out string) ([]string, map[string][]string) {
 	seen := map[string]bool{}
 	plus, minus := map[string][]string{}, map[string]map[string]bool{}
 	file := ""
-	for _, l := range strings.Split(out, "\n") {
+	for l := range strings.SplitSeq(out, "\n") {
 		switch {
 		case strings.HasPrefix(l, "diff --git "):
 			f := strings.Fields(l)
@@ -290,7 +290,7 @@ func (s *Store) lastAuthor(base, tip, id string) string {
 }
 
 // notable are the free-form log kinds worth a line in the digest.
-var notable = map[string]string{"blocker": ChangeBlocker, "decision": ChangeDecision}
+var notable = map[string]string{ticket.KindBlocker: ChangeBlocker, ticket.KindDecision: ChangeDecision}
 
 // digestTicket turns what the remote did to one ticket into changes: old is the ticket where
 // the branches diverged (nil if it is new), cur the fetched one (nil if it went away), added
@@ -351,7 +351,7 @@ func digestTicket(old, cur *ticket.Ticket, added []ticket.Entry, me string) []Ch
 		}
 		c := add(ChangeNew, actor, text)
 		if cur.Status != ticket.Open {
-			c.Text += ", " + strings.ReplaceAll(string(cur.Status), "_", " ")
+			c.Text += ", " + cur.Status.Label()
 		}
 		if waitsForReviewer(cur, actor, me) {
 			c.Kind, c.ForMe = ChangeNeedReview, true

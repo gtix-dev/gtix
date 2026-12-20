@@ -2,6 +2,8 @@ package cli
 
 import (
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -41,10 +43,11 @@ run it before ending a session, and write the handoff it asks for.`,
 			if err != nil {
 				return err
 			}
-			sn, err := (&store.Loader{S: s}).Load()
+			sn, err := load(s)
 			if err != nil {
 				return err
 			}
+			// the stale window of check, whose issues this counts
 			full := ticket.Analyze(sn.Tickets, sn.LastActivity(), 72*time.Hour, time.Now())
 			a := full.In(v)
 			me := store.Actor()
@@ -57,8 +60,8 @@ run it before ending a session, and write the handoff it asks for.`,
 				m := mine{JSON: t.JSON(), Commits: -1}
 				log := sn.Logs[t.ID]
 				m.LastHandoff = render.LastHandoff(log)
-				for i := len(log) - 1; i >= 0; i-- {
-					if e := log[i]; e.Kind == ticket.KindStatus && e.To == ticket.InProgress && e.From == ticket.Open {
+				for _, e := range slices.Backward(log) {
+					if e.Kind == ticket.KindStatus && e.To == ticket.InProgress && e.From == ticket.Open {
 						if e.Commit != "" {
 							m.StartedAt, m.Commits = e.Commit, store.CommitsSince(e.Commit)
 						}
@@ -102,7 +105,7 @@ run it before ending a session, and write the handoff it asks for.`,
 					Review []ticket.JSON `json:"to_review"`
 					Next   []ticket.JSON `json:"next"`
 					Issues int           `json:"issues"`
-				}{me, store.CodeBranch(), info.Name, work, js(review), js(next), len(a.Issues)}); err != nil {
+				}{me, store.CodeBranch(), info.Name, work, js(review), js(next), len(a.Issues) + len(sn.Errors)}); err != nil {
 					return err
 				}
 			} else if !checkHandoff {
@@ -134,7 +137,7 @@ run it before ending a session, and write the handoff it asks for.`,
 					if w.HandoffDue {
 						notes = append(notes, "handoff due")
 					}
-					fmt.Printf("    %s · gtix show %s\n", joinDot(notes), t.ID)
+					fmt.Printf("    %s · gtix show %s\n", strings.Join(notes, " · "), t.ID)
 				}
 				fmt.Printf("\nIn review, ready for you to approve (%d):\n", len(review))
 				for _, t := range review {
@@ -144,7 +147,7 @@ run it before ending a session, and write the handoff it asks for.`,
 				for _, t := range next {
 					fmt.Println("  " + render.Line(t))
 				}
-				if n := len(a.Issues); n > 0 {
+				if n := len(a.Issues) + len(sn.Errors); n > 0 {
 					fmt.Printf("\n%d issue(s) to look at: gtix check\n", n)
 				}
 			}
@@ -174,8 +177,8 @@ run it before ending a session, and write the handoff it asks for.`,
 // handoffDue reports whether actor worked on a ticket after its last handoff: any entry of
 // theirs but the one that started it.
 func handoffDue(log []ticket.Entry, actor string) bool {
-	for i := len(log) - 1; i >= 0; i-- {
-		e := log[i]
+	for _, e := range slices.Backward(log) {
+
 		switch {
 		case e.Kind == ticket.KindHandoff:
 			return false
@@ -187,15 +190,4 @@ func handoffDue(log []ticket.Entry, actor string) bool {
 		}
 	}
 	return false
-}
-
-func joinDot(xs []string) string {
-	out := ""
-	for i, x := range xs {
-		if i > 0 {
-			out += " · "
-		}
-		out += x
-	}
-	return out
 }

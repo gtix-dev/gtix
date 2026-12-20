@@ -384,14 +384,9 @@ func checkGit() error {
 // Setup is what a repository already says about its tickets, for the init wizard: it asks
 // only what is not decided yet, and offers what exists as the default.
 type Setup struct {
-	Top      string   // the code repository's top directory; "" outside one
-	Store    bool     // a store is set up in this clone
-	Pinned   Settings // what init saved to this clone's git config
-	File     Settings // what .gtix says
-	HasFile  bool
-	Origin   string   // origin's URL; "" without one
-	Branches []string // ticket branches (gtix, gtix.dev) this clone or origin has
-	Where    string   // where init would keep the tickets, as decided so far; "" when nothing decides it
+	Top   string // the code repository's top directory; "" outside one
+	Store bool   // a store is set up in this clone
+	Where string // where init would keep the tickets, as decided so far; "" when nothing decides it
 }
 
 // Decided reports whether init has nothing to ask about where the tickets live.
@@ -408,37 +403,44 @@ func Inspect() Setup {
 	if p.dir != "" { // decided, as for every command
 		s.Where = "in the directory " + ticket.Clean(p.dir, false) + " (" + p.from + ")"
 		s.Store = exists(filepath.Join(p.dir, "tickets"))
+		return s
 	}
 	if p.top == "" {
 		return s
 	}
-	common, top := p.common, p.top
-	s.Pinned = pinned(top)
-	s.File, s.HasFile = fileSettings(top)
-	if hasRemote(top) {
-		out, _ := git(top, "remote", "get-url", Remote)
-		s.Origin = strings.TrimSpace(out)
-	}
-	for _, b := range []string{DefaultBranch, LegacyBranch} {
-		if _, err := git(top, "show-ref", "--verify", "-q", "refs/heads/"+b); err == nil || (s.Origin != "" && remoteBranchExists(top, b)) {
-			s.Branches = append(s.Branches, b)
-		}
-	}
-	root := storeDir(common)
-	env := envSettings()
-	switch { // in the order init follows them
-	case p.dir != "":
-	case exists(filepath.Join(root, "tickets")):
+	top, root := p.top, storeDir(p.common)
+	// in the order init follows them; each step asks git only when the ones before decide nothing
+	if exists(filepath.Join(root, "tickets")) {
 		s.Store = true
 		s.Where = "on the " + openAt(root, top).Where()
-	case env.Repo != "" || env.Branch != "":
+		return s
+	}
+	if env := envSettings(); env.Repo != "" || env.Branch != "" {
 		s.Where = "on the " + describeWhere(env.Repo, env.Branch) + " (GTIX_REPO/GTIX_BRANCH)"
-	case s.Pinned.Repo != "" || s.Pinned.Branch != "":
-		s.Where = "on the " + describeWhere(s.Pinned.Repo, s.Pinned.Branch)
-	case s.HasFile:
-		s.Where = "on the " + describeWhere(s.File.Repo, s.File.Branch) + " (" + SettingsFile + ")"
-	case len(s.Branches) > 0:
-		s.Where = "on the " + describeWhere("", s.Branches[0])
+		return s
+	}
+	if pin := pinned(top); pin.Repo != "" || pin.Branch != "" {
+		s.Where = "on the " + describeWhere(pin.Repo, pin.Branch)
+		return s
+	}
+	if f, ok := fileSettings(top); ok {
+		s.Where = "on the " + describeWhere(f.Repo, f.Branch) + " (" + SettingsFile + ")"
+		return s
+	}
+	if b := existingTicketBranch(top); b != "" {
+		s.Where = "on the " + describeWhere("", b)
 	}
 	return s
+}
+
+// existingTicketBranch is the first ticket branch (gtix, then gtix.dev) this clone or its origin
+// has; "" with neither.
+func existingTicketBranch(top string) string {
+	remote := hasRemote(top)
+	for _, b := range []string{DefaultBranch, LegacyBranch} {
+		if _, err := git(top, "show-ref", "--verify", "-q", "refs/heads/"+b); err == nil || (remote && remoteBranchExists(top, b)) {
+			return b
+		}
+	}
+	return ""
 }

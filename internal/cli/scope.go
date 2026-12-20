@@ -44,12 +44,15 @@ shown with their scope (◇name). -A/--all shows every ticket, unscoped ones inc
 					return err
 				}
 				if info.Branch == "" {
-					info.Branch, _ = codeBranchName()
+					if b := store.CodeBranch(); b != "HEAD" {
+						info.Branch = b
+					}
 				}
 				name := ""
 				if !clear {
-					if name = args[0]; ticket.ValidateScope(name) != nil {
-						return ticket.ValidateScope(name)
+					name = args[0]
+					if err := ticket.ValidateScope(name); err != nil {
+						return err
 					}
 				}
 				if err := store.BindScope(info.Branch, name); err != nil {
@@ -141,12 +144,4 @@ func describe(info store.ScopeInfo) string {
 		return "detached HEAD"
 	}
 	return info.How
-}
-
-func codeBranchName() (string, error) {
-	b := store.CodeBranch()
-	if b == "" || b == "HEAD" {
-		return "", fmt.Errorf("not on a branch")
-	}
-	return b, nil
 }
