@@ -523,7 +523,7 @@ func TestSyncWithRemotePushesPending(t *testing.T) {
 	if strings.Contains(v, "✎") || !strings.Contains(v, "pushed") || m.d.syncedAt.IsZero() {
 		t.Fatalf("after s: %s", v)
 	}
-	if got := gitIn(t, remote, "log", "-1", "--format=%s", store.Branch); got != "create gt-1" {
+	if got := gitIn(t, remote, "log", "-1", "--format=%s", store.DefaultBranch); got != "create gt-1" {
 		t.Fatalf("remote has %q", got)
 	}
 }

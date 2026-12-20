@@ -160,7 +160,7 @@ func TestAgentFeedback(t *testing.T) {
 
 func commits(t *testing.T, dir string) int {
 	t.Helper()
-	out, err := exec.Command("git", "-C", dir, "rev-list", "--count", "gtix.dev").Output()
+	out, err := exec.Command("git", "-C", dir, "rev-list", "--count", "gtix").Output()
 	if err != nil {
 		t.Fatal(err)
 	}

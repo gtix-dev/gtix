@@ -2,3 +2,4 @@ bin/
 *.test
 __pycache__/
 .cover/
+dist/

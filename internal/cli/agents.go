@@ -3,9 +3,12 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"gtix.dev/internal/harness"
+	"gtix.dev/internal/safepath"
 	"gtix.dev/internal/store"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -16,12 +19,12 @@ import (
 const (
 	agentsStart   = "<!-- gtix-agent-instructions:start -->"
 	agentsEnd     = "<!-- gtix-agent-instructions:end -->"
-	agentsVersion = "<!-- gtix-agent-instructions:version=5 -->"
+	agentsVersion = "<!-- gtix-agent-instructions:version=6 -->"
 )
 
 const agentsText = `## Working with gtix
 
-gtix keeps tickets and their history in git (the ` + "`gtix.dev`" + ` branch), so task context survives
+gtix keeps tickets and their history in git (on a branch of their own), so task context survives
 across agent sessions and clones. At the start of a new context, run ` + "`gtix sync`" + ` and then
 ` + "`gtix context`" + `: your work in progress with its last handoff, what awaits your review, and what is
 next (` + "`gtix next`" + ` is the best ticket to take). ` + "`gtix show <id>`" + ` gives a ticket with its
@@ -55,7 +58,8 @@ func agentsBlock() string {
 }
 
 func agentsCmd() *cobra.Command {
-	var write bool
+	var write, user bool
+	var install, via string
 	c := &cobra.Command{
 		Use:   "agents [file...]",
 		Short: "Print the instructions for AI agents, or write them into AGENTS.md / CLAUDE.md",
@@ -63,8 +67,28 @@ func agentsCmd() *cobra.Command {
 
 --write puts it into the files given, by default AGENTS.md (created if missing) and CLAUDE.md
 (when it exists), between markers, so a later --write updates it in place and the rest of the
-file stays as it is.`,
+file stays as it is.
+
+--install connects agent harnesses to gtix without questions (gtix init asks the first
+time): ` + harness.Keys() + `, or "found" for those on
+this machine. --via mcp adds an MCP server entry, --via skill a SKILL.md that tells the agent
+to run gtix, --via both does both (pi has no MCP: always a skill). For this project by
+default (files in the repository: commit them); --user for every project on this machine,
+through each harness's own command (claude mcp add, codex mcp add, ...) where it has one.
+An entry gtix finds already is left as it is. A harness is one file in internal/harness.`,
+		Example: `  gtix agents --write
+  gtix agents --install claude,codex
+  gtix agents --install found --via skill --user`,
 		RunE: func(c *cobra.Command, args []string) error {
+			if install != "" {
+				if write || len(args) > 0 {
+					return errors.New("--install goes alone")
+				}
+				return installHarnesses(c, install, via, user)
+			}
+			if user || c.Flags().Changed("via") {
+				return errors.New("--user and --via go with --install")
+			}
 			if !write {
 				if len(args) > 0 {
 					return errors.New("files go with --write")
@@ -94,11 +118,23 @@ file stays as it is.`,
 		},
 	}
 	c.Flags().BoolVarP(&write, "write", "w", false, "write the section into the files")
+	c.Flags().StringVar(&install, "install", "", "connect these agent harnesses (comma-separated, or found)")
+	c.Flags().StringVar(&via, "via", harness.ViaMCP, "how: mcp, skill or both")
+	c.Flags().BoolVar(&user, "user", false, "for you, in every project on this machine, instead of this project")
 	return c
 }
 
 // writeAgents puts the gtix block into a file and says what it did.
 func writeAgents(path string) (string, error) {
+	if top, err := store.CodeRoot(); err == nil { // in a repository somebody else wrote, AGENTS.md may point anywhere
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return "", err
+		}
+		if err := safepath.Confined(top, abs); err != nil {
+			return "", err
+		}
+	}
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return "", err
@@ -128,4 +164,51 @@ func writeAgents(path string) (string, error) {
 		return "", err
 	}
 	return how, os.WriteFile(path, []byte(out), mode)
+}
+
+func installHarnesses(c *cobra.Command, list, via string, user bool) error {
+	if !slices.Contains([]string{harness.ViaMCP, harness.ViaSkill, harness.ViaBoth}, via) {
+		return fmt.Errorf("--via %q: mcp, skill or both", via)
+	}
+	top, err := store.CodeRoot()
+	if err != nil {
+		if !user {
+			return errors.New("not in a git repository: --user installs for every project instead")
+		}
+		top = ""
+	}
+	e := installEnv(top)
+	var hs []harness.Harness
+	add := func(h harness.Harness) {
+		if !slices.ContainsFunc(hs, func(x harness.Harness) bool { return x.Key == h.Key }) {
+			hs = append(hs, h)
+		}
+	}
+	for _, k := range strings.Split(list, ",") {
+		k = strings.TrimSpace(k)
+		if k == "found" {
+			for _, h := range harness.All() {
+				if h.Found(e) {
+					add(h)
+				}
+			}
+			continue
+		}
+		h, ok := harness.ByKey(k)
+		if !ok {
+			return fmt.Errorf("unknown harness %q: %s", k, harness.Keys())
+		}
+		add(h)
+	}
+	if len(hs) == 0 {
+		return errors.New("no agent harness found on this machine: name them")
+	}
+	for _, h := range harness.Unserved(e, hs, user, via) {
+		fmt.Fprintf(c.ErrOrStderr(), "gtix: %s: nothing to add with --via %s %s; try another --via or --user\n", h.Name, via, map[bool]string{true: "for you", false: "for this project"}[user])
+	}
+	steps := harness.Steps(e, hs, user, via)
+	if len(steps) == 0 {
+		return errors.New("nothing was installed")
+	}
+	return harness.Run(c.OutOrStdout(), steps)
 }

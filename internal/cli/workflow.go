@@ -144,7 +144,9 @@ also holds for two agents that act under the same name.`,
 			if err != nil {
 				return err
 			}
-			if _, err := s.Sync(); err != nil {
+			res, err := s.Sync()
+			noteDigest(res) // what came in would otherwise never be shown
+			if err != nil {
 				return err
 			}
 			t, err := doTransition(s, args[0], startTransition, "claimed", c)

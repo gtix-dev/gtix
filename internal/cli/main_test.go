@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestMain lets the test binary stand in for gtix.dev: the terminal tests run it as the
+// TestMain lets the test binary stand in for gtix: the terminal tests run it as the
 // program, and the monitor runs its actions as os.Executable(), which in a test is this
 // binary. Under `make cover`, GTIX_COVERDIR names where such a run writes what it ran (a
 // binary built with -cover writes it at exit to GOCOVERDIR), so it counts in the coverage.

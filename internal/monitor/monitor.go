@@ -150,7 +150,7 @@ func Run(s *store.Store, o Options) error {
 
 type (
 	tickMsg     time.Time
-	syncTickMsg time.Time
+	syncTickMsg int // the timer's generation: only the newest one syncs
 	syncDoneMsg struct {
 		res       store.SyncResult
 		err       error
@@ -182,6 +182,11 @@ type model struct {
 	pop    *popup // a message over the screen until a key or a tap closes it
 	note   string // short confirmation shown in the footer for a few seconds
 	noteAt time.Time
+
+	syncGen int // generation of the periodic sync timer
+
+	// news is what the syncs since the last s brought for the user, newsAll the rest
+	news, newsAll []store.Change
 
 	detail    string // ticket id shown full screen, "" for the dashboard
 	detailOff int
@@ -347,6 +352,38 @@ func (m *model) syncNow(asked bool) tea.Cmd {
 	}
 }
 
+// newsMax caps what the monitor keeps of the syncs since the last s.
+const newsMax = 100
+
+// addNews keeps what a sync brought until the user presses s.
+func (m *model) addNews(res store.SyncResult) {
+	keep := func(l []store.Change) []store.Change { return l[max(len(l)-newsMax, 0):] }
+	m.news = keep(append(m.news, res.ForMe()...))
+	m.newsAll = keep(append(m.newsAll, res.Others()...))
+}
+
+// showNews opens a popup with what the syncs since the last s brought for the user, and
+// forgets it; without anything for the user it shows nothing (the header has the summary).
+func (m *model) showNews() {
+	if len(m.news) > 0 {
+		var v ticket.View
+		if m.d != nil && m.d.a != nil {
+			v = m.d.a.View
+		}
+		// what is for the user, one line each so the popup fits a small screen; the rest is
+		// counted only, the panels show it
+		lines := store.DigestLines(store.InViewFirst(m.news, v), nil, 8)[1:]
+		for i, l := range lines {
+			lines[i] = ansi.Truncate(l, max(min(m.w-4, 76)-4, 20), "…")
+		}
+		if n := len(m.newsAll); n > 0 {
+			lines = append(lines, "", sDim.Render(fmt.Sprintf("and %d other change(s), not for you", n)))
+		}
+		m.popup(sOK, fmt.Sprintf("for you, from the sync (%d)", len(m.news)), lines)
+	}
+	m.news, m.newsAll = nil, nil
+}
+
 // toggleAll switches between the scope and every ticket.
 func (m *model) toggleAll() {
 	if m.d.a.View.Scope == "" {
@@ -476,11 +513,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.reload()
 		return m, tick(m.o.Interval)
 	case syncTickMsg:
+		if int(msg) != m.syncGen { // a timer from before a later sync: the newer one is running
+			return m, nil
+		}
 		return m, m.syncNow(false)
 	case syncDoneMsg:
 		m.syncing = false
 		m.reload()
 		if msg.err != nil {
+			m.addNews(msg.res) // a push that failed after pulling: what came in is kept
 			m.d.syncMsg = sBad.Render("sync failed: " + firstLine(msg.err.Error()))
 			if text := msg.err.Error(); msg.asked || text != m.syncErr {
 				lines := strings.Split(text, "\n")
@@ -504,10 +545,23 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			case msg.res.Pulled+msg.res.Pushed > 0 || len(msg.res.Resolved) > 0:
 				m.d.syncMsg = sOK.Render(msg.res.String())
+				m.addNews(msg.res)
+			}
+			// what came in for the user opens a popup after s; a periodic sync must not cover
+			// the screen, so its news waits in the header for the next s
+			if msg.asked {
+				m.showNews()
+			} else if n := len(m.news); n > 0 {
+				m.d.syncMsg = sOK.Render(fmt.Sprintf("%d for you, s lists them", n))
+				if msg.res.Pulled+msg.res.Pushed > 0 {
+					m.d.syncMsg = sOK.Render(msg.res.String()+" · ") + m.d.syncMsg
+				}
 			}
 		}
-		if m.o.SyncEvery > 0 {
-			return m, tea.Tick(m.o.SyncEvery, func(t time.Time) tea.Msg { return syncTickMsg(t) })
+		if m.o.SyncEvery > 0 { // every sync, also one s started, restarts the one timer
+			m.syncGen++
+			gen := m.syncGen
+			return m, tea.Tick(m.o.SyncEvery, func(time.Time) tea.Msg { return syncTickMsg(gen) })
 		}
 	case actDoneMsg:
 		m.done(msg)

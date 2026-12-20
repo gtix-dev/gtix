@@ -78,7 +78,7 @@ func TestTwoClonesSyncAndResolveConflicts(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	b := clone(t, remote, "b") // fetches the existing gtix.dev branch
+	b := clone(t, remote, "b") // fetches the existing ticket branch
 	if got, err := b.Get("rp-1"); err != nil || got.Title != "shared" {
 		t.Fatalf("clone b does not see the ticket: %v %v", got, err)
 	}
@@ -364,19 +364,22 @@ func TestMovedRepositoryRepairsTheStoreWorktree(t *testing.T) {
 	}
 }
 
-// The ticket branch explains itself to anyone who browses it, and its worktree is named
-// like it.
-func TestInitNamesTheBranchAndWorktreeGtixDev(t *testing.T) {
+// The ticket branch is gtix, in the worktree .git/gtix; it explains itself to anyone who
+// browses it, and carries the format marker.
+func TestInitNamesTheBranchAndWorktreeGtix(t *testing.T) {
 	isolateGit(t)
 	remote := filepath.Join(t.TempDir(), "remote.git")
 	run(t, filepath.Dir(remote), "git", "init", "-q", "--bare", remote)
 	s := clone(t, remote, "a")
-	if filepath.Base(s.Root) != "gtix.dev" {
-		t.Fatalf("worktree %s, want .git/gtix.dev", s.Root)
+	if filepath.Base(s.Root) != "gtix" || s.Branch != "gtix" || s.Central != "" {
+		t.Fatalf("store %s on %q (central %q), want .git/gtix on gtix", s.Root, s.Branch, s.Central)
 	}
-	out, err := exec.Command("git", "-C", s.Repo, "show", "gtix.dev:README.md").Output()
+	out, err := exec.Command("git", "-C", s.Repo, "show", "gtix:README.md").Output()
 	if err != nil || !strings.Contains(string(out), "https://gtix.dev") || !strings.Contains(string(out), "go install gtix.dev/gtix@latest") {
 		t.Fatalf("branch README: %v\n%s", err, out)
+	}
+	if f, err := exec.Command("git", "-C", s.Repo, "show", "gtix:"+FormatFile).Output(); err != nil || strings.TrimSpace(string(f)) != "1" {
+		t.Fatalf("format marker: %v %q", err, f)
 	}
 }
 

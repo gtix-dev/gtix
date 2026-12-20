@@ -186,7 +186,7 @@ func tail(s string) string {
 // keep working, and nothing is lost.
 func TestMonitorNeverPromptsOnItsTerminal(t *testing.T) {
 	dir, ids := lockedKeyRepo(t)
-	store := filepath.Join(dir, ".git", "gtix.dev")
+	store := filepath.Join(dir, ".git", "gtix")
 	commitsBefore := commits(t, dir)
 	tm := runOnTTY(t, dir, "mon")
 	tm.wait(0, "In review", 15*time.Second)
@@ -221,7 +221,8 @@ func TestMonitorNeverPromptsOnItsTerminal(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	tm.send("s")
 	tm.wait(mark, "sync failed", 15*time.Second)
-	tm.wait(mark, "fake: no passphrase given", time.Second)
+	tm.wait(mark, "Could not read from remote repository", time.Second) // after the fake ssh's own message
+	tm.wait(mark, "fake: no", time.Second)
 
 	tm.send("j")
 	time.Sleep(300 * time.Millisecond)

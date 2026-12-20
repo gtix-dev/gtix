@@ -176,3 +176,58 @@ func TestCriticalPathIgnoresPutOffChains(t *testing.T) {
 		t.Errorf("critical = %s, want the wanted chain w1,w2", got)
 	}
 }
+
+// A field this version does not know (one a newer gtix added) survives a rewrite: an older
+// binary on one machine must not strip what a newer one wrote.
+func TestUnknownFrontmatterKeysSurviveARewrite(t *testing.T) {
+	in := "---\nid: x-1\ntitle: T\nstatus: open\ntype: task\npriority: 2\nestimate: 3\nlinks:\n    - a\n    - b\ncreated: 2026-01-01T00:00:00Z\nupdated: 2026-01-01T00:00:00Z\n---\nbody\n"
+	tk, err := Parse([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.Title = "estimate" // a value that reads like the unknown key must not hide it
+	out, err := tk.Render()
+	if !strings.Contains(string(out), "estimate: 3") {
+		t.Fatalf("a title equal to an unknown key dropped it:\n%s", out)
+	}
+	tk.Title = "changed"
+	out, err = tk.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"title: changed", "estimate: 3", "links:\n    - a\n    - b", "\nbody\n"} {
+		if !strings.Contains(string(out), want) {
+			t.Fatalf("missing %q in:\n%s", want, out)
+		}
+	}
+	again, err := Parse(out)
+	if err != nil || again.Title != "changed" || len(again.extra) != 4 {
+		t.Fatalf("reparsed: %+v %v", again, err)
+	}
+	plain, _ := (&Ticket{ID: "x-2", Title: "T", Status: Open, Type: "task"}).Render()
+	if strings.Contains(string(plain), "estimate") {
+		t.Fatal("extra keys leaked into another ticket")
+	}
+}
+
+// An unknown key that refers to a known one with a YAML alias keeps its value, and the
+// ticket written back still parses.
+func TestUnknownKeyWithAnAliasSurvives(t *testing.T) {
+	in := "---\nid: x-1\ntitle: &t Title\nstatus: open\ntype: task\npriority: 2\nheadline: *t\ncreated: 2026-01-01T00:00:00Z\nupdated: 2026-01-01T00:00:00Z\n---\n"
+	tk, err := Parse([]byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.Title = "changed"
+	out, err := tk.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Parse(out)
+	if err != nil {
+		t.Fatalf("written back unparsable: %v\n%s", err, out)
+	}
+	if again.Title != "changed" || !strings.Contains(string(out), "headline: Title") {
+		t.Fatalf("%s", out)
+	}
+}

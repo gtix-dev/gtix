@@ -31,3 +31,9 @@ install:
 
 clean:
 	rm -rf bin/ .cover/
+
+# release-snapshot builds the release archives locally into dist/, as the release workflow
+# would, without publishing anything.
+.PHONY: release-snapshot
+release-snapshot:
+	go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean --skip=publish

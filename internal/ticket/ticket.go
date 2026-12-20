@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -80,6 +81,74 @@ type Ticket struct {
 	Acceptance string    `yaml:"acceptance,omitempty" json:"acceptance,omitempty"`
 
 	Description string `yaml:"-" json:"description,omitempty"`
+
+	// extra holds frontmatter keys this version does not know, as key and value nodes, so
+	// that a ticket a newer gtix wrote keeps its new fields when this one rewrites it.
+	extra []*yaml.Node
+}
+
+// known are the frontmatter keys of Ticket.
+var known = func() map[string]bool {
+	m := map[string]bool{}
+	rt := reflect.TypeFor[Ticket]()
+	for i := range rt.NumField() {
+		if name, _, _ := strings.Cut(rt.Field(i).Tag.Get("yaml"), ","); name != "" && name != "-" {
+			m[name] = true
+		}
+	}
+	return m
+}()
+
+// hasKey reports whether the mapping m has the key (keys are its even nodes; the odd ones
+// are values, which may well say the same word).
+func hasKey(m *yaml.Node, key string) bool {
+	for i := 0; i < len(m.Content); i += 2 {
+		if m.Content[i].Value == key {
+			return true
+		}
+	}
+	return false
+}
+
+func hasAlias(n *yaml.Node) bool {
+	if n.Kind == yaml.AliasNode {
+		return true
+	}
+	for _, c := range n.Content {
+		if hasAlias(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// unknownKeys returns the key and value nodes of the mapping fm that Ticket has no field for.
+func unknownKeys(fm []byte) []*yaml.Node {
+	var doc yaml.Node
+	if yaml.Unmarshal(fm, &doc) != nil || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return nil
+	}
+	var out []*yaml.Node
+	c := doc.Content[0].Content
+	for i := 0; i+1 < len(c); i += 2 {
+		if known[c[i].Value] || c[i].Kind != yaml.ScalarNode {
+			continue
+		}
+		v := c[i+1]
+		if hasAlias(v) { // its anchor may be on a known key, which Render writes anew: keep the value itself
+			var plain any
+			if v.Decode(&plain) != nil {
+				continue
+			}
+			v = &yaml.Node{}
+			if v.Encode(plain) != nil {
+				continue
+			}
+		}
+		v.Anchor = "" // a known key's alias to it would be dropped with the anchor's owner otherwise
+		out = append(out, c[i], v)
+	}
+	return out
 }
 
 // PriorityLabel renders the priority as P0..P4.
@@ -95,6 +164,21 @@ func (t *Ticket) Render() ([]byte, error) {
 	fm, err := yaml.Marshal(t)
 	if err != nil {
 		return nil, err
+	}
+	if len(t.extra) > 0 {
+		var doc yaml.Node
+		if err := yaml.Unmarshal(fm, &doc); err != nil {
+			return nil, err
+		}
+		m := doc.Content[0]
+		for i := 0; i+1 < len(t.extra); i += 2 {
+			if !hasKey(m, t.extra[i].Value) {
+				m.Content = append(m.Content, t.extra[i], t.extra[i+1])
+			}
+		}
+		if fm, err = yaml.Marshal(&doc); err != nil {
+			return nil, err
+		}
 	}
 	var b bytes.Buffer
 	b.Write(fence)
@@ -135,6 +219,7 @@ func Parse(data []byte) (*Ticket, error) {
 		return nil, errors.New("frontmatter has no id")
 	}
 	t.Description = strings.TrimSpace(string(body))
+	t.extra = unknownKeys(fm)
 	t.Clean()
 	return &t, nil
 }

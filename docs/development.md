@@ -1,0 +1,79 @@
+# Development
+
+[← README](../README.md)
+
+How the source is laid out, how to build, test and measure coverage, and how a release is
+made. gtix is written in Go (1.24 or newer) and runs on Linux and macOS with git 2.42 or newer (it says so when git is older).
+
+## Layout
+
+```
+gtix/main.go        entry point (the command is named after its directory)
+internal/ticket     model, file format, analysis (ready, next, blocked, critical path, epics)
+internal/store      files, locking, log, git worktree, sync and conflict resolution
+internal/render     terminal text shared by the CLI and the monitor
+internal/monitor    Bubble Tea dashboard and --once snapshot
+internal/cli        cobra commands
+internal/harness    agent harnesses for `gtix agents --install` and the init wizard, one file each
+internal/mcp        the MCP server behind `gtix mcp`
+internal/export     the formats of `gtix export`
+site                gtix.dev pages (go-import tags), published by the pages workflow
+docs                these pages, and demo.gif for the README (recorded with asciinema, rendered with agg)
+```
+
+Dependencies: cobra, yaml.v3, Charm's bubbletea and lipgloss (and their transitive modules).
+
+## Build and test
+
+`make build` builds `bin/gtix` (with the version from `git describe`); `make install` installs
+it like `go install`.
+
+`make test` runs the tests with the race detector, `make vet` checks vet and gofmt, and
+`make cover` measures coverage across packages, including the runs of the program that the
+terminal tests start (per package and in total; HTML report in `.cover/index.html`). CI runs
+all three and puts the coverage in the run's summary. `make clean` removes `bin/` and `.cover/`.
+
+## Adding a harness
+
+A harness is a declarative `harness.Harness` in a file of its own under `internal/harness`,
+registered from `init`; nothing else changes. For example (`internal/harness/kiro.go`):
+
+```go
+func init() {
+	Register(Harness{
+		Key: "kiro", Name: "Kiro",
+		Bins: []string{"kiro-cli", "kiro"}, Dirs: []string{"~/.kiro"},
+		ProjectMCP:    JSONFile{Path: ".kiro/settings/mcp.json", Keys: []string{"mcpServers"}},
+		UserMCP:       JSONFile{Path: "~/.kiro/settings/mcp.json", Keys: []string{"mcpServers"}},
+		ProjectSkills: []string{".kiro/skills"},
+		UserSkills:    []string{"~/.kiro/skills"},
+	})
+}
+```
+
+- `Bins` and `Dirs` find it on the machine (`~/` is the home directory; other paths are in
+  the project).
+- `ProjectMCP` and `UserMCP` say how the server is added: `JSONFile` (merge into the object
+  under `Keys`; `Entry` when the entry is not the usual `command`/`args`/`env`), `Block`
+  (append text to a TOML or rc file, with `Has` recognising an existing entry), `YAMLFile`,
+  or `Cmd(...)` to run the harness's own command (`{actor}` becomes its `GTIX_ACTOR`). Leave
+  one out when the harness has no such configuration: it gets the skill instead.
+- `ProjectSkills` and `UserSkills` are the skill directories it reads; prefer `.agents/skills`
+  when it reads that, so one file serves many harnesses.
+- `Note` is shown in the wizard: a step the user still has to take.
+
+Name the documentation you followed in the file's comment, then run
+`GTIX_UPDATE_DOCS=1 go test ./internal/harness` to update the table in
+[agents.md](agents.md). `TestEveryHarnessIsComplete` checks the declaration, and
+`TestProjectInstallWritesProjectFiles` / `TestUserInstallUsesTheHarnessCommands` install every
+harness into a temporary directory.
+
+## Releasing
+
+Push a version tag (`git tag v1.2.3 && git push origin v1.2.3`): the release workflow
+(`.github/workflows/release.yml`) runs the tests, then GoReleaser (`.goreleaser.yaml`) builds
+the binaries for Linux and macOS and publishes them as a GitHub release with a changelog from
+the git history. Tags with a pre-release suffix (`v1.2.3-rc1`) are marked as pre-releases.
+
+`make release-snapshot` builds the same archives locally into `dist/` without publishing
+anything.

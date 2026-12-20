@@ -1,0 +1,99 @@
+# Monitor
+
+[← README](../README.md)
+
+`gtix mon` is a live terminal dashboard you can leave open next to your agents: what is
+next, who works on what branch, what waits for review, the critical path, blocked work, epic
+progress and live activity, plus an Insights page of charts and a forecast. Mouse and touch
+work too; narrow screens and phones get tabs and cards. `gtix mon --once --width 120` prints a
+plain snapshot, `gtix mon --sync 1m` also pulls and pushes.
+
+![gtix mon: a scoped board, a ticket with its handoff, another team's scope and the insights charts](demo.gif)
+
+## Keys
+
+```
+tab / shift+tab, [ / ]       panels (tabs)        1..9            jump to a panel
+j / k, ↑ / ↓                 one row              g / G           first / last
+ctrl+d / ctrl+u (d / u)      half page            pgdn / pgup, f / b, space   page
+enter                        open                 esc             back / clear filter
+/                            search               s  sync   r  reload   v  layout   ?  help   q  quit
+                             (a Found panel lists every match, any status or scope, and every
+                             panel is filtered; words all match: text, @person, #label, type:bug, p1)
+i                            Insights page (charts and forecast), esc back
+c                            recently closed tickets
+a / x / R                    approve / reject (asks why) / submit for review the selected ticket
+C / O / e                    close (asks why) / reopen / edit it;  y / Y  copy its id / it as markdown
+n                            new ticket (under the selected epic), opened to edit with e
+A                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
+S                            Scopes panel: enter views a scope, b binds the branch to it
+```
+
+Approve, submit for review and reopen act at once; reject and close ask for the reason in
+the footer first. Changes made in the monitor are written at once but committed together:
+approve twenty tickets, press `s`, and they go out as one commit (naming each change) and
+one push. The header counts them (`✎ 3 to commit (s)`); without a remote `s` only commits.
+Changes left when the monitor quits are committed by the next command or sync. It never lets git ask anything on the terminal it draws on: when git
+needs you (a signing key to unlock, a password for `origin`), it fails at once and a popup
+says what happened and what to do. Any key or tap closes the popup, and the board is as you
+left it. Only `e` hands the terminal over, to your editor, so git may ask there as on the
+command line.
+
+The keys follow lazygit, gh-dash, taskwarrior-tui and the Bubbles list/table/viewport. The
+wheel (a swipe on touch terminals) scrolls the content — 2 rows on the dashboard, 1 card on a
+phone, 3 lines in a ticket — and the selection keeps a margin of context from the edge
+(lazygit's scrollOffMargin).
+
+On a phone or any terminal under 110×30 the monitor switches to tabs: one panel at full
+height, rows as cards with the title wrapped, the primary panels **Now** (in progress),
+**Review** and **Next** as tabs, and **More ▾** for the rest. Tap a tab, a card or a menu entry to open it, and swipe to scroll (`--invert-scroll` or
+`GTIX_INVERT_SCROLL=1` if your terminal sends the opposite direction). The footer labels are
+buttons. In a ticket, tap a parent, dependency, blocked ticket or child to open it, and `[◀ …]`
+to go back. `v` cycles the layout
+(auto, tabs, dashboard). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
+exactly one such screen.
+
+| Panel         | Shows |
+|---------------|-------|
+| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority, then how many tickets finishing it unblocks, then age |
+| In progress   | assignee, branch, time since the last activity; idle longer than `--stale` (72h) is warned |
+| In review     | tickets waiting for a reviewer |
+| Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
+| Blocked       | each blocked ticket with the unresolved tickets it waits on |
+| Epics         | progress over all descendants of every open epic or parent ticket |
+| Activity      | the newest log entries across all tickets and clones |
+| Warnings      | missing references, dependency cycles, stale work, unreadable files |
+| Boundary      | in a scope: other scopes' tickets we wait on, and theirs waiting on ours |
+| Scopes        | every scope with progress, counts, cross-scope dependencies and bound branches; switch or bind from here |
+
+The header shows the scope: `◇ feature1 · 42 of 635 · a: all`, or a hint when the branch
+is not bound.
+
+## Insights
+
+`i` (on a phone: **More ▾ → Insights**, or the `i stats` button) opens a scrollable page of
+charts drawn from the ticket history: the creation and close times plus every logged status
+change. On wide terminals (≥120 columns) the panels sit in two columns.
+`gtix mon --once --width 200 --height 54 --focus insights` prints it.
+
+| Chart                  | Shows |
+|------------------------|-------|
+| Burn-down              | unfinished tickets at the end of each of the last 90 days, and when the backlog empties at the net closing rate of the last 14 days |
+| Throughput             | created vs closed per week over 26 weeks, with 4-week averages |
+| Critical path forecast | a Gantt of every unresolved dependency chain, critical path first: a ticket starts when its dependencies end and lasts the median lead time of its type; work in progress is drawn from when it started. No capacity limit, so it is the earliest finish |
+| Cumulative flow        | done (within the window), in review, in progress and open per day, stacked; widening bands show where work piles up |
+| Lead & cycle time      | p50/p85/p95 of created→closed (lead), first in_progress→closed (cycle) and time spent in review, plus a lead time histogram |
+| Aging WIP              | how long each in-progress or in-review ticket has been under way, green/yellow/red against the p50/p85 cycle time |
+| Workload & open mix    | in-progress and in-review tickets per assignee; open tickets by priority, type and label |
+
+The summary line adds created and closed counts over 7 and 30 days, reopened tickets and
+rejected reviews.
+
+Everything named on the page leads on: tap a ticket id in the forecast or the aging chart
+to open it (esc comes back to the page), and a person, priority, type or label in the
+workload panel to see the board filtered to it (`@ada`, `p1`, `type:bug`, `#ui`). Without a
+mouse: `tab` / `shift+tab` jump to the next / previous box, `←` / `→` (or `h` / `l`) move
+within it, `enter` acts.
+
+Ids changed in the last two minutes are underlined. The monitor reloads every `--interval`
+(2s) and only re-parses files whose size or mtime changed.

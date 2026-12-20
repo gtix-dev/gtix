@@ -1,5 +1,5 @@
-// Package store keeps gtix tickets on disk and, in git mode, commits every change to the
-// dedicated gtix.dev branch.
+// Package store keeps gtix tickets on disk and, in git mode, commits every change to a
+// dedicated branch: of the code repository (gtix by default), or of a central repository.
 //
 // Layout of the store root:
 //
@@ -10,7 +10,6 @@
 package store
 
 import (
-	"bufio"
 	"bytes"
 	"crypto/rand"
 	"encoding/hex"
@@ -20,6 +19,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -31,9 +31,6 @@ import (
 
 	"gtix.dev/internal/ticket"
 )
-
-// Branch is the git branch that holds the tickets.
-const Branch = "gtix.dev"
 
 // ErrNotInitialized means no store was found for the current directory.
 var ErrNotInitialized = errors.New("no gtix store here: run `gtix init` inside a git repository, or set GTIX_DIR")
@@ -50,50 +47,164 @@ func ValidateID(id string) error {
 
 // Store is an opened ticket store.
 type Store struct {
-	Root string // store directory (a git worktree of Branch in git mode)
-	Git  bool   // commit changes and allow sync
-	Repo string // the code repository the store belongs to, "" in plain mode
+	Root    string // store directory: a worktree of the code repository, or a clone of Central
+	Git     bool   // commit changes and allow sync
+	Repo    string // the code repository the store belongs to, "" in plain mode and GTIX_DIR
+	Branch  string // the branch that holds the tickets, in git mode
+	Central string // the central repository's URL when the tickets live there, else ""
 }
 
-// Open finds the store: $GTIX_DIR if set, else <git-common-dir>/gtix.dev of the repository
-// that contains the working directory.
-func Open() (*Store, error) {
-	if dir := os.Getenv("GTIX_DIR"); dir != "" {
-		abs, err := filepath.Abs(dir)
-		if err != nil {
-			return nil, err
-		}
-		if _, err := os.Stat(filepath.Join(abs, "tickets")); err != nil {
-			return nil, fmt.Errorf("GTIX_DIR %s has no tickets/ directory: run `gtix init`", abs)
-		}
-		// git mode only for a checkout of the ticket branch: a code repository given as
-		// GTIX_DIR is a plain store, or gtix would commit (and sync) the code branch
-		head, err := git(abs, "symbolic-ref", "-q", "--short", "HEAD")
-		isStore := err == nil && strings.TrimSpace(head) == Branch
-		if isStore { // and abs is the top of that checkout (paths may differ by symlinks)
-			prefix, err := git(abs, "rev-parse", "--show-prefix")
-			isStore = err == nil && strings.TrimSpace(prefix) == ""
-		}
-		return &Store{Root: abs, Git: isStore}, nil
+// branch is the ticket branch, DefaultBranch for a store opened without one.
+func (s *Store) branch() string {
+	if s.Branch == "" {
+		return DefaultBranch
 	}
-	root, repo, err := locate()
+	return s.Branch
+}
+
+// trackRef is the remote-tracking ref of the ticket branch.
+func (s *Store) trackRef() string { return Remote + "/" + s.branch() }
+
+// trackSpec fetches the ticket branch into its remote-tracking ref explicitly, so sync also
+// works in shallow and single-branch clones whose configured refspec does not cover it.
+func (s *Store) trackSpec() string {
+	return "+refs/heads/" + s.branch() + ":refs/remotes/" + Remote + "/" + s.branch()
+}
+
+// headBranch is the branch checked out in dir, "" when there is none.
+func headBranch(dir string) string {
+	out, err := git(dir, "symbolic-ref", "-q", "--short", "HEAD")
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
+// openAt opens the store whose files are at root (a worktree or a clone), reading its branch
+// and, for a clone, the central repository it came from.
+func openAt(root, repo string) *Store {
+	s := &Store{Root: root, Git: true, Repo: repo, Branch: headBranch(root)}
+	if fi, err := os.Stat(filepath.Join(root, ".git")); err == nil && fi.IsDir() {
+		url, _ := git(root, "config", "--get", "remote."+Remote+".url")
+		s.Central = strings.TrimSpace(url)
+	}
+	return s
+}
+
+// Open finds the store: $GTIX_DIR if set, else the store directory (storeDir: .git/gtix, or
+// .git/gtix.dev of earlier versions) of the repository that contains the working directory.
+func Open() (*Store, error) {
+	p, err := locate()
 	if err != nil {
 		return nil, err
 	}
+	if p.dir != "" {
+		return openDir(p.dir, p.from)
+	}
+	common, top := p.common, p.top
+	if err := checkGit(); err != nil {
+		return nil, err
+	}
+	root := storeDir(common)
 	if _, err := os.Stat(filepath.Join(root, "tickets")); err != nil {
-		// The branch exists but its worktree is gone (deleted by hand): check it out again.
-		if !refExists(repo, "refs/heads/"+Branch) {
-			return nil, ErrNotInitialized
+		if err := restore(common, top, root); err != nil {
+			return nil, err
 		}
-		if _, _, err := Init(""); err != nil {
-			return nil, fmt.Errorf("restore the store worktree: %w", err)
-		}
-		Notify("the store worktree was missing; checked out branch " + Branch + " again at " + root)
 	}
 	if err := repairWorktree(root); err != nil {
 		return nil, err
 	}
-	return &Store{Root: root, Git: true, Repo: repo}, nil
+	s := openAt(root, top)
+	checkPinned(top, s)
+	return s, nil
+}
+
+// openDir opens a store in a directory of its own: a plain one, or a checkout of a ticket
+// branch, which then commits and syncs. Only a checkout whose commit has the tickets (and
+// the format marker, or the name of a ticket branch) counts: a code repository given here
+// stays a plain store, or gtix would commit (and sync) the code branch, and a plain store's
+// own files never make it one.
+func openDir(dir, from string) (*Store, error) {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := os.Stat(filepath.Join(abs, "tickets")); err != nil {
+		return nil, fmt.Errorf("%s names %s, which has no tickets/ directory: `gtix init` sets it up", from, abs)
+	}
+	if exists(filepath.Join(abs, ".git")) { // a checkout: only git can say whether of a ticket branch
+		if _, err := gitVersion(); err != nil { // any git can say; a guess could write a ticket branch without commits
+			return nil, fmt.Errorf("%s is a git checkout, and telling whether it holds a ticket branch needs git: %w", abs, err)
+		}
+	}
+	head := headBranch(abs)
+	isStore := head != "" && treeHas(abs, "tickets") && (treeHas(abs, FormatFile) || head == DefaultBranch || head == LegacyBranch)
+	if isStore { // and abs is the top of that checkout (paths may differ by symlinks)
+		prefix, err := git(abs, "rev-parse", "--show-prefix")
+		isStore = err == nil && strings.TrimSpace(prefix) == ""
+	}
+	if !isStore {
+		return &Store{Root: abs}, nil // a plain store, in a code repository's top too: no git needed
+	}
+	if err := checkGit(); err != nil { // a git store needs a git new enough for it
+		return nil, err
+	}
+	return openAt(abs, ""), nil // a clone of a central repository names it, as .git/gtix does
+}
+
+// treeHas reports whether the checked-out commit of dir has the path.
+func treeHas(dir, path string) bool {
+	_, err := git(dir, "cat-file", "-e", "HEAD:"+path)
+	return err == nil
+}
+
+// restore sets up a store whose directory is gone (deleted by hand), from what init saved
+// for this clone, never from .gtix, which only init reads. A central clone that is still
+// there only lost files: they are checked out again, so commits not pushed yet survive.
+func restore(common, top, root string) error {
+	p := pinned(top)
+	if p.Repo != "" && exists(filepath.Join(root, ".git")) {
+		if _, err := git(root, "checkout", "HEAD", "--", "."); err != nil {
+			return fmt.Errorf("restore the store at %s: %w", root, err)
+		}
+		Notify("the store's files were missing; checked them out again at " + root)
+		return nil
+	}
+	o := InitOptions{Repo: p.Repo, Branch: p.Branch}
+	if p.Repo == "" {
+		if o.Branch = branchToRestore(top, p.Branch); o.Branch == "" {
+			return ErrNotInitialized
+		}
+	}
+	s, _, err := InitWith(o)
+	if err != nil {
+		return fmt.Errorf("restore the store: %w", err)
+	}
+	Notify("the store was missing; set it up again at " + s.Root + " (" + s.Where() + ")")
+	return nil
+}
+
+// branchToRestore is the ticket branch of the code repository that a missing worktree held:
+// the pinned one, else the default, else the earlier name; "" when none exists.
+func branchToRestore(top, pinnedBranch string) string {
+	for _, b := range []string{pinnedBranch, DefaultBranch, LegacyBranch} {
+		if b != "" && refExists(top, "refs/heads/"+b) {
+			return b
+		}
+	}
+	return ""
+}
+
+// storeDir is the hidden store directory in the repository's git directory: .git/gtix, or
+// .git/gtix.dev for a store that earlier versions made (they look for it there).
+func storeDir(common string) string {
+	legacy := filepath.Join(common, LegacyBranch)
+	if _, err := os.Stat(filepath.Join(legacy, "tickets")); err == nil {
+		if _, err := os.Stat(filepath.Join(common, DefaultBranch, "tickets")); err != nil {
+			return legacy
+		}
+	}
+	return filepath.Join(common, DefaultBranch)
 }
 
 // repairWorktree fixes the links between the repository and the store worktree, which hold
@@ -131,18 +242,82 @@ func (s *Store) adminDir() string {
 	return filepath.Clean(strings.TrimSpace(strings.TrimPrefix(string(link), "gitdir:")))
 }
 
-// locate returns the store path of the repository around the working directory.
-func locate() (root, repo string, err error) {
+// refsDir is where the store's branch refs are: the code repository's git directory for a
+// worktree (<common>/worktrees/<name> is two levels below it), the store's own for a clone.
+func (s *Store) refsDir() string {
+	admin := s.adminDir()
+	if admin == filepath.Join(s.Root, ".git") {
+		return admin
+	}
+	return filepath.Dir(filepath.Dir(admin))
+}
+
+// placement is where the store is. Open, init and the init wizard all take it from locate,
+// so they never disagree about it.
+type placement struct {
+	dir, from   string // a store in a directory of its own and what names it (GTIX_DIR or gtix.dir); "" for the repository's store
+	common, top string // the code repository; "" outside one
+}
+
+// undo is how to stop dir being the store.
+func (p placement) undo() string {
+	if p.from == "GTIX_DIR" {
+		return "unset GTIX_DIR"
+	}
+	return "git config --unset gtix.dir"
+}
+
+// locate decides where the store is, in this order: GTIX_DIR; the plain directory init saved
+// for the repository (git config gtix.dir); the repository's store directory (storeDir).
+func locate() (placement, error) {
+	common, top, rerr := locateRepo()
+	if d := os.Getenv("GTIX_DIR"); d != "" {
+		abs, err := filepath.Abs(d)
+		if err != nil {
+			return placement{}, err
+		}
+		p := placement{dir: abs, from: "GTIX_DIR"} // a plain store needs neither git nor a repository
+		if rerr == nil {
+			p.common, p.top = common, top
+		}
+		return p, nil
+	}
+	if rerr != nil {
+		return placement{}, rerr
+	}
+	p := placement{common: common, top: top}
+	if d := pinnedDir(top); d != "" {
+		if !filepath.IsAbs(d) { // set by hand: from the top, as everything of the repository's
+			d = filepath.Join(top, d)
+		}
+		p.dir, p.from = filepath.Clean(d), "git config gtix.dir"
+	}
+	return p, nil
+}
+
+// locateRepo returns the git directory shared by all worktrees of the code repository around
+// the working directory, and the top of its working tree.
+func locateRepo() (common, top string, err error) {
 	// from a hook: the working directory decides, not GIT_DIR
 	out, err := codeCmd("rev-parse", "--path-format=absolute", "--git-common-dir", "--show-toplevel")
 	if err != nil {
+		// say the real cause: no git, too old a git, or a repository git refuses to read
+		// (one owned by somebody else, say); only "not a git repository" is none here
+		if gerr := checkGit(); gerr != nil {
+			return "", "", gerr
+		}
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && !strings.Contains(string(ee.Stderr), "not a git repository") {
+			msg, _, _ := strings.Cut(strings.TrimSpace(string(ee.Stderr)), "\n")
+			return "", "", fmt.Errorf("git cannot read the repository here: %s", ticket.Clean(msg, false))
+		}
 		return "", "", ErrNotInitialized
 	}
 	lines := strings.Split(out, "\n")
 	if len(lines) < 2 {
 		return "", "", ErrNotInitialized
 	}
-	return filepath.Join(lines[0], Branch), lines[1], nil
+	return lines[0], lines[1], nil
 }
 
 func (s *Store) ticketsDir() string         { return filepath.Join(s.Root, "tickets") }
@@ -315,17 +490,32 @@ func (s *Store) Resolve(partial string) (string, error) {
 	return "", fmt.Errorf("ambiguous id %s: %s", partial, strings.Join(hits, ", "))
 }
 
+// CheckSize says whether Put would accept the ticket, so that a caller writing many (an
+// import) can refuse before it writes the first.
+func CheckSize(t *ticket.Ticket) error {
+	_, err := rendered(t)
+	return err
+}
+
+func rendered(t *ticket.Ticket) ([]byte, error) {
+	data, err := t.Render()
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxTicketSize { // readers refuse it: do not write what cannot be read back
+		return nil, fmt.Errorf("ticket %s would be %d bytes, at most %d: shorten the description", t.ID, len(data), maxTicketSize)
+	}
+	return data, nil
+}
+
 // Put writes a ticket. Call it inside Mutate.
 func (s *Store) Put(t *ticket.Ticket) error {
 	if err := ValidateID(t.ID); err != nil {
 		return err
 	}
-	data, err := t.Render()
+	data, err := rendered(t)
 	if err != nil {
 		return err
-	}
-	if len(data) > maxTicketSize { // readers refuse it: do not write what cannot be read back
-		return fmt.Errorf("ticket %s would be %d bytes, at most %d: shorten the description", t.ID, len(data), maxTicketSize)
 	}
 	tmp := s.path(t.ID, ".md.tmp")
 	if err := writeNew(tmp, data); err != nil {
@@ -393,13 +583,13 @@ func (s *Store) Log(id string) ([]ticket.Entry, error) {
 func parseLog(data []byte) ([]ticket.Entry, int) {
 	var out []ticket.Entry
 	bad := 0
-	sc := bufio.NewScanner(bytes.NewReader(data))
-	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
-	for sc.Scan() {
+	// The file is already in memory (and bounded by the read): split it in place rather than
+	// through a Scanner, whose buffer per log was most of what loading a large store allocated.
+	for line := range bytes.Lines(data) {
 		var e ticket.Entry
 		switch {
-		case len(bytes.TrimSpace(sc.Bytes())) == 0:
-		case json.Unmarshal(sc.Bytes(), &e) == nil:
+		case len(bytes.TrimSpace(line)) == 0:
+		case json.Unmarshal(line, &e) == nil:
 			e.Clean()
 			out = append(out, e)
 		default:
@@ -422,6 +612,9 @@ func (s *Store) Mutate(msg string, fn func() error) error {
 			return err
 		}
 		defer s.busy()()
+	}
+	if err := s.writable(); err != nil {
+		return err
 	}
 	if err := fn(); err != nil {
 		return err
@@ -541,7 +734,7 @@ func (s *Store) gitLocks() []string {
 	admin := s.adminDir()
 	return []string{
 		filepath.Join(admin, "index.lock"), filepath.Join(admin, "HEAD.lock"),
-		filepath.Join(filepath.Dir(s.Root), "refs", "heads", Branch+".lock"),
+		filepath.Join(s.refsDir(), "refs", "heads", s.branch()+".lock"),
 	}
 }
 

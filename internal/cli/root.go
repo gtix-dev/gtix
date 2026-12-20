@@ -31,9 +31,10 @@ func Root() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "gtix",
 		Short: "Git-distributed ticket tracker for humans and AI agents, with a live monitor",
-		Long: `gtix keeps tickets as markdown files on a dedicated git branch (gtix.dev), checked out
-in a hidden worktree under .git/gtix.dev. Every change is a commit; "gtix sync" exchanges
-them through origin, so every clone and every branch of the code sees the same tickets.
+		Long: `gtix keeps tickets as markdown files on a dedicated git branch (gtix), checked out in a
+hidden directory, .git/gtix. Every change is a commit; "gtix sync" exchanges them through
+origin, so every clone and every branch of the code sees the same tickets. The branch can
+also live in a central repository of its own (gtix init --repo), outside the code.
 
 Workflow:  create -> start -> log/handoff -> review -> approve (or reject)
 Queries:   ready, next, blocked, critical-path, list, show, query (JSON)
@@ -59,6 +60,9 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.AddCommand(workflowCmds()...)
 	root.AddCommand(deferCmds()...)
 	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd(), linkCmd(), approvableCmd(), searchCmd(), contextCmd())
+	for _, c := range registered {
+		root.AddCommand(c())
+	}
 	return root
 }
 

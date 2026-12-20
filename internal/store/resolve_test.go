@@ -41,7 +41,7 @@ func inStep(t *testing.T, s *Store, remote string) {
 	if st := s.Status(); st.Dirty || st.Ahead != 0 || st.Behind != 0 {
 		t.Fatalf("%s must end clean and in step with origin: %+v", s.Root, st)
 	}
-	if local, pushed := out(t, s.Root, "rev-parse", "HEAD"), out(t, remote, "rev-parse", Branch); local != pushed {
+	if local, pushed := out(t, s.Root, "rev-parse", "HEAD"), out(t, remote, "rev-parse", DefaultBranch); local != pushed {
 		t.Fatalf("not pushed: local %s, remote %s", local, pushed)
 	}
 }
@@ -115,7 +115,7 @@ func TestConflictingTicketAndLogAreResolvedOnSync(t *testing.T) {
 			t.Errorf("%s: log must hold every line of both sides once, in time order:\n got %q\nwant %q", name, lines, want)
 		}
 	}
-	if pushed := out(t, remote, "show", Branch+":tickets/rp-1.jsonl"); pushed != strings.Join(want, "\n") {
+	if pushed := out(t, remote, "show", DefaultBranch+":tickets/rp-1.jsonl"); pushed != strings.Join(want, "\n") {
 		t.Errorf("the remote has another log:\n%s", pushed)
 	}
 }

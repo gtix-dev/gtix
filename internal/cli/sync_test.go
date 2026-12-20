@@ -29,7 +29,7 @@ func twoClones(t *testing.T) (a, b string) {
 	gtix(t, a, "init")
 	gtix(t, a, "sync")
 	sh(t, root, "git", "clone", "-q", bare, b)
-	if out, _ := gtix(t, b, "init"); !strings.Contains(out, "fetched branch gtix.dev from origin") {
+	if out, _ := gtix(t, b, "init"); !strings.Contains(out, "fetched branch gtix from origin") {
 		t.Fatalf("the second clone must fetch the store: %q", out)
 	}
 	return a, b
@@ -47,7 +47,7 @@ func TestSyncPushesAndPullsBetweenClones(t *testing.T) {
 		t.Errorf("nothing to do: %q", out)
 	}
 	t.Setenv("GTIX_ACTOR", "bob")
-	if out, _ := gtix(t, b, "sync"); strings.TrimSpace(out) != "pulled 1, pushed 0 commit(s)" {
+	if out, _ := gtix(t, b, "sync"); strings.Split(out, "\n")[0] != "pulled 1, pushed 0 commit(s)" { // the digest follows
 		t.Errorf("pull side: %q", out)
 	}
 	if out, _ := gtix(t, b, "show", id); !strings.Contains(out, "from a") {

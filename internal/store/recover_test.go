@@ -51,7 +51,7 @@ func conflictingRebase(t *testing.T, s *Store) {
 	t.Helper()
 	run(t, s.Root, "git", "switch", "-q", "-c", "side")
 	run(t, s.Root, "sh", "-c", "echo side >> tickets/rp-1.md && git commit -qam side")
-	run(t, s.Root, "git", "switch", "-q", Branch)
+	run(t, s.Root, "git", "switch", "-q", DefaultBranch)
 	run(t, s.Root, "sh", "-c", "echo main >> tickets/rp-1.md && git commit -qam main")
 	exec.Command("git", "-C", s.Root, "rebase", "-q", "side").Run()
 	if !s.rebasing() {
@@ -65,11 +65,11 @@ func TestInterruptedRebaseIsAbortedBeforeTheNextChange(t *testing.T) {
 	crashed(t, s)
 	tk.Title = "after the crash"
 	put(t, s, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress", Msg: "x"})
-	if s.rebasing() || out(t, s.Root, "symbolic-ref", "--short", "HEAD") != Branch {
+	if s.rebasing() || out(t, s.Root, "symbolic-ref", "--short", "HEAD") != DefaultBranch {
 		t.Fatal("the change was made inside the interrupted rebase")
 	}
 	if got, err := s.Get("rp-1"); err != nil || got.Title != "after the crash" || out(t, s.Root, "status", "--porcelain") != "" {
-		t.Fatalf("change not committed on %s: %v %v", Branch, got, err)
+		t.Fatalf("change not committed on %s: %v %v", DefaultBranch, got, err)
 	}
 	if len(*notes) == 0 || !strings.Contains((*notes)[0], "interrupted") {
 		t.Errorf("recovery not reported: %v", *notes)
@@ -170,7 +170,7 @@ func TestRebaseAndStaleLockTogetherLoseNothing(t *testing.T) {
 	put(t, s, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress"})
 	tk.Title = "second"
 	put(t, s, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress"})
-	if out(t, s.Root, "symbolic-ref", "--short", "HEAD") != Branch {
+	if out(t, s.Root, "symbolic-ref", "--short", "HEAD") != DefaultBranch {
 		t.Fatal("not back on the branch")
 	}
 	log := out(t, s.Root, "log", "-p", "--format=", "-2", "--", "tickets/rp-1.md")
@@ -202,7 +202,7 @@ func TestSomebodysOwnRebaseAndLockAreLeftAlone(t *testing.T) {
 
 func TestCopiedRepositoryGetsItsOwnStore(t *testing.T) {
 	s, tk, _ := one(t)
-	orig := filepath.Dir(filepath.Dir(s.Root)) // the clone around .git/gtix.dev
+	orig := filepath.Dir(filepath.Dir(s.Root)) // the clone around the store (.git/gtix)
 	cp := orig + "-copy"
 	run(t, filepath.Dir(orig), "cp", "-a", orig, cp)
 	t.Chdir(cp)
@@ -212,10 +212,10 @@ func TestCopiedRepositoryGetsItsOwnStore(t *testing.T) {
 	}
 	tk.Title = "in the copy"
 	put(t, c, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress"})
-	if got := out(t, orig, "show", Branch+":tickets/rp-1.md"); strings.Contains(got, "in the copy") {
+	if got := out(t, orig, "show", DefaultBranch+":tickets/rp-1.md"); strings.Contains(got, "in the copy") {
 		t.Fatal("the copy wrote into the original's branch")
 	}
-	if !strings.Contains(out(t, cp, "show", Branch+":tickets/rp-1.md"), "in the copy") {
+	if !strings.Contains(out(t, cp, "show", DefaultBranch+":tickets/rp-1.md"), "in the copy") {
 		t.Fatal("the copy's branch did not get the change")
 	}
 	t.Chdir(orig)
@@ -223,7 +223,7 @@ func TestCopiedRepositoryGetsItsOwnStore(t *testing.T) {
 	if err != nil || out(t, o.Root, "status", "--porcelain") != "" {
 		t.Fatalf("the original's store is disturbed: %v", err)
 	}
-	if strings.Contains(out(t, orig, "show", Branch+":tickets/rp-1.md"), "in the copy") {
+	if strings.Contains(out(t, orig, "show", DefaultBranch+":tickets/rp-1.md"), "in the copy") {
 		t.Fatal("original changed")
 	}
 }

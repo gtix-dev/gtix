@@ -1,0 +1,67 @@
+# GoReleaser v2 configuration: builds the gtix binaries and publishes them as a GitHub
+# release when a v* tag is pushed (.github/workflows/release.yml). Try it locally, without
+# publishing anything, with `make release-snapshot` (output in dist/).
+version: 2
+
+project_name: gtix
+
+builds:
+  - id: gtix
+    main: ./gtix
+    binary: gtix
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # main.version is what `gtix --version` prints (see gtix/main.go):
+    # "v" + {{.Version}}: v1.2.3 for the tag v1.2.3, as `make build` and `go install ...@v1.2.3`
+    # print it; a snapshot says v0.0.1-next rather than pretending to be a release.
+    ldflags:
+      - -s -w -X main.version=v{{.Version}}
+
+archives:
+  - id: gtix
+    ids: [gtix]
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+      - LICENSE
+      - docs/*.md
+
+checksum:
+  name_template: checksums.txt
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+
+release:
+  # the GitHub repository is taken from the origin remote; set draft: true to look at a
+  # release before it is public
+  draft: false
+  prerelease: auto
+
+# Homebrew: needs a tap repository (for example gtix-dev/homebrew-tap) and a token that can
+# push to it (a secret passed to the workflow as HOMEBREW_TAP_GITHUB_TOKEN). Not set up yet.
+#
+# brews:
+#   - name: gtix
+#     repository:
+#       owner: gtix-dev
+#       name: homebrew-tap
+#       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+#     directory: Formula
+#     homepage: https://github.com/gtix-dev/gtix
+#     description: Git-distributed ticket tracker for humans and AI agents
+#     license: MIT
+#     test: |
+#       system "#{bin}/gtix", "--version"

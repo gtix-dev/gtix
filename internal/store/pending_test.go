@@ -8,7 +8,7 @@ import (
 
 func commitCount(t *testing.T, s *Store) int {
 	t.Helper()
-	n, err := strconv.Atoi(out(t, s.Root, "rev-list", "--count", Branch))
+	n, err := strconv.Atoi(out(t, s.Root, "rev-list", "--count", s.Branch))
 	if err != nil {
 		t.Fatal(err)
 	}

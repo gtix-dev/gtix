@@ -1,0 +1,94 @@
+# Commands
+
+[← README](../README.md)
+
+Every gtix command at a glance, how `ready` and `next` rank the work, what `check` reports,
+the ticket lifecycle and the environment variables. Scopes, the monitor, sync, import/export
+and the agent integration have pages of their own (see the [README](../README.md#documentation)).
+
+## Overview
+
+| Area      | Commands |
+|-----------|----------|
+| Store     | `init` (`--repo`, `--branch`, `--shared`), `sync` (then what came in for you; `--json`), `status`, `import <file>` (`--from gtix\|github`), `export` (`-f json\|md\|html`, `-o file`) |
+| Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
+| Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
+| Agents    | `context` (your work, its last handoff, what to review, what is next; `--check-handoff` exits 1 when one is due), `agents` (print the instructions for AGENTS.md / CLAUDE.md), `agents --write` (into AGENTS.md and CLAUDE.md, between markers), `mcp` (an MCP server over stdio) |
+| Queries   | `search <words>` (any status and scope; description and log too), `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
+| Upkeep    | `check`: what wants fixing, with the commands that fix it; exit 1 when it found something |
+| Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
+| Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
+
+More: [Scopes](scopes.md), [Monitor](monitor.md), [Sync and status](sync.md),
+[Importing and exporting](import-export.md), [Agents](agents.md).
+
+## What to work on: ready and next
+
+`ready` lists the open tickets whose dependencies are closed, best first; `next` is the first:
+
+1. work that is wanted now; then work put off: labelled `deferred`, `optional`, `later`,
+   `someday`, `icebox`, `parked`, `wontfix` or `*-later`, on the ticket or an epic above it;
+   last, work still open under a closed epic (probably left behind: moved out of scope or
+   forgotten; the warnings name the epic so you can re-parent or close it)
+2. priority, raised to the highest priority of the work waiting on it: a P4 that a P1
+   depends on ranks as P1 (and is warned about: raise it or drop the dependency)
+3. work of an epic or parent in progress before new work
+4. the earlier milestone, from labels like `m1` or `lumen-m2`
+5. how many tickets finishing it unblocks, then age
+
+`next` says when a ticket was ranked up or is only there because nothing else is ready.
+`defer <id> -r why` puts work off (the `deferred` label and a log entry), `undefer` takes it
+up again; a note in the log alone does not.
+
+## Working on a ticket
+
+`start` and `handoff` record the code commit checked out (and how many files were
+uncommitted); `show` says where work started and how many commits followed on the current
+branch. `create` and `update` take `--description-file` / `--acceptance-file` (`-` for
+stdin); `update --append` adds to the text instead of replacing it.
+
+`approvable` lists the tickets in review whose tickets below are all closed, deepest first:
+approving those can make their parents approvable. `link <id> <commit|#PR|url>` records where
+the work is; `show` lists the links, and `approve` notes linked commits that are not on the
+current branch yet. `--json` output always has every field (empty lists, `null` for
+`closed_at` while open); the contract is in [json.md](json.md).
+
+## Critical path
+
+The critical path (`critical-path`, the monitor panel, and the Insights forecast with its
+finish date) is the longest chain of the wanted work: a chain that only leads to work put
+off or left under a closed epic does not set it. Put-off tickets appear on it only when
+wanted work waits on them; they are marked, and the warnings name the dependency.
+
+## check
+
+`check` lists the warnings for agents and scripts: work left under a closed epic or parent,
+high-priority work waiting on lower-priority or put-off work, in-progress work idle for
+longer than `--stale` (72h), references to missing tickets, dependency cycles, and store
+files that could not be read. Each comes with the tickets it is about and the commands that
+would fix it (`--json`: `kind`, `tickets`, `message`, `fixes`, `safe`). Only the missing
+references are marked safe to fix without asking; the rest are decisions for whoever owns
+the work. It exits with 1 when it found something, so it can gate a script or CI.
+
+## Ids and lifecycle
+
+Ids can be abbreviated to any unique prefix or suffix. The reading commands (`list`, `show`,
+`ready`, `next`, `query`, ...) take `--json`.
+
+Lifecycle: `open → in_progress → in_review → closed`, with `reject` back to `in_progress`,
+`stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`. The implementer
+cannot approve their own work unless they say `--self-review`.
+
+## Environment
+
+`GTIX_ACTOR` (who acts; default `git config user.name`), `GTIX_DIR`,
+`GTIX_REPO` / `GTIX_BRANCH` (where `init` puts the tickets),
+`GTIX_DEFER_COMMIT=1` (write changes without committing them; the next commit or sync takes
+them all in one commit, as the monitor does),
+`GTIX_PREFIX` (id prefix; default: the prefix and length of the store's ids, else `gt-` + 10 hex), `GTIX_SCOPE` (scope; overrides the branch binding),
+`GTIX_INVERT_SCROLL=1` (the monitor's `--invert-scroll`).
+
+Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents
+under one name still cannot both win a `claim`: every start draws its own claim token.)
+Ids are `<prefix>-` plus 10 random hex digits, so clones that work offline do not collide;
+if they ever do, `sync` gives the local ticket a new id instead of merging two tickets into one.

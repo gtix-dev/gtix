@@ -1,0 +1,123 @@
+# Where the tickets live
+
+[← README](../README.md)
+
+gtix keeps its tickets in git, not in a database: by default on a branch of the code
+repository, optionally in a central repository of their own, or in a plain directory without
+git. This page covers how to choose, the layout of a store, and how gtix recovers from
+crashes and hand edits. The file format itself is specified in [format.md](format.md).
+
+## Why git
+
+Tickets live on their own branch, `gtix`, checked out in a hidden worktree at `.git/gtix`.
+Every change is a commit, and `gtix sync` exchanges commits through `origin`. Every clone,
+every worktree and every code branch sees the same tickets, and code diffs never contain
+ticket churn.
+
+Each ticket's log is an append-only JSONL file merged by git's `union` driver, so concurrent
+notes from different clones never conflict. When two clones edit the same ticket file, sync
+keeps the version with the newer `updated` time and keeps both sides of the log.
+
+## The ticket branch (default)
+
+By default on the branch `gtix` of the code repository, checked out in `.git/gtix` and
+exchanged through `origin`. A fresh clone's `gtix init` fetches the branch, so the team's
+board is there.
+
+On a terminal, the first `gtix init` in a clone asks a few questions: where the tickets live
+(the branch `gtix`, another branch, a central repository, a plain directory), whether to add
+the gtix section to `AGENTS.md`, and which agent harnesses found on the machine to connect.
+It shows a summary and changes nothing until you agree. Flags skip the questions;
+`gtix init --wizard` asks again later.
+
+## A central repository
+
+Not every project wants its tickets next to its code: a public repository would publish
+them. An open-source project can keep its tickets in a private repository instead, one
+branch per project if several share it:
+
+```sh
+gtix init --repo git@github.com:acme/tickets.git --branch web --shared
+git add .gtix && git commit -m "tickets live in acme/tickets"   # for teammates
+```
+
+- `.git/gtix` is then a clone of the central repository of its own. The code repository
+  holds no ticket ref at all, so nothing done there — `git push --all`, `--mirror`, a fork —
+  can publish a ticket.
+- `init` saves what it used to the clone's git config (`gtix.repo`, `gtix.branch`). With
+  `--shared` it also writes `.gtix` (git config syntax) for teammates: their `gtix init`
+  reads it, says so and pins it. A repository given as a relative path (`--repo
+  ../tickets.git`) goes into `.gtix` relative to the repository's top, where it is read from,
+  so it works in every clone laid out the same way. gtix reads `.gtix` only on `init` and warns when it changes
+  later; a merged change cannot redirect anybody's tickets behind their back. Each clone
+  switches when its owner runs `gtix init --adopt`, which refuses while anything of the
+  current store is not on origin, and leaves the tickets there where they are.
+- `GTIX_REPO` and `GTIX_BRANCH` give the same for one `init`; `--branch` alone picks another
+  branch of the code repository.
+- gtix never moves tickets on its own. A repository that already keeps tickets on a branch
+  is not switched to a central one; copy them over with `gtix export -A -c` and `gtix import`,
+then commit a `.gtix` that names the new place for everyone to adopt.
+- Stores made by earlier versions, on the branch `gtix.dev` in `.git/gtix.dev`, keep working
+  as they are, and a fresh clone of such a repository adopts that branch.
+
+## A plain directory
+
+`gtix init --dir PATH` (or `GTIX_DIR=PATH`) uses a plain directory instead: no git, no sync.
+When the init wizard makes one for a repository, it saves the directory in the clone's git
+config (`gtix.dir`), so every command there uses it. (`GTIX_DIR` may also name a checkout of
+a ticket branch, one whose commit has the tickets, which then commits and syncs as usual; a
+code repository given as `GTIX_DIR` stays a plain store. Telling the two apart takes git,
+of any version: a plain store needs git only when its directory is a git checkout.)
+
+Every command, `init` and its wizard find the store in the same order: `GTIX_DIR`, then
+`gtix.dir`, then the repository's own store in `.git/gtix`. `init` refuses to set up a store
+the first two would hide (`--repo`, `--branch`, or `--dir` naming another directory), and
+says how to stop using the plain store instead.
+
+## Storage format
+
+```
+.git/gtix/                 worktree of branch gtix (or a clone of the central repository)
+  README.md                  what the branch is, for anyone browsing it
+  .gitattributes             *.jsonl merge=union
+  .gtix-format               the store format version (1)
+  tickets/<id>.md            YAML frontmatter (all fields) + markdown description
+  tickets/<id>.jsonl         append-only log: create, status, review, handoff, progress, ...
+```
+
+The format is specified in [format.md](format.md), so other tools can read and write
+the same stores, and the `--json` output of every command in [json.md](json.md).
+
+Commits on the ticket branch run without the repository's hooks (they guard code, not
+tickets); your signing configuration applies as usual. A gtix that finds a newer format
+version reads the tickets but refuses to change them, so an old binary on one machine cannot
+damage a store a newer one has upgraded; a store without the marker gets it with its next
+change.
+
+## Recovery
+
+gtix repairs what a crash or a hand edit leaves behind, says so on stderr (in the monitor:
+in the footer), and never guesses where data could be lost. It cleans up git state only after
+its own crash: while it changes the store it keeps a marker in the worktree's git directory,
+and a rebase or lock found without that marker is somebody's own git work, which gtix
+leaves alone (and refuses to change tickets until the rebase is finished). Stores in
+`GTIX_DIR` are never cleaned up.
+
+| Left behind | What happens |
+|-------------|--------------|
+| a sync killed in the middle of a rebase | the rebase is aborted before the next change or sync; if that fails, nothing is changed |
+| git lock files (`index.lock`, `HEAD.lock`, the branch's ref lock) left by a crashed gtix | removed when older than a minute (a fresh one may belong to a running git: the change fails, and is retried later) |
+| files written but not committed | committed by the next change or sync |
+| a log line cut short, or not JSON | skipped and reported as a warning; the next entry is written on a line of its own |
+| a ticket file that does not parse (conflict markers, bad YAML) | skipped and listed under Warnings; `show` names the error |
+| `.git/gtix` deleted | checked out again from the ticket branch, or cloned again from the central repository, on the next command; other worktrees are untouched |
+| `.gtix` changed after `init` | not followed: gtix warns and keeps the repository and branch `init` pinned |
+| a store written by a newer gtix | read, but not changed: the command says to upgrade |
+| a push refused for access (a key, a password) | sync stops at once with git's message, instead of retrying |
+| the repository moved or copied | the worktree links are repaired inside this repository; a copy gets its own store and never writes into the original |
+| `edit` while somebody else changed the ticket | nothing is saved; your edit stays in the temp file |
+| two clones created the same id | `sync` gives the local ticket a new id (its log and the references to it follow) and says so; the same ticket imported in both clones is merged |
+| a ticket file names another id, or is a symbolic link | it is reported and never read or written through |
+| gtix runs from a git hook or alias | the hook's `GIT_DIR`/`GIT_INDEX_FILE` are ignored: only the ticket branch is touched |
+| a commit fails during `sync` (signing, a lock) | the rebase is aborted and nothing is lost; the next `sync` retries |
+| a change whose commit fails (a signing key not loaded) | the change is saved and the command says so, with how to unlock the key; the next change or `sync` commits it |

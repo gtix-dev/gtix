@@ -547,7 +547,14 @@ func (d *data) header(width int) string {
 	a := d.a
 	where := "plain store " + d.s.Root
 	if d.s.Git {
-		where = filepath.Base(d.s.Repo) + " · branch " + store.Branch
+		repo := d.s.Repo
+		if repo == "" { // GTIX_DIR: the checkout itself
+			repo = d.s.Root
+		}
+		where = filepath.Base(repo) + " · branch " + d.s.Branch
+		if d.s.Central != "" {
+			where += " of " + d.s.Central
+		}
 	}
 	sync := ""
 	switch {
