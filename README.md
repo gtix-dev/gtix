@@ -99,6 +99,8 @@ Lifecycle: `open → in_progress → in_review → closed`, with `reject` back t
 `stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`.
 
 Environment: `GTIX_ACTOR` (who acts; default `git config user.name`), `GTIX_DIR`,
+`GTIX_DEFER_COMMIT=1` (write changes without committing them; the next commit or sync takes
+them all in one commit, as the monitor does),
 `GTIX_PREFIX` (id prefix; default: the prefix and length of the store's ids, else `gt-` + 10 hex), `GTIX_SCOPE` (scope; overrides the branch binding).
 Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents
 under one name still cannot both win a `claim`: every start draws its own claim token.)
@@ -163,12 +165,22 @@ enter                        open                 esc             back / clear f
                              panel is filtered; words all match: text, @person, #label, type:bug, p1)
 i                            Insights page (charts and forecast), esc back
 c                            recently closed tickets
-a / x / R                    approve / reject / submit for review the selected ticket
-C / O / e                    close / reopen / edit it;  y / Y  copy its id / it as markdown
+a / x / R                    approve / reject (asks why) / submit for review the selected ticket
+C / O / e                    close (asks why) / reopen / edit it;  y / Y  copy its id / it as markdown
 n                            new ticket (under the selected epic), opened to edit with e
 A                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
 S                            Scopes panel: enter views a scope, b binds the branch to it
 ```
+
+Approve, submit for review and reopen act at once; reject and close ask for the reason in
+the footer first. Changes made in the monitor are written at once but committed together:
+approve twenty tickets, press `s`, and they go out as one commit (naming each change) and
+one push. The header counts them (`✎ 3 to commit (s)`); without a remote `s` only commits.
+Changes left when the monitor quits are committed by the next command or sync. It never lets git ask anything on the terminal it draws on: when git
+needs you (a signing key to unlock, a password for `origin`), it fails at once and a popup
+says what happened and what to do. Any key or tap closes the popup, and the board is as you
+left it. Only `e` hands the terminal over, to your editor, so git may ask there as on the
+command line.
 
 The keys follow lazygit, gh-dash, taskwarrior-tui and the Bubbles list/table/viewport. The
 wheel (a swipe on touch terminals) scrolls the content — 2 rows on the dashboard, 1 card on a
@@ -265,6 +277,7 @@ leaves alone (and refuses to change tickets until the rebase is finished). Store
 | a ticket file names another id, or is a symbolic link | it is reported and never read or written through |
 | gtix runs from a git hook or alias | the hook's `GIT_DIR`/`GIT_INDEX_FILE` are ignored: only the ticket branch is touched |
 | a commit fails during `sync` (signing, a lock) | the rebase is aborted and nothing is lost; the next `sync` retries |
+| a change whose commit fails (a signing key not loaded) | the change is saved and the command says so, with how to unlock the key; the next change or `sync` commits it |
 
 ## Importing
 
@@ -285,6 +298,11 @@ internal/cli        cobra commands
 site                gtix.dev pages (go-import tags), published by the pages workflow
 docs                demo.gif for this README (recorded with asciinema, rendered with agg)
 ```
+
+`make test` runs the tests with the race detector, `make vet` checks vet and gofmt, and
+`make cover` measures coverage across packages, including the runs of the program that the
+terminal tests start (per package and in total; HTML report in `.cover/index.html`). CI runs
+all three and puts the coverage in the run's summary.
 
 Dependencies: cobra, yaml.v3, Charm's bubbletea and lipgloss (and their transitive modules).
 

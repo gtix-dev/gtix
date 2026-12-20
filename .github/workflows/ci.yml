@@ -24,3 +24,16 @@ jobs:
       - run: make vet
       - run: make test
       - run: make build && ./bin/gtix.dev --version
+      # coverage on Linux, where the terminal tests run too: per package and in total in the
+      # run's summary, and the HTML report as an artifact
+      - name: coverage
+        if: matrix.os == 'ubuntu-latest'
+        shell: bash # -o pipefail: a failing make cover fails the step, tee or not
+        run: |
+          make cover | tee cover.txt
+          { echo '### Coverage'; echo '```'; grep -E 'coverage:|^total:' cover.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'ubuntu-latest'
+        with:
+          name: coverage
+          path: .cover/index.html

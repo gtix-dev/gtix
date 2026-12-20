@@ -1,4 +1,4 @@
-.PHONY: build test vet fmt install clean
+.PHONY: build test vet fmt install clean cover
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
@@ -13,8 +13,21 @@ vet:
 	go vet ./...
 	@test -z "$$(gofmt -l .)" || { gofmt -l .; echo "gofmt needed"; exit 1; }
 
+# cover measures the statements the tests run, across packages, including the runs of the
+# program that the terminal tests and the monitor's actions start (GTIX_COVERDIR, see
+# internal/cli/main_test.go). It prints per package and in total, and writes
+# .cover/profile.out and .cover/index.html.
+COVER := $(CURDIR)/.cover
+cover:
+	rm -rf $(COVER) && mkdir -p $(COVER)/data
+	GTIX_COVERDIR=$(COVER)/data go test -count=1 -cover -covermode=atomic -coverpkg=./... ./... -args -test.gocoverdir=$(COVER)/data
+	go tool covdata percent -i=$(COVER)/data
+	go tool covdata textfmt -i=$(COVER)/data -o $(COVER)/profile.out
+	go tool cover -html=$(COVER)/profile.out -o $(COVER)/index.html
+	@go tool cover -func=$(COVER)/profile.out | tail -1
+
 install:
 	go install -ldflags "$(LDFLAGS)" .
 
 clean:
-	rm -rf bin/
+	rm -rf bin/ .cover/
