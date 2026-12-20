@@ -26,6 +26,7 @@ func codeClone(t *testing.T, remote, name string) string {
 
 func bare(t *testing.T, base, name string) string {
 	t.Helper()
+	base = realPath(base) // as git reports paths: a temporary directory may be a link (macOS)
 	p := filepath.Join(base, name)
 	run(t, base, "git", "init", "-q", "--bare", p)
 	return p
@@ -719,7 +720,7 @@ func TestSettingsFileTextIsCleanedAndPinsAreLocal(t *testing.T) {
 // A relative --repo is the path from where init runs, not from inside .git.
 func TestRelativeRepoIsFromTheWorkingDirectory(t *testing.T) {
 	isolateGit(t)
-	base := t.TempDir()
+	base := realPath(t.TempDir()) // codeClone works from there
 	bare(t, base, "tickets.git")
 	codeClone(t, bare(t, base, "public.git"), "code")
 	s, _, err := InitWith(InitOptions{Repo: "../tickets.git"})
@@ -1104,5 +1105,23 @@ exit 128
 	t.Setenv("GTIX_DIR", "")
 	if _, err := Open(); !errors.Is(err, ErrNotInitialized) {
 		t.Fatalf("%v", err)
+	}
+}
+
+// init --repo ../x --shared from a working directory reached through a symbolic link (as
+// every temporary directory on macOS) writes ../x, not a path between two spellings.
+func TestSharedRelativeRepositoryThroughALink(t *testing.T) {
+	isolateGit(t)
+	base := t.TempDir()
+	bare(t, base, "tickets.git")
+	codeClone(t, bare(t, base, "public.git"), "code")
+	link := filepath.Join(t.TempDir(), "link")
+	os.Symlink(realPath(base), link)
+	t.Chdir(filepath.Join(link, "code"))
+	if _, _, err := InitWith(InitOptions{Repo: "../tickets.git", Shared: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := out(t, filepath.Join(link, "code"), "config", "-f", ".gtix", "gtix.repo"); got != "../tickets.git" {
+		t.Fatalf(".gtix has %q", got)
 	}
 }

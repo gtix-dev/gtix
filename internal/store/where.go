@@ -126,6 +126,14 @@ func pinnedDir(top string) string {
 	return strings.TrimSpace(d)
 }
 
+// realPath is p with symbolic links resolved, or p when it cannot be.
+func realPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
+}
+
 // fileOnly is what .gtix says, or nothing.
 func fileOnly(top string) Settings {
 	f, _ := fileSettings(top)
@@ -138,7 +146,9 @@ func fileOnly(top string) Settings {
 func shareable(top, central string, given ...Settings) string {
 	for _, g := range given { // a relative path given before (in .gtix too) keeps its spelling
 		if g.given != "" && g.given != g.Repo && g.Repo == central {
-			if r, err := filepath.Rel(top, central); err == nil {
+			// git gives the top with links resolved (macOS: /var is /private/var), the
+			// working directory may not: compare the same spelling of both
+			if r, err := filepath.Rel(realPath(top), realPath(central)); err == nil {
 				return filepath.ToSlash(r)
 			}
 		}
