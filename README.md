@@ -4,9 +4,9 @@ A git-distributed ticket tracker for humans and AI agents, with a live terminal 
 It is a mix of two small tools: the plain-file format of `tk` (one markdown file per ticket)
 and the agent workflow of `td` (review, handoffs, typed logs, actors and branches).
 
-![gtix.dev mon: a scoped board, a ticket with its handoff, another team's scope and the insights charts](docs/demo.gif)
+![gtix mon: a scoped board, a ticket with its handoff, another team's scope and the insights charts](docs/demo.gif)
 
-<sub>`gtix.dev mon` on a fictional project: bind a branch to a scope, pick the next ticket, open the
+<sub>`gtix mon` on a fictional project: bind a branch to a scope, pick the next ticket, open the
 board, look at another team, then the insights. Mouse and touch work too; narrow screens and
 phones get tabs and cards.</sub>
 
@@ -14,7 +14,7 @@ phones get tabs and cards.</sub>
 
 - **Distributed through git, not a database.** Tickets live on their own branch, `gtix.dev`,
   checked out in a hidden worktree at `.git/gtix.dev`. Every change is a commit, and
-  `gtix.dev sync` exchanges commits through `origin`. Every clone, every worktree and every code
+  `gtix sync` exchanges commits through `origin`. Every clone, every worktree and every code
   branch sees the same tickets, and code diffs never contain ticket churn.
 - **Merges without conflicts where it matters.** Each ticket's log is an append-only JSONL file
   merged by git's `union` driver, so concurrent notes from different clones never conflict.
@@ -28,13 +28,13 @@ phones get tabs and cards.</sub>
 ## Install and start
 
 ```sh
-go install gtix.dev@latest  # Go 1.24 or newer; or: make build (bin/gtix.dev)
-cd your-repo && gtix.dev init        # creates (or fetches) the gtix.dev branch
-gtix.dev create "Fix the parser" -p P1 -t bug -l parser
-gtix.dev mon                         # live dashboard
+go install gtix.dev/gtix@latest  # Go 1.24 or newer; or: make build (bin/gtix)
+cd your-repo && gtix init        # creates (or fetches) the gtix.dev branch
+gtix create "Fix the parser" -p P1 -t bug -l parser
+gtix mon                         # live dashboard
 ```
 
-`gtix.dev init --dir PATH` (or `GTIX_DIR=PATH`) uses a plain directory instead: no git, no sync.
+`gtix init --dir PATH` (or `GTIX_DIR=PATH`) uses a plain directory instead: no git, no sync.
 (`GTIX_DIR` may also name a checkout of the `gtix.dev` branch, which then commits and syncs as usual.)
 
 gtix runs on Linux and macOS and needs git 2.42 or newer.
@@ -115,23 +115,23 @@ see everything. A **scope** gives each team its own default view of it: a name o
 
 ```sh
 git switch -c rr.master.feature1-base
-gtix.dev scope feature1                 # bind this branch; the scope exists once tickets use it
-gtix.dev create "Parser" -p P1          # joins feature1
+gtix scope feature1                 # bind this branch; the scope exists once tickets use it
+gtix create "Parser" -p P1          # joins feature1
 git switch -c rr.master.feature1-parser
-gtix.dev next                           # "branch rr.master.feature1-parser joins scope feature1
+gtix next                           # "branch rr.master.feature1-parser joins scope feature1
                                     #  (inherited from rr.master.feature1-base)", then the pick
 ```
 
 - **Binding is local and never merged.** It lives in the clone's git config
   (`branch.<name>.gtixScope`): never committed, pushed or merged into master; it follows
   `git branch -m` and goes away with `git branch -d`. Teammates bind their own clones to the
-  same name; `gtix.dev scope` lists the scopes of the plan with their ticket counts.
+  same name; `gtix scope` lists the scopes of the plan with their ticket counts.
 - **Automatic for new branches.** An unbound branch inherits the scope of the branch it was
   created from (from the reflogs: `git switch -c`, `git checkout -b`, `git branch x base`,
   `git worktree add -b`) and is bound on first use, so it keeps the scope after the reflog
   expires. When the parent cannot be told (`git branch x` while worktrees on different
-  branches share that commit), the branch stays unbound: run `gtix.dev scope <name>` in it.
-  `gtix.dev scope --clear` binds a branch to no scope, which also stops inheritance; an
+  branches share that commit), the branch stays unbound: run `gtix scope <name>` in it.
+  `gtix scope --clear` binds a branch to no scope, which also stops inheritance; an
   unbound branch with no scoped parent (like `main`) shows every ticket.
 - **In a scope** `list`, `ready`, `next`, `blocked`, `critical-path`, `query`, `mon` and the
   Insights page show its tickets only. Unscoped tickets and other scopes need `-A/--all`.
@@ -144,7 +144,7 @@ gtix.dev next                           # "branch rr.master.feature1-parser join
   on us*). `blocked` on the command line lists both directions too.
 - `--scope <name>` (or `GTIX_SCOPE`) works in another scope for one command without
   touching the binding (`--scope -` selects the unscoped tickets);
-  `gtix.dev update <id> --set-scope <name>` moves a ticket.
+  `gtix update <id> --set-scope <name>` moves a ticket.
 - **The Scopes panel** of the monitor (`S`, or More ▾ → Scopes) lists every scope like
   lazygit lists branches: progress, ○●◎✓ counts, ready ▶ and blocked ⟵ tickets, how many of
   its tickets block us or wait on us, and the local branches bound to it. `enter` (or a tap)
@@ -193,12 +193,12 @@ height, rows as cards with the title wrapped, the primary panels **Now** (in pro
 `GTIX_INVERT_SCROLL=1` if your terminal sends the opposite direction). The footer labels are
 buttons. In a ticket, tap a parent, dependency, blocked ticket or child to open it, and `[◀ …]`
 to go back. `v` cycles the layout
-(auto, tabs, dashboard). `gtix.dev mon --once --width 48 --height 45 [--focus ready]` prints
+(auto, tabs, dashboard). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
 exactly one such screen.
 
 | Panel         | Shows |
 |---------------|-------|
-| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix.dev next`: priority, then how many tickets finishing it unblocks, then age |
+| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority, then how many tickets finishing it unblocks, then age |
 | In progress   | assignee, branch, time since the last activity; idle longer than `--stale` (72h) is warned |
 | In review     | tickets waiting for a reviewer |
 | Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
@@ -217,7 +217,7 @@ is not bound.
 `i` (on a phone: **More ▾ → Insights**, or the `i stats` button) opens a scrollable page of
 charts drawn from the ticket history: the creation and close times plus every logged status
 change. On wide terminals (≥120 columns) the panels sit in two columns.
-`gtix.dev mon --once --width 200 --height 54 --focus insights` prints it.
+`gtix mon --once --width 200 --height 54 --focus insights` prints it.
 
 | Chart                  | Shows |
 |------------------------|-------|
@@ -281,15 +281,15 @@ leaves alone (and refuses to change tickets until the rebase is finished). Store
 
 ## Importing
 
-`gtix.dev import tickets.json` adds tickets with their logs from a JSON array: each element is a
-ticket as `gtix.dev query --json` prints it, plus a `log` array of entries. The whole file is
+`gtix import tickets.json` adds tickets with their logs from a JSON array: each element is a
+ticket as `gtix query --json` prints it, plus a `log` array of entries. The whole file is
 checked first (ids, statuses, types, priorities, scopes, times), and nothing is written when
 something is wrong. A ticket whose id exists stops the import; `--skip-existing` skips it.
 
 ## Layout
 
 ```
-main.go             entry point
+gtix/main.go        entry point (the command is named after its directory)
 internal/ticket     model, file format, analysis (ready, next, blocked, critical path, epics)
 internal/store      files, locking, log, git worktree, sync and conflict resolution
 internal/render     terminal text shared by the CLI and the monitor

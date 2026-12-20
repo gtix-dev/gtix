@@ -59,7 +59,7 @@ func cmdLine(args ...string) string {
 			q[i] = quote(s)
 		}
 	}
-	return "gtix.dev " + strings.Join(q, " ")
+	return "gtix " + strings.Join(q, " ")
 }
 
 // takeUp is the fix for a put-off ticket that wanted work waits on: drop the "not now"

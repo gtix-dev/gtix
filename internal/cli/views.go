@@ -195,9 +195,9 @@ func scopeHint(ts []*ticket.Ticket, n int) {
 	}
 	msg := fmt.Sprintf("gtix: %d tickets shown: no scope is bound to this branch. ", n)
 	if len(names) > 0 {
-		msg += "Bind one with `gtix.dev scope <name>`; there are " + strings.Join(names, ", ")
+		msg += "Bind one with `gtix scope <name>`; there are " + strings.Join(names, ", ")
 	} else {
-		msg += "To see one feature only, give its tickets a scope (`gtix.dev update --set-scope <name> <id>...`) and bind the branch (`gtix.dev scope <name>`)"
+		msg += "To see one feature only, give its tickets a scope (`gtix update --set-scope <name> <id>...`) and bind the branch (`gtix scope <name>`)"
 	}
 	fmt.Fprintln(os.Stderr, msg)
 }

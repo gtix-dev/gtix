@@ -191,7 +191,7 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 	return b.String()
 }
 
-// Links are the commits, PRs and URLs linked to a ticket (gtix.dev link), oldest first.
+// Links are the commits, PRs and URLs linked to a ticket (gtix link), oldest first.
 func Links(log []ticket.Entry) []string {
 	var out []string
 	for _, e := range log {

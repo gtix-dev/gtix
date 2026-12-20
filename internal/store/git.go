@@ -135,9 +135,9 @@ It is managed by gtix, https://gtix.dev, and has no history in common with the c
 do not merge it.
 
 ` + "```sh" + `
-go install gtix.dev@latest
-gtix.dev init   # checks this branch out in a hidden worktree, .git/gtix.dev
-gtix.dev list   # or: gtix.dev mon
+go install gtix.dev/gtix@latest
+gtix init   # checks this branch out in a hidden worktree, .git/gtix.dev
+gtix list   # or: gtix mon
 ` + "```" + `
 `
 
@@ -283,7 +283,7 @@ type UncommittedError struct {
 const Saved = "saved, not committed yet"
 
 func (e *UncommittedError) Error() string {
-	msg := Saved + " (the next change or `gtix.dev sync` commits it): " + e.Err.Error()
+	msg := Saved + " (the next change or `gtix sync` commits it): " + e.Err.Error()
 	if e.Hint != "" {
 		msg += "\n" + e.Hint
 	}
@@ -320,13 +320,13 @@ func signingHint(dir string) string {
 	switch strings.TrimSpace(format) {
 	case "ssh":
 		if k := strings.TrimSuffix(key, ".pub"); k != key {
-			return "git signs commits with " + k + ": load it into your ssh-agent (ssh-add " + k + "), then run `gtix.dev sync`"
+			return "git signs commits with " + k + ": load it into your ssh-agent (ssh-add " + k + "), then run `gtix sync`"
 		}
-		return "git signs commits with an SSH key: load it into your ssh-agent (ssh-add), then run `gtix.dev sync`"
+		return "git signs commits with an SSH key: load it into your ssh-agent (ssh-add), then run `gtix sync`"
 	case "x509":
-		return "git signs commits with an X.509 certificate: unlock it, then run `gtix.dev sync`"
+		return "git signs commits with an X.509 certificate: unlock it, then run `gtix sync`"
 	}
-	return "git signs commits with GPG: unlock the key in gpg-agent (for example by signing anything in a terminal), then run `gtix.dev sync`"
+	return "git signs commits with GPG: unlock the key in gpg-agent (for example by signing anything in a terminal), then run `gtix sync`"
 }
 
 // SyncStatus describes the store relative to the last fetched remote state.

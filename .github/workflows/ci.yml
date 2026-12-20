@@ -23,7 +23,7 @@ jobs:
           go-version-file: go.mod
       - run: make vet
       - run: make test
-      - run: make build && ./bin/gtix.dev --version
+      - run: make build && ./bin/gtix --version
       # coverage on Linux, where the terminal tests run too: per package and in total in the
       # run's summary, and the HTML report as an artifact
       - name: coverage

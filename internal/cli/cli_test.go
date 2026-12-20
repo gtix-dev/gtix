@@ -187,7 +187,7 @@ func TestAgentsWritesAndUpdatesItsSection(t *testing.T) {
 	if b, _ := os.ReadFile("CLAUDE.md"); string(b) != s+"\n## After\n" {
 		t.Fatalf("not updated in place:\n%s", b)
 	}
-	if out, _ := gtix(t, dir, "agents"); !strings.Contains(out, "gtix.dev claim <id>") {
+	if out, _ := gtix(t, dir, "agents"); !strings.Contains(out, "gtix claim <id>") {
 		t.Fatalf("print: %q", out)
 	}
 	if _, _, err := gtixErr(t, dir, "agents", "AGENTS.md"); err == nil {

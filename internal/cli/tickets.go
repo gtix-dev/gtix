@@ -309,7 +309,7 @@ func updateCmd() *cobra.Command {
 one commit; if it fails for any of them, none is changed. --log adds the same log entry
 (a decision) to each, e.g. why they were moved:
 
-  gtix.dev update --parent gt-1a2b3c --log "moved under the reader epic" gt-111111 gt-222222`,
+  gtix update --parent gt-1a2b3c --log "moved under the reader epic" gt-111111 gt-222222`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			if len(args) > 1 && c.Flags().Changed("title") {
@@ -414,7 +414,7 @@ func editCmd() *cobra.Command {
 				return fmt.Errorf("edited ticket is invalid, nothing saved, your edit is in %s: %w", tmp.Name(), err)
 			}
 			if after.ID != id {
-				return saved(fmt.Errorf("the id cannot be changed here: use `gtix.dev rename %s <new-id>`", id))
+				return saved(fmt.Errorf("the id cannot be changed here: use `gtix rename %s <new-id>`", id))
 			}
 			if _, err := ticket.ParseStatus(string(after.Status)); err != nil {
 				return saved(err)

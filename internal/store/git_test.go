@@ -375,7 +375,7 @@ func TestInitNamesTheBranchAndWorktreeGtixDev(t *testing.T) {
 		t.Fatalf("worktree %s, want .git/gtix.dev", s.Root)
 	}
 	out, err := exec.Command("git", "-C", s.Repo, "show", "gtix.dev:README.md").Output()
-	if err != nil || !strings.Contains(string(out), "https://gtix.dev") || !strings.Contains(string(out), "go install gtix.dev@latest") {
+	if err != nil || !strings.Contains(string(out), "https://gtix.dev") || !strings.Contains(string(out), "go install gtix.dev/gtix@latest") {
 		t.Fatalf("branch README: %v\n%s", err, out)
 	}
 }

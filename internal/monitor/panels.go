@@ -526,7 +526,7 @@ func (d *data) scopeLabel(short bool) string {
 	case short:
 		return ""
 	case strings.Contains(d.how, "not bound"):
-		return sDim.Render("◇ no scope · gtix.dev scope <name>")
+		return sDim.Render("◇ no scope · gtix scope <name>")
 	}
 	return ""
 }

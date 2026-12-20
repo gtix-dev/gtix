@@ -27,14 +27,14 @@
   <h1>gtix</h1>
   <p class="lede">Tickets in git, for humans and AI agents, with a live terminal monitor.</p>
 
-  <pre><code>go install gtix.dev@latest
-cd your-repo &amp;&amp; gtix.dev init
-gtix.dev create "Fix the parser" -p P1
-gtix.dev mon</code></pre>
+  <pre><code>go install gtix.dev/gtix@latest
+cd your-repo &amp;&amp; gtix init
+gtix create "Fix the parser" -p P1
+gtix mon</code></pre>
 
   <h2>What it is</h2>
   <ul>
-    <li><strong>Distributed through git.</strong> Tickets are markdown files on their own branch, checked out in a hidden worktree. <code>gtix.dev sync</code> exchanges them through <code>origin</code>; code diffs never contain ticket churn.</li>
+    <li><strong>Distributed through git.</strong> Tickets are markdown files on their own branch, checked out in a hidden worktree. <code>gtix sync</code> exchanges them through <code>origin</code>; code diffs never contain ticket churn.</li>
     <li><strong>Made for agents.</strong> <code>next</code>, <code>claim</code>, <code>handoff</code>, review that the implementer cannot approve, and <code>--json</code> everywhere.</li>
     <li><strong>Scopes per feature.</strong> Bind a branch to a feature once; its branches and worktrees follow, while dependencies on other features stay visible.</li>
     <li><strong>A monitor you leave open:</strong> what is next, who works on what, the critical path, a forecast, burn-down and flow, on a wide screen or a phone.</li>

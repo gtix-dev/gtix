@@ -109,8 +109,8 @@ func TestCheckListsIssuesWithFixes(t *testing.T) {
 	if !errors.Is(err, errFound) {
 		t.Fatalf("check found something: exit 1 (%v)", err)
 	}
-	for _, want := range []string{"[closed-parent] " + epic + " (epic)", "directly under it: " + child, "gtix.dev reopen " + epic,
-		"[priority-inversion] " + p1, "gtix.dev update " + p4 + " -p P1", "gtix.dev dep rm " + p1 + " " + p4} {
+	for _, want := range []string{"[closed-parent] " + epic + " (epic)", "directly under it: " + child, "gtix reopen " + epic,
+		"[priority-inversion] " + p1, "gtix update " + p4 + " -p P1", "gtix dep rm " + p1 + " " + p4} {
 		if !strings.Contains(out, want) {
 			t.Errorf("check output lacks %q:\n%s", want, out)
 		}
@@ -131,7 +131,7 @@ func TestCheckListsIssuesWithFixes(t *testing.T) {
 			fix = is.Fixes[0]
 		}
 	}
-	if fix != "gtix.dev undefer "+p4+` -r "<why it is wanted now>"` {
+	if fix != "gtix undefer "+p4+` -r "<why it is wanted now>"` {
 		t.Fatalf("take-up fix = %q", fix)
 	}
 	gtix(t, dir, "reopen", epic)

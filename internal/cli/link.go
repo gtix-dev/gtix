@@ -27,7 +27,7 @@ func linkCmd() *cobra.Command {
 a branch, HEAD), a pull request (#123, owner/repo#123) or a URL. show lists them; approve
 warns when a linked commit is not on the current branch yet.
 
-  gtix.dev link gt-1a2b3c HEAD '#42'`,
+  gtix link gt-1a2b3c HEAD '#42'`,
 		Args: cobra.MinimumNArgs(2),
 		RunE: func(c *cobra.Command, args []string) error {
 			var refs []string

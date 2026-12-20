@@ -582,13 +582,13 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 
 	// no scope: no hint unless the branch is unbound, and "a" does nothing
-	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: gtix.dev scope <name>" }})
+	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: gtix scope <name>" }})
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · gtix.dev scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · gtix scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
 		t.Errorf("unbound branch:\n%s", v)
 	}
 }
@@ -1016,8 +1016,8 @@ func TestMonitorCreatesTickets(t *testing.T) {
 // the keys work as before. A commit that failed after the change was saved says so.
 func TestMonitorActionFailurePopup(t *testing.T) {
 	s := fixture(t)
-	out := "gtix: saved, not committed yet (the next change or `gtix.dev sync` commits it): git commit: exit status 128\n" +
-		"git signs commits with /k: load it into your ssh-agent (ssh-add /k), then run `gtix.dev sync`\n"
+	out := "gtix: saved, not committed yet (the next change or `gtix sync` commits it): git commit: exit status 128\n" +
+		"git signs commits with /k: load it into your ssh-agent (ssh-add /k), then run `gtix sync`\n"
 	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
 		return out, errors.New("exit status 1")
 	}})

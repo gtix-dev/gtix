@@ -70,8 +70,8 @@ func TestTakeUpUndefersWhereTheLabelIs(t *testing.T) {
 	}
 	for _, c := range cases {
 		is := waitsOnLater(t, c.ts)
-		want := "gtix.dev undefer " + c.at + ` -r "<why it is wanted now>"`
-		if len(is.Fixes) != 2 || is.Fixes[0] != want || is.Fixes[1] != "gtix.dev dep rm p d" {
+		want := "gtix undefer " + c.at + ` -r "<why it is wanted now>"`
+		if len(is.Fixes) != 2 || is.Fixes[0] != want || is.Fixes[1] != "gtix dep rm p d" {
 			t.Errorf("%s: fixes %q, want %q first", c.name, is.Fixes, want)
 		}
 		if len(is.Tickets) != 2 || is.Tickets[0] != "p" || is.Tickets[1] != "d" {

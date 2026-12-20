@@ -22,8 +22,8 @@ description, acceptance criteria or log (handoffs too), or @person, #label, type
 Every status and scope is searched; the best matches come first (id and title before the
 text), each with where it matched.
 
-  gtix.dev search merge lock
-  gtix.dev search @ses_1 #review-finding`,
+  gtix search merge lock
+  gtix search @ses_1 #review-finding`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()

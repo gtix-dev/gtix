@@ -113,7 +113,7 @@ run it before ending a session, and write the handoff it asks for.`,
 				fmt.Printf("you are %s on %s (%s)\n", me, store.CodeBranch(), scope)
 				fmt.Printf("\nYour work in progress (%d):\n", len(work))
 				if len(work) == 0 {
-					fmt.Println("  none: take the next ticket with gtix.dev claim <id>")
+					fmt.Println("  none: take the next ticket with gtix claim <id>")
 				}
 				for _, w := range work {
 					t := full.ByID[w.ID]
@@ -134,7 +134,7 @@ run it before ending a session, and write the handoff it asks for.`,
 					if w.HandoffDue {
 						notes = append(notes, "handoff due")
 					}
-					fmt.Printf("    %s · gtix.dev show %s\n", joinDot(notes), t.ID)
+					fmt.Printf("    %s · gtix show %s\n", joinDot(notes), t.ID)
 				}
 				fmt.Printf("\nIn review, ready for you to approve (%d):\n", len(review))
 				for _, t := range review {
@@ -145,7 +145,7 @@ run it before ending a session, and write the handoff it asks for.`,
 					fmt.Println("  " + render.Line(t))
 				}
 				if n := len(a.Issues); n > 0 {
-					fmt.Printf("\n%d issue(s) to look at: gtix.dev check\n", n)
+					fmt.Printf("\n%d issue(s) to look at: gtix check\n", n)
 				}
 			}
 			if checkHandoff {
@@ -158,7 +158,7 @@ run it before ending a session, and write the handoff it asks for.`,
 				if !jsonOut {
 					for _, w := range work {
 						if w.HandoffDue {
-							fmt.Printf("handoff due: %s %s\n  gtix.dev handoff %s --done ... --remaining ...\n", w.ID, w.Title, w.ID)
+							fmt.Printf("handoff due: %s %s\n  gtix handoff %s --done ... --remaining ...\n", w.ID, w.Title, w.ID)
 						}
 					}
 				}

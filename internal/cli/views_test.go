@@ -154,7 +154,7 @@ func TestListSuggestsAScope(t *testing.T) {
 		t.Errorf("hint without scopes: %q", hint)
 	}
 	importN(t, dir, "cc", "feat", 2)
-	if _, hint := gtix(t, dir, "list"); !strings.Contains(hint, "Bind one with `gtix.dev scope <name>`; there are feat (2 open)") {
+	if _, hint := gtix(t, dir, "list"); !strings.Contains(hint, "Bind one with `gtix scope <name>`; there are feat (2 open)") {
 		t.Errorf("hint with scopes: %q", hint)
 	}
 	for _, args := range [][]string{{"list", "-A"}, {"list", "--json"}, {"--scope", "feat", "list"}} {
@@ -174,7 +174,7 @@ func TestScopeDescribesTheBinding(t *testing.T) {
 			t.Errorf("scope %v: want %q in\n%s", args, want, out)
 		}
 	}
-	want("no scope (branch main is not bound: gtix.dev scope <name>): every ticket is shown")
+	want("no scope (branch main is not bound: gtix scope <name>): every ticket is shown")
 	want("main: no scope, every ticket is shown", "--clear")
 	want("no scope (branch main is bound to no scope)")
 	want("main: scope feat · new scope: no tickets use it yet", "feat")

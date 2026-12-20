@@ -485,7 +485,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if text := msg.err.Error(); msg.asked || text != m.syncErr {
 				lines := strings.Split(text, "\n")
 				if store.NeedsYou(msg.err) {
-					lines = append(lines, "", "The monitor cannot ask for a passphrase or a password: unlock the key (ssh-add), or run `gtix.dev sync` in a terminal.")
+					lines = append(lines, "", "The monitor cannot ask for a passphrase or a password: unlock the key (ssh-add), or run `gtix sync` in a terminal.")
 				}
 				m.popup(sBad, "sync failed", lines)
 			}
