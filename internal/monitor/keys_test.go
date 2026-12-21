@@ -115,17 +115,17 @@ func TestCopyCmdWritesOSC52(t *testing.T) {
 // terminal that would overwrite the clipboard.)
 func TestCopyKeysFlashWhatTheyCopy(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 200, 50)
-	m.focus = "review"
+	m.board.focus = "review"
 	_, cmd := m.Update(runeKey('y'))
-	if cmd == nil || !strings.Contains(m.note, "copied the id of r") {
-		t.Fatalf("y: cmd %v note %q", cmd, m.note)
+	if cmd == nil || !strings.Contains(m.chrome.note, "copied the id of r") {
+		t.Fatalf("y: cmd %v note %q", cmd, m.chrome.note)
 	}
 	m.show("c")
 	_, cmd = m.Update(runeKey('Y'))
-	if cmd == nil || !strings.Contains(m.note, "copied the ticket as markdown of c") {
-		t.Fatalf("Y: cmd %v note %q", cmd, m.note)
+	if cmd == nil || !strings.Contains(m.chrome.note, "copied the ticket as markdown of c") {
+		t.Fatalf("Y: cmd %v note %q", cmd, m.chrome.note)
 	}
-	if m.detail != "c" {
+	if m.ticket.id != "c" {
 		t.Fatal("Y closed the ticket view")
 	}
 }
@@ -141,14 +141,14 @@ func TestActionKeysWithNothingSelected(t *testing.T) {
 	m := loaded(t, s, Options{Act: func(...string) (string, error) { ran++; return "", nil },
 		Edit: func(string) *exec.Cmd { return exec.Command("true") }}, 160, 40)
 	for _, k := range "yYe" {
-		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.note != "" || m.acting != "" {
-			t.Errorf("%c with nothing selected: cmd %v note %q acting %q", k, cmd, m.note, m.acting)
+		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.chrome.note != "" || m.act.running != "" {
+			t.Errorf("%c with nothing selected: cmd %v note %q acting %q", k, cmd, m.chrome.note, m.act.running)
 		}
 	}
 	for _, k := range "axRCO" {
-		m.note = ""
-		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.ask != nil || !strings.Contains(m.note, "select a ticket first") {
-			t.Errorf("%c with nothing selected: cmd %v ask %v note %q", k, cmd, m.ask, m.note)
+		m.chrome.note = ""
+		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.act.ask != nil || !strings.Contains(m.chrome.note, "select a ticket first") {
+			t.Errorf("%c with nothing selected: cmd %v ask %v note %q", k, cmd, m.act.ask, m.chrome.note)
 		}
 	}
 	if ran != 0 {
@@ -159,17 +159,17 @@ func TestActionKeysWithNothingSelected(t *testing.T) {
 // A monitor without Act or Edit only shows: n says it cannot change tickets, e does nothing.
 func TestReadOnlyMonitorRefusesNewAndEdit(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 200, 50)
-	m.focus = "review"
-	if _, cmd := m.Update(runeKey('n')); cmd != nil || m.ask != nil || !strings.Contains(m.note, "this monitor cannot change tickets") {
-		t.Fatalf("n read-only: cmd %v ask %v note %q", cmd, m.ask, m.note)
+	m.board.focus = "review"
+	if _, cmd := m.Update(runeKey('n')); cmd != nil || m.act.ask != nil || !strings.Contains(m.chrome.note, "this monitor cannot change tickets") {
+		t.Fatalf("n read-only: cmd %v ask %v note %q", cmd, m.act.ask, m.chrome.note)
 	}
-	m.note = ""
-	if _, cmd := m.Update(runeKey('e')); cmd != nil || m.acting != "" || m.note != "" {
-		t.Fatalf("e without Edit: cmd %v acting %q note %q", cmd, m.acting, m.note)
+	m.chrome.note = ""
+	if _, cmd := m.Update(runeKey('e')); cmd != nil || m.act.running != "" || m.chrome.note != "" {
+		t.Fatalf("e without Edit: cmd %v acting %q note %q", cmd, m.act.running, m.chrome.note)
 	}
-	m.note = ""
-	if _, cmd := m.Update(runeKey('x')); cmd != nil || m.ask != nil || !strings.Contains(m.note, "cannot change tickets") {
-		t.Fatalf("x read-only: cmd %v ask %v note %q", cmd, m.ask, m.note)
+	m.chrome.note = ""
+	if _, cmd := m.Update(runeKey('x')); cmd != nil || m.act.ask != nil || !strings.Contains(m.chrome.note, "cannot change tickets") {
+		t.Fatalf("x read-only: cmd %v ask %v note %q", cmd, m.act.ask, m.chrome.note)
 	}
 }
 
@@ -180,15 +180,15 @@ func TestNewTicketParent(t *testing.T) {
 	m := loaded(t, s, Options{Act: func(...string) (string, error) { return "", nil }}, 200, 50)
 	m.show("a") // a task
 	m.Update(runeKey('n'))
-	if m.ask == nil || !m.ask.create || m.ask.id != "" || !strings.Contains(ansi.Strip(m.View()), "new ticket · title:") {
-		t.Fatalf("n on a task: %+v", m.ask)
+	if m.act.ask == nil || !m.act.ask.create || m.act.ask.id != "" || !strings.Contains(ansi.Strip(m.View()), "new ticket · title:") {
+		t.Fatalf("n on a task: %+v", m.act.ask)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	m.d.full.ByID["ep"].Status = ticket.Closed
 	m.show("ep")
 	m.Update(runeKey('n'))
-	if m.ask == nil || m.ask.id != "" {
-		t.Fatalf("n on a closed epic must not use it as parent: %+v", m.ask)
+	if m.act.ask == nil || m.act.ask.id != "" {
+		t.Fatalf("n on a closed epic must not use it as parent: %+v", m.act.ask)
 	}
 }
 
@@ -200,20 +200,20 @@ func TestEditRunsOneAtATime(t *testing.T) {
 	ran := 0
 	m := loaded(t, s, Options{Act: func(...string) (string, error) { ran++; return "", nil },
 		Edit: func(id string) *exec.Cmd { edited = append(edited, id); return exec.Command("true") }}, 200, 50)
-	m.focus = "review"
+	m.board.focus = "review"
 	_, cmd := m.Update(runeKey('e'))
-	if cmd == nil || m.acting != "edit r" || len(edited) != 1 || edited[0] != "r" {
-		t.Fatalf("e: cmd %v acting %q edited %v", cmd, m.acting, edited)
+	if cmd == nil || m.act.running != "edit r" || len(edited) != 1 || edited[0] != "r" {
+		t.Fatalf("e: cmd %v acting %q edited %v", cmd, m.act.running, edited)
 	}
-	if _, again := m.Update(runeKey('e')); again != nil || len(edited) != 1 || !strings.Contains(m.note, "edit r still runs") {
-		t.Fatalf("second e while editing: %v %v %q", again, edited, m.note)
+	if _, again := m.Update(runeKey('e')); again != nil || len(edited) != 1 || !strings.Contains(m.chrome.note, "edit r still runs") {
+		t.Fatalf("second e while editing: %v %v %q", again, edited, m.chrome.note)
 	}
-	if _, a := m.Update(runeKey('a')); a != nil || ran != 0 || !strings.Contains(m.note, "edit r still runs") {
-		t.Fatalf("a while editing: %v ran %d %q", a, ran, m.note)
+	if _, a := m.Update(runeKey('a')); a != nil || ran != 0 || !strings.Contains(m.chrome.note, "edit r still runs") {
+		t.Fatalf("a while editing: %v ran %d %q", a, ran, m.chrome.note)
 	}
 	m.Update(actDoneMsg{verb: verbEdit, id: "r"})
-	if m.acting != "" || !strings.Contains(m.note, "edited r") {
-		t.Fatalf("after the editor: acting %q note %q", m.acting, m.note)
+	if m.act.running != "" || !strings.Contains(m.chrome.note, "edited r") {
+		t.Fatalf("after the editor: acting %q note %q", m.act.running, m.chrome.note)
 	}
 }
 
@@ -223,19 +223,19 @@ func TestNewTicketWhileAnActionRuns(t *testing.T) {
 	s := fixture(t)
 	var ran [][]string
 	m := loaded(t, s, Options{Act: func(args ...string) (string, error) { ran = append(ran, args); return "", nil }}, 200, 50)
-	m.focus = "review"
+	m.board.focus = "review"
 	_, approve := m.Update(runeKey('a')) // runs in the background, not finished yet
 	if approve == nil {
 		t.Fatal("a did not start the approve")
 	}
 	m.Update(runeKey('n'))
-	if m.ask == nil {
-		t.Fatalf("n while an action runs: no prompt, note %q", m.note)
+	if m.act.ask == nil {
+		t.Fatalf("n while an action runs: no prompt, note %q", m.chrome.note)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Keep me")})
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if cmd != nil || m.ask == nil || m.ask.input != "Keep me" || !strings.Contains(m.note, "still runs") {
-		t.Fatalf("enter while the approve runs: cmd %v, ask %+v, note %q", cmd != nil, m.ask, m.note)
+	if cmd != nil || m.act.ask == nil || m.act.ask.input != "Keep me" || !strings.Contains(m.chrome.note, "still runs") {
+		t.Fatalf("enter while the approve runs: cmd %v, ask %+v, note %q", cmd != nil, m.act.ask, m.chrome.note)
 	}
 	m.Update(approve()) // the approve is done; enter now creates the ticket with the typed title
 	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -277,12 +277,12 @@ func TestSyncWithoutRemoteCommitsPending(t *testing.T) {
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "no remote") || !strings.Contains(v, "✎ 1 to commit (s)") {
 		t.Fatalf("header does not count the pending change:\n%s", firstLine(v))
 	}
-	if _, quit := m.Update(runeKey('q')); quit != nil || !strings.Contains(m.note, "1 change(s) not committed yet") {
-		t.Fatalf("q with a change pending quit at once: note %q", m.note)
+	if _, quit := m.Update(runeKey('q')); quit != nil || !strings.Contains(m.chrome.note, "1 change(s) not committed yet") {
+		t.Fatalf("q with a change pending quit at once: note %q", m.chrome.note)
 	}
 	_, cmd := m.Update(runeKey('s'))
-	if cmd == nil || !m.syncing || !strings.Contains(m.d.syncMsg, "committing…") {
-		t.Fatalf("s: cmd %v syncing %v msg %q", cmd, m.syncing, m.d.syncMsg)
+	if cmd == nil || !m.sync.running || !strings.Contains(m.d.syncMsg, "committing…") {
+		t.Fatalf("s: cmd %v syncing %v msg %q", cmd, m.sync.running, m.d.syncMsg)
 	}
 	if _, again := m.Update(runeKey('s')); again != nil {
 		t.Fatal("a second s while the first runs started another")
@@ -292,8 +292,8 @@ func TestSyncWithoutRemoteCommitsPending(t *testing.T) {
 		t.Fatalf("sync message %+v", msg)
 	}
 	m.Update(msg)
-	if m.syncing || !strings.Contains(m.note, "committed 1 change(s) · no remote to push to") {
-		t.Fatalf("after s: syncing %v note %q", m.syncing, m.note)
+	if m.sync.running || !strings.Contains(m.chrome.note, "committed 1 change(s) · no remote to push to") {
+		t.Fatalf("after s: syncing %v note %q", m.sync.running, m.chrome.note)
 	}
 	if v := ansi.Strip(m.View()); strings.Contains(firstLine(v), "✎") {
 		t.Fatalf("header still counts uncommitted changes:\n%s", firstLine(v))
@@ -310,11 +310,11 @@ func TestSyncWithoutRemoteCommitsPending(t *testing.T) {
 
 	_, cmd = m.Update(runeKey('s')) // nothing left: says so, instead of "committed 0"
 	m.Update(cmd())
-	if !strings.Contains(m.note, "nothing to commit") {
-		t.Fatalf("s with nothing pending: %q", m.note)
+	if !strings.Contains(m.chrome.note, "nothing to commit") {
+		t.Fatalf("s with nothing pending: %q", m.chrome.note)
 	}
-	if _, quit := m.Update(runeKey('q')); quit != nil || !strings.Contains(m.note, "again to quit") {
-		t.Fatalf("one q quit, or did not say how: %q", m.note)
+	if _, quit := m.Update(runeKey('q')); quit != nil || !strings.Contains(m.chrome.note, "again to quit") {
+		t.Fatalf("one q quit, or did not say how: %q", m.chrome.note)
 	}
 	if _, quit := m.Update(runeKey('q')); quit == nil {
 		t.Fatal("q q with nothing pending did not quit")
@@ -327,8 +327,8 @@ func TestSyncWithoutRemoteCommitsPending(t *testing.T) {
 // period still schedules its reloads.
 func TestSyncInPlainStoreAndTicks(t *testing.T) {
 	m := loaded(t, fixture(t), Options{SyncEvery: time.Minute}, 160, 40)
-	if _, cmd := m.Update(runeKey('s')); cmd != nil || m.syncing {
-		t.Fatalf("s in a plain store: %v syncing %v", cmd, m.syncing)
+	if _, cmd := m.Update(runeKey('s')); cmd != nil || m.sync.running {
+		t.Fatalf("s in a plain store: %v syncing %v", cmd, m.sync.running)
 	}
 	if m.Init() == nil {
 		t.Fatal("Init scheduled nothing")
@@ -348,16 +348,16 @@ func TestBindScopeRefusals(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 160, 40)
 
 	m.bindScope("-x") // a name git would take as an option
-	if !strings.Contains(m.note, "invalid scope") {
-		t.Fatalf("invalid name: note %q", m.note)
+	if !strings.Contains(m.chrome.note, "invalid scope") {
+		t.Fatalf("invalid name: note %q", m.chrome.note)
 	}
 	if out, err := exec.Command("git", "-C", repo, "config", "--get-regexp", "gtixscope").CombinedOutput(); err == nil {
 		t.Fatalf("an invalid name was written to the config: %s", out)
 	}
 
 	gitIn(t, repo, "checkout", "-q", "--detach")
-	if m.bindScope("f1") || !strings.Contains(m.note, "not on a branch: nothing to bind") {
-		t.Fatalf("detached HEAD: note %q", m.note)
+	if m.bindScope("f1") || !strings.Contains(m.chrome.note, "not on a branch: nothing to bind") {
+		t.Fatalf("detached HEAD: note %q", m.chrome.note)
 	}
 }
 
@@ -381,8 +381,8 @@ func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 		m.Update(runeKey('j'))
 	}
 	m.Update(runeKey('b'))
-	if m.focus != "scopes" || !strings.Contains(m.note, "not on a branch") {
-		t.Fatalf("failed bind: focus %q note %q", m.focus, m.note)
+	if m.board.focus != "scopes" || !strings.Contains(m.chrome.note, "not on a branch") {
+		t.Fatalf("failed bind: focus %q note %q", m.board.focus, m.chrome.note)
 	}
 }
 
@@ -401,8 +401,8 @@ func TestCtrlCAndTheQuitButtonWithASearch(t *testing.T) {
 	}
 	x, y := at(t, m.View(), "◀ back")
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if v := ansi.Strip(m.View()); m.filter != "" || !strings.Contains(v, "[q quit]") {
-		t.Fatalf("◀ back did not clear the search (%q):\n%s", m.filter, lastLine(v))
+	if v := ansi.Strip(m.View()); m.board.filter != "" || !strings.Contains(v, "[q quit]") {
+		t.Fatalf("◀ back did not clear the search (%q):\n%s", m.board.filter, lastLine(v))
 	}
 }
 
@@ -506,22 +506,22 @@ func TestScrollKeysInTicketAndInsights(t *testing.T) {
 	}
 	for _, s := range steps {
 		m.Update(s.k)
-		if m.detail != "a" || m.detailOff != s.want {
-			t.Fatalf("ticket view %q: off %d want %d (detail %q)", s.k.String(), m.detailOff, s.want, m.detail)
+		if m.ticket.id != "a" || m.ticket.off != s.want {
+			t.Fatalf("ticket view %q: off %d want %d (detail %q)", s.k.String(), m.ticket.off, s.want, m.ticket.id)
 		}
 	}
 	m.back()
 	m.Update(runeKey('i'))
-	if !m.insights {
+	if !m.ins.on {
 		t.Fatal("i did not open insights")
 	}
 	m.Update(runeKey('d'))
-	if m.insOff != 9 {
-		t.Fatalf("insights d: off %d", m.insOff)
+	if m.ins.off != 9 {
+		t.Fatalf("insights d: off %d", m.ins.off)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyCtrlU})
-	if m.insOff != 0 {
-		t.Fatalf("insights ctrl+u: off %d", m.insOff)
+	if m.ins.off != 0 {
+		t.Fatalf("insights ctrl+u: off %d", m.ins.off)
 	}
 }
 
@@ -603,14 +603,14 @@ func TestTextInputsEditByCharacter(t *testing.T) {
 		start func(m *model)
 		text  func(m *model) string
 	}{
-		{"filter", func(m *model) { m.Update(runeKey('/')) }, func(m *model) string { return m.filter }},
+		{"filter", func(m *model) { m.Update(runeKey('/')) }, func(m *model) string { return m.board.filter }},
 		{"scope find", func(m *model) {
 			m.Update(runeKey('S'))
-			if m.Update(runeKey('/')); !m.scopeTyping {
+			if m.Update(runeKey('/')); !m.board.scopeTyping {
 				t.Fatal("/ in Scopes does not search the scopes")
 			}
 		}, func(m *model) string { return m.o.scopeFind }},
-		{"reason", func(m *model) { m.Update(runeKey('C')) }, func(m *model) string { return m.ask.input }},
+		{"reason", func(m *model) { m.Update(runeKey('C')) }, func(m *model) string { return m.act.ask.input }},
 	} {
 		m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
 		var err error

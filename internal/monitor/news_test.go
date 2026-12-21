@@ -20,7 +20,7 @@ func TestSyncNewsForMeWaitsForS(t *testing.T) {
 	other := digest.Change{Ticket: "gt-8", Title: "docs", Kind: digest.ChangeNew, Text: "new task P2 by ann"}
 
 	m.Update(syncDoneMsg{res: store.SyncResult{Pulled: 2, Changes: []digest.Change{mine, other}}})
-	if m.pop != nil {
+	if m.chrome.pop != nil {
 		t.Fatal("a periodic sync opened a popup")
 	}
 	if h := ansi.Strip(m.d.syncMsg); !strings.Contains(h, "pulled 2, pushed 0 commit(s) · 1 for you, s lists them") {
@@ -32,7 +32,7 @@ func TestSyncNewsForMeWaitsForS(t *testing.T) {
 	}
 
 	m.Update(syncDoneMsg{res: store.SyncResult{}, asked: true})
-	if m.pop == nil {
+	if m.chrome.pop == nil {
 		t.Fatal("s did not list what came in for the user")
 	}
 	v := ansi.Strip(m.View())
@@ -42,9 +42,9 @@ func TestSyncNewsForMeWaitsForS(t *testing.T) {
 		}
 	}
 
-	m.pop = nil
+	m.chrome.pop = nil
 	m.Update(syncDoneMsg{res: store.SyncResult{Pulled: 1, Changes: []digest.Change{other}}, asked: true})
-	if m.pop != nil {
+	if m.chrome.pop != nil {
 		t.Fatal("an s with nothing for the user opened a popup")
 	}
 	if h := ansi.Strip(m.d.syncMsg); h != "pulled 1, pushed 0 commit(s)" {
@@ -75,7 +75,7 @@ func TestSyncNewsPopupFitsASmallScreen(t *testing.T) {
 // does nothing, so there is one periodic sync however often s is pressed.
 func TestOnePeriodicSyncTimer(t *testing.T) {
 	m := &model{o: Options{SyncEvery: time.Minute}}
-	m.syncGen = 3
+	m.sync.gen = 3
 	if _, cmd := m.Update(syncTickMsg(2)); cmd != nil {
 		t.Fatal("an old timer started a sync")
 	}

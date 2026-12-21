@@ -11,8 +11,8 @@ import (
 
 // tail is the footer's right part: a fresh note, else the given hint.
 func (m *model) tail(hint string) string {
-	if m.note != "" && m.o.now().Sub(m.noteAt) < noteTTL {
-		return m.note
+	if m.chrome.note != "" && m.o.now().Sub(m.chrome.noteAt) < noteTTL {
+		return m.chrome.note
 	}
 	return hint
 }
@@ -26,7 +26,7 @@ func (m *model) screenButtons(compact bool, other string, last lastButton) []foo
 	if compact {
 		bs = []footButton{keyButton("/ find", runeKey('/')), keyButton("s sync", runeKey('s')), keyButton(other, runeKey('i')), keyButton("? help", runeKey('?'))}
 	}
-	if last == lastQuit && (m.filter != "" || m.focus == pScopes && m.o.scopeFind != "") {
+	if last == lastQuit && (m.board.filter != "" || m.board.focus == pScopes && m.o.scopeFind != "") {
 		last = lastBack // q would clear the search first: the button says so
 	}
 	switch {
@@ -76,7 +76,7 @@ func keyButton(label string, k tea.KeyMsg) footButton { return footButton{label:
 // filterChip is the footer's [✕ filter] chip: it clears the ticket search itself, where esc
 // would clear whatever is nearer first (the scope search).
 func (m *model) filterChip() footButton {
-	return footButton{label: "✕ " + m.filter, do: func(m *model) { m.filter = ""; m.followFilter() }}
+	return footButton{label: "✕ " + m.board.filter, do: func(m *model) { m.board.filter = ""; m.followFilter() }}
 }
 
 // trunc cuts s to w columns, ending in "…" when it cut; styles are kept.
@@ -124,7 +124,7 @@ func (m *model) bar(y int, labels []string, tail string, active []int, act func(
 		b.WriteString(st.Render(text))
 		bt := act(i)
 		bt.x0, bt.x1, bt.y = x, x+w, y
-		m.buttons = append(m.buttons, bt)
+		m.chrome.buttons = append(m.chrome.buttons, bt)
 		x += w + 1
 	}
 	if tail != "" && b.Len() > 0 {
@@ -138,18 +138,18 @@ func (m *model) bar(y int, labels []string, tail string, active []int, act func(
 }
 
 func (m *model) footer(y int) string {
-	if m.filtering {
-		return typing(sTitle.Render("filter: "), m.filter, "  enter apply · esc clear", m.w)
+	if m.board.filtering {
+		return typing(sTitle.Render("filter: "), m.board.filter, "  enter apply · esc clear", m.w)
 	}
-	if m.scopeTyping {
+	if m.board.scopeTyping {
 		return m.scopeFindLine()
 	}
-	if m.ask != nil {
+	if m.act.ask != nil {
 		return trunc(m.askLine(), m.w)
 	}
 	bs := m.screenButtons(false, "i insights", lastQuit)
 	tail := m.tail(navHint("panel", "row") + " · enter/tap: open · a approve x reject C close (? all keys)")
-	if m.filter != "" {
+	if m.board.filter != "" {
 		bs = append([]footButton{m.filterChip()}, bs...)
 	}
 	if m.err != nil {

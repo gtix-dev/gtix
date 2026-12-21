@@ -81,9 +81,9 @@ This ticket
 func (m *model) helpPage() string {
 	page := helpBoard
 	switch {
-	case m.detail != "":
+	case m.ticket.id != "":
 		page = helpTicket
-	case m.insights:
+	case m.ins.on:
 		page = helpInsights
 	}
 	return strings.Replace(page, "gtix monitor", strings.TrimSpace("gtix monitor "+m.o.Version), 1)

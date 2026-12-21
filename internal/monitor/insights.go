@@ -488,9 +488,9 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 // insightsTap acts on a tap at screen position x, y of the Insights page; a box's title
 // selects the box.
 func (m *model) insightsTap(x, y int) {
-	for t := range zonesAt(m.insTargets, x, y) {
+	for t := range zonesAt(m.ins.targets, x, y) {
 		if t.act.none() {
-			m.insSel = slices.IndexFunc(m.insAll, func(a itarget) bool { return a.box == t.box })
+			m.ins.sel = slices.IndexFunc(m.ins.all, func(a itarget) bool { return a.box == t.box })
 			return
 		}
 		m.perform(t.act)
@@ -501,22 +501,22 @@ func (m *model) insightsTap(x, y int) {
 // insightsBox moves the keyboard selection to the first stop of the next (+1) or previous
 // (-1) box, wrapping around, as tab moves between the board's panels.
 func (m *model) insightsBox(dir int) {
-	n := len(m.insAll)
+	n := len(m.ins.all)
 	if n == 0 {
 		return
 	}
-	if m.insSel < 0 {
+	if m.ins.sel < 0 {
 		m.insightsStep(dir) // the first one on screen, or the last one
 	} else {
-		cur, i := m.insAll[m.insSel].box, m.insSel
+		cur, i := m.ins.all[m.ins.sel].box, m.ins.sel
 		for range n {
-			if i = (i + dir + n) % n; m.insAll[i].box != cur {
+			if i = (i + dir + n) % n; m.ins.all[i].box != cur {
 				break
 			}
 		}
-		m.insSel = i
+		m.ins.sel = i
 	}
-	for b := m.insAll[m.insSel].box; m.insSel > 0 && m.insAll[m.insSel-1].box == b; m.insSel-- { // its first
+	for b := m.ins.all[m.ins.sel].box; m.ins.sel > 0 && m.ins.all[m.ins.sel-1].box == b; m.ins.sel-- { // its first
 	}
 	m.insReveal()
 }
@@ -525,35 +525,35 @@ func (m *model) insightsBox(dir int) {
 // page and scrolls it into view, as j and k move through a panel's rows: it stops at the
 // ends, where the page scrolls on to show what is past the last stop.
 func (m *model) insightsStep(dir int) {
-	n := len(m.insAll)
+	n := len(m.ins.all)
 	if n == 0 {
-		m.insOff = max(0, m.insOff+dir)
+		m.ins.off = max(0, m.ins.off+dir)
 		return
 	}
 	switch {
-	case m.insSel < 0 && dir > 0:
-		m.insSel = 0
-		for i, t := range m.insAll { // start at the first one on screen
-			if t.line >= m.insOff {
-				m.insSel = i
+	case m.ins.sel < 0 && dir > 0:
+		m.ins.sel = 0
+		for i, t := range m.ins.all { // start at the first one on screen
+			if t.line >= m.ins.off {
+				m.ins.sel = i
 				break
 			}
 		}
-	case m.insSel < 0:
-		m.insSel = n - 1
-	case m.insSel+dir < 0 || m.insSel+dir >= n:
-		m.insOff = max(0, m.insOff+dir) // clamped when drawn
+	case m.ins.sel < 0:
+		m.ins.sel = n - 1
+	case m.ins.sel+dir < 0 || m.ins.sel+dir >= n:
+		m.ins.off = max(0, m.ins.off+dir) // clamped when drawn
 		return
 	default:
-		m.insSel += dir
+		m.ins.sel += dir
 	}
 	m.insReveal()
 }
 
 // insightsJump selects the first stop of box n (1 to 9), as the digits jump to a panel.
 func (m *model) insightsJump(n int) {
-	if i := slices.IndexFunc(m.insAll, func(t itarget) bool { return t.box == n }); i >= 0 {
-		m.insSel = i
+	if i := slices.IndexFunc(m.ins.all, func(t itarget) bool { return t.box == n }); i >= 0 {
+		m.ins.sel = i
 		m.insReveal()
 	}
 }
@@ -563,39 +563,39 @@ func (m *model) insightsJump(n int) {
 // first stop on screen after scrolling down, the last after scrolling up. With no stop on
 // screen (inside a tall box) it stays.
 func (m *model) insFollow(down bool) {
-	view := max(m.insView, 1)
-	if m.insLines > 0 {
-		m.insOff = min(m.insOff, max(0, m.insLines-view)) // as the page is drawn
+	view := max(m.ins.view, 1)
+	if m.ins.lines > 0 {
+		m.ins.off = min(m.ins.off, max(0, m.ins.lines-view)) // as the page is drawn
 	}
-	on := func(t itarget) bool { return t.line >= m.insOff && t.line < m.insOff+view }
-	if m.insSel >= 0 && m.insSel < len(m.insAll) && on(m.insAll[m.insSel]) {
+	on := func(t itarget) bool { return t.line >= m.ins.off && t.line < m.ins.off+view }
+	if m.ins.sel >= 0 && m.ins.sel < len(m.ins.all) && on(m.ins.all[m.ins.sel]) {
 		return
 	}
-	i := slices.IndexFunc(m.insAll, on)
+	i := slices.IndexFunc(m.ins.all, on)
 	if !down {
-		for j := len(m.insAll) - 1; j >= 0; j-- {
-			if on(m.insAll[j]) {
+		for j := len(m.ins.all) - 1; j >= 0; j-- {
+			if on(m.ins.all[j]) {
 				i = j
 				break
 			}
 		}
 	}
 	if i >= 0 {
-		m.insSel = i
+		m.ins.sel = i
 	}
 }
 
 // insReveal scrolls the selection into view; a box without items, whole if it fits.
 func (m *model) insReveal() {
-	t, view := m.insAll[m.insSel], max(m.insView, 1)
+	t, view := m.ins.all[m.ins.sel], max(m.ins.view, 1)
 	if t.act.none() {
-		if t.line-1 < m.insOff || t.last >= m.insOff+view {
-			m.insOff = max(0, t.line-1)
+		if t.line-1 < m.ins.off || t.last >= m.ins.off+view {
+			m.ins.off = max(0, t.line-1)
 		}
 		return
 	}
-	if t.line < m.insOff+1 || t.line >= m.insOff+view-1 {
-		m.insOff = revealAt(t.line, view)
+	if t.line < m.ins.off+1 || t.line >= m.ins.off+view-1 {
+		m.ins.off = revealAt(t.line, view)
 	}
 }
 
@@ -607,30 +607,30 @@ func (m *model) insightsView() string {
 	headH := lipgloss.Height(head)
 	lines, targets := m.d.insightsLines(m.w)
 	view := max(m.h-headH-1, 1)
-	m.insOff = max(0, min(m.insOff, len(lines)-view))
-	end := min(len(lines), m.insOff+view)
-	m.insAll, m.insView, m.insLines = targets, view, len(lines)
-	if m.insSel >= len(targets) {
-		m.insSel = len(targets) - 1
+	m.ins.off = max(0, min(m.ins.off, len(lines)-view))
+	end := min(len(lines), m.ins.off+view)
+	m.ins.all, m.ins.view, m.ins.lines = targets, view, len(lines)
+	if m.ins.sel >= len(targets) {
+		m.ins.sel = len(targets) - 1
 	}
-	if m.insSel < 0 { // always a selection, as on the board: the first stop on screen
-		m.insSel = slices.IndexFunc(targets, func(t itarget) bool { return t.line >= m.insOff })
+	if m.ins.sel < 0 { // always a selection, as on the board: the first stop on screen
+		m.ins.sel = slices.IndexFunc(targets, func(t itarget) bool { return t.line >= m.ins.off })
 	}
-	m.insTargets = m.insTargets[:0]
-	shown := slices.Clone(lines[m.insOff:end])
+	m.ins.targets = m.ins.targets[:0]
+	shown := slices.Clone(lines[m.ins.off:end])
 	for i, t := range targets { // to screen lines
-		if t.line >= m.insOff && t.line < end {
-			if i == m.insSel { // inside the box border
-				shown[t.line-m.insOff] = cursorRange(shown[t.line-m.insOff], t.x0+1, t.x1-1)
+		if t.line >= m.ins.off && t.line < end {
+			if i == m.ins.sel { // inside the box border
+				shown[t.line-m.ins.off] = cursorRange(shown[t.line-m.ins.off], t.x0+1, t.x1-1)
 			}
-			t.line += headH - m.insOff
-			m.insTargets = append(m.insTargets, t)
+			t.line += headH - m.ins.off
+			m.ins.targets = append(m.ins.targets, t)
 		}
 	}
-	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.insOff))
+	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.ins.off))
 	bs := m.screenButtons(m.tabbed(), "◀ board", lastNone)
 	hint := fmt.Sprintf("insights %d-%d/%d · %s · enter/tap: a ticket opens, a person, type or label filters",
-		m.insOff+1, end, len(lines), navHint("box", "item"))
+		m.ins.off+1, end, len(lines), navHint("box", "item"))
 	if m.tabbed() {
 		hint = "tap: open · swipe: scroll" // as on the phone's board
 	}
@@ -643,7 +643,7 @@ func (m *model) insightsView() string {
 // page keys between items, enter opens; i and the back keys go back to the board.
 func (m *model) insightsKey(key string) tea.Cmd {
 	if key == "i" || isBack(key) {
-		m.insights = false
+		m.ins.on = false
 		return nil
 	}
 	switch key {
@@ -654,12 +654,12 @@ func (m *model) insightsKey(key string) tea.Cmd {
 	case "r":
 		m.reload()
 	case "?":
-		m.help = true
+		m.chrome.help = true
 	case "/": // the filter is the board's: it shows what it finds there
-		m.insights, m.filtering = false, true
+		m.ins.on, m.board.filtering = false, true
 	case "enter":
-		if m.insSel >= 0 && m.insSel < len(m.insAll) && !m.insAll[m.insSel].act.none() {
-			m.perform(m.insAll[m.insSel].act)
+		if m.ins.sel >= 0 && m.ins.sel < len(m.ins.all) && !m.ins.all[m.ins.sel].act.none() {
+			m.perform(m.ins.all[m.ins.sel].act)
 		}
 	default:
 		if d, ok := digit(key); ok {
@@ -676,16 +676,16 @@ func (m *model) insightsKey(key string) tea.Cmd {
 		case navUp:
 			m.insightsStep(-1)
 		default:
-			before := m.insOff
-			if scrollKey(&m.insOff, key, max(1, m.h-4)) {
+			before := m.ins.off
+			if scrollKey(&m.ins.off, key, max(1, m.h-4)) {
 				switch n {
 				case navTop: // the top and its first stop, as g selects the first row
-					m.insSel = -1
+					m.ins.sel = -1
 					m.insightsStep(1)
 				case navEnd: // the bottom and its last stop
-					m.insSel = len(m.insAll) - 1
+					m.ins.sel = len(m.ins.all) - 1
 				default:
-					m.insFollow(m.insOff >= before)
+					m.insFollow(m.ins.off >= before)
 				}
 			}
 		}

@@ -20,12 +20,12 @@ type opened struct {
 
 // back closes the open ticket, returning to the previous one if there is one.
 func (m *model) back() {
-	m.detail, m.detailSel, m.detailSec, m.detailHead, m.detailSecOff = "", -1, 0, false, -1
-	if n := len(m.stack); n > 0 { // the ticket we came from, with what was selected in it
-		o := m.stack[n-1]
-		m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine = o.id, o.off, o.sel, o.at, o.line
-		m.detailBack = true // its selection is shown again, even if the screen shrank meanwhile
-		m.stack = m.stack[:n-1]
+	m.ticket.id, m.ticket.sel, m.ticket.sec, m.ticket.head, m.ticket.secOff = "", -1, 0, false, -1
+	if n := len(m.ticket.stack); n > 0 { // the ticket we came from, with what was selected in it
+		o := m.ticket.stack[n-1]
+		m.ticket.id, m.ticket.off, m.ticket.sel, m.ticket.at, m.ticket.line = o.id, o.off, o.sel, o.at, o.line
+		m.ticket.back = true // its selection is shown again, even if the screen shrank meanwhile
+		m.ticket.stack = m.ticket.stack[:n-1]
 	}
 }
 
@@ -33,19 +33,19 @@ func (m *model) back() {
 // is cleared.
 func (m *model) followFilter() {
 	switch {
-	case m.filter != "":
-		m.focus = pFound
-	case m.focus == pFound:
-		m.focus = pActive // the first panel, as when the monitor starts
+	case m.board.filter != "":
+		m.board.focus = pFound
+	case m.board.focus == pFound:
+		m.board.focus = pActive // the first panel, as when the monitor starts
 	}
 }
 
 // show opens a ticket; from an open ticket it remembers where to go back to.
 func (m *model) show(id string) {
-	if m.detail != "" && m.detail != id {
-		m.stack = append(m.stack, opened{m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine})
+	if m.ticket.id != "" && m.ticket.id != id {
+		m.ticket.stack = append(m.ticket.stack, opened{m.ticket.id, m.ticket.off, m.ticket.sel, m.ticket.at, m.ticket.line})
 	}
-	m.detail, m.detailOff, m.detailSel, m.detailSec, m.detailHead, m.detailSecOff = id, 0, -1, 0, false, -1
+	m.ticket.id, m.ticket.off, m.ticket.sel, m.ticket.sec, m.ticket.head, m.ticket.secOff = id, 0, -1, 0, false, -1
 }
 
 // open acts on a row: a menu entry opens its panel, a ticket row opens the ticket.
@@ -57,7 +57,7 @@ func (m *model) open(r row) {
 	m.perform(it)
 }
 
-func (m *model) flash(s string) { m.note, m.noteAt = s, m.o.now() }
+func (m *model) flash(s string) { m.chrome.note, m.chrome.noteAt = s, m.o.now() }
 
 func (m *model) reload() {
 	if ns := m.notes.take(); len(ns) > 0 {
@@ -78,26 +78,26 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.reload()
 		return m, tick(m.o.Interval)
 	case syncTickMsg:
-		if int(msg) != m.syncGen { // a timer from before a later sync: the newer one is running
+		if int(msg) != m.sync.gen { // a timer from before a later sync: the newer one is running
 			return m, nil
 		}
 		return m, m.syncNow(false)
 	case syncDoneMsg:
-		m.syncing = false
+		m.sync.running = false
 		m.reload()
 		if msg.err != nil {
 			m.addNews(msg.res) // a push that failed after pulling: what came in is kept
 			m.d.syncMsg = sBad.Render("sync failed: " + firstLine(msg.err.Error()))
-			if text := msg.err.Error(); msg.asked || text != m.syncErr {
+			if text := msg.err.Error(); msg.asked || text != m.sync.err {
 				lines := strings.Split(text, "\n")
 				if store.NeedsYou(msg.err) {
 					lines = append(lines, "", "The monitor cannot ask for a passphrase or a password: unlock the key (ssh-add), or run `gtix sync` in a terminal.")
 				}
 				m.popup(sBad, "sync failed", lines)
 			}
-			m.syncErr = msg.err.Error()
+			m.sync.err = msg.err.Error()
 		} else {
-			m.syncErr = ""
+			m.sync.err = ""
 			m.d.syncedAt, m.d.syncMsg = m.o.now(), ""
 			switch {
 			case msg.local && msg.committed > 0:
@@ -116,7 +116,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// the screen, so its news waits in the header for the next s
 			if msg.asked {
 				m.showNews()
-			} else if n := len(m.news); n > 0 {
+			} else if n := len(m.sync.news); n > 0 {
 				m.d.syncMsg = sOK.Render(fmt.Sprintf("%d for you, s lists them", n))
 				if msg.res.Pulled+msg.res.Pushed > 0 {
 					m.d.syncMsg = sOK.Render(msg.res.String()+" · ") + m.d.syncMsg
@@ -124,8 +124,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if m.o.SyncEvery > 0 { // every sync, also one s started, restarts the one timer
-			m.syncGen++
-			gen := m.syncGen
+			m.sync.gen++
+			gen := m.sync.gen
 			return m, tea.Tick(m.o.SyncEvery, func(time.Time) tea.Msg { return syncTickMsg(gen) })
 		}
 	case actDoneMsg:
@@ -143,34 +143,34 @@ func firstLine(s string) string { return strings.SplitN(s, "\n", 2)[0] }
 func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
 	armed := m.quitting()
-	m.quitAt = time.Time{} // any key but a second back on the board cancels a first one
-	if key == "ctrl+c" {   // at once, whatever is open or typed
+	m.chrome.quitAt = time.Time{} // any key but a second back on the board cancels a first one
+	if key == "ctrl+c" {          // at once, whatever is open or typed
 		return tea.Quit
 	}
-	if m.pop != nil {
-		m.pop = nil
+	if m.chrome.pop != nil {
+		m.chrome.pop = nil
 		return nil
 	}
 	switch { // the modes, innermost first
-	case m.filtering:
+	case m.board.filtering:
 		m.filterKey(k)
 		return nil
-	case m.scopeTyping:
+	case m.board.scopeTyping:
 		m.scopeFindKey(k)
 		return nil
-	case m.ask != nil:
+	case m.act.ask != nil:
 		return m.askKey(k)
-	case m.help:
-		m.help = false
+	case m.chrome.help:
+		m.chrome.help = false
 		return nil
-	case m.detail != "":
+	case m.ticket.id != "":
 		return m.detailModeKey(key)
-	case m.insights:
+	case m.ins.on:
 		return m.insightsKey(key)
-	case isBack(key) && m.focus == pScopes && m.o.scopeFind != "": // back: the scope search first
+	case isBack(key) && m.board.focus == pScopes && m.o.scopeFind != "": // back: the scope search first
 		m.findScope("")
 		return nil
-	case isBack(key) && m.filter == "" && m.hasTab(m.focus): // on the board itself
+	case isBack(key) && m.board.filter == "" && m.hasTab(m.board.focus): // on the board itself
 		return m.quitKey(armed) // nothing left to go back from: twice quits
 	}
 	return m.boardKey(key)
@@ -181,7 +181,9 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 const quitWindow = noteTTL
 
 // quitting says a first back on the board waits for the second.
-func (m *model) quitting() bool { return !m.quitAt.IsZero() && m.o.now().Sub(m.quitAt) < quitWindow }
+func (m *model) quitting() bool {
+	return !m.chrome.quitAt.IsZero() && m.o.now().Sub(m.chrome.quitAt) < quitWindow
+}
 
 // quitKey handles a back key on the board, where there is nothing to go back from: the
 // second in a row quits; the first says so, with a warning when changes are not committed.
@@ -189,7 +191,7 @@ func (m *model) quitKey(armed bool) tea.Cmd {
 	if armed {
 		return tea.Quit
 	}
-	m.quitAt = m.o.now()
+	m.chrome.quitAt = m.o.now()
 	note := sDim.Render("again to quit (q, esc or ⌫)")
 	if m.d.sync.Pending > 0 || m.d.sync.Dirty {
 		n := "changes"
@@ -204,6 +206,6 @@ func (m *model) quitKey(armed bool) tea.Cmd {
 
 // focusPanel shows panel, leaving help, detail and filter: a tap on its tab.
 func (m *model) focusPanel(panel panelID) {
-	m.help, m.detail, m.filtering, m.stack = false, "", false, nil
-	m.focus = panel
+	m.chrome.help, m.ticket.id, m.board.filtering, m.ticket.stack = false, "", false, nil
+	m.board.focus = panel
 }

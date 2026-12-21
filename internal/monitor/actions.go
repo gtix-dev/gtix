@@ -67,10 +67,10 @@ type actDoneMsg struct {
 
 // selected is the ticket an action applies to: the open one, else the focused row's.
 func (m *model) selected() *ticket.Ticket {
-	if m.detail != "" {
-		return m.d.full.ByID[m.detail]
+	if m.ticket.id != "" {
+		return m.d.full.ByID[m.ticket.id]
 	}
-	if m.insights {
+	if m.ins.on {
 		return nil
 	}
 	ps, order := m.screen()
@@ -104,7 +104,7 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		if t := m.selected(); t != nil && t.Type == ticket.TypeEpic && t.Status != ticket.Closed {
 			q.id = t.ID
 		}
-		m.ask = q
+		m.act.ask = q
 		return nil, true
 	case "e":
 		t := m.selected()
@@ -112,7 +112,7 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 			return nil, true
 		}
 		id := t.ID
-		m.acting = "edit " + id
+		m.act.running = "edit " + id
 		return tea.ExecProcess(m.o.Edit(id), func(err error) tea.Msg {
 			return actDoneMsg{verb: verbEdit, id: id, err: err}
 		}), true
@@ -133,7 +133,7 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		case !a.NeedsReason:
 			return m.run(verb(a.Name), t.ID, []string{a.Name, t.ID}), true
 		default:
-			m.ask = &ask{a: a, id: t.ID}
+			m.act.ask = &ask{a: a, id: t.ID}
 		}
 		return nil, true
 	}
@@ -142,10 +142,10 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 
 // askKey edits the reason of a pending action: enter runs it, esc cancels.
 func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
-	q := m.ask
+	q := m.act.ask
 	switch k.Type {
 	case tea.KeyEsc:
-		m.ask = nil
+		m.act.ask = nil
 		m.flash(sDim.Render(q.a.Name + " cancelled"))
 	case tea.KeyEnter:
 		reason := strings.TrimSpace(q.input)
@@ -160,7 +160,7 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		if m.busy() { // keep what was typed: enter again once the running action is done
 			return nil
 		}
-		m.ask = nil
+		m.act.ask = nil
 		args := []string{q.a.Name, q.id}
 		switch {
 		case q.create:
@@ -182,8 +182,8 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 // busy says whether an action still runs, in the footer too: a second press of a, or a tap
 // while the first approve runs, must not act again, nor on the ticket that moved up after it.
 func (m *model) busy() bool {
-	if m.acting != "" {
-		m.flash(sDim.Render(m.acting + " still runs…"))
+	if m.act.running != "" {
+		m.flash(sDim.Render(m.act.running + " still runs…"))
 		return true
 	}
 	return false
@@ -194,7 +194,7 @@ func (m *model) run(v verb, id string, args []string) tea.Cmd {
 	if m.busy() {
 		return nil
 	}
-	m.acting = string(v) + " " + id
+	m.act.running = string(v) + " " + id
 	act := m.o.Act
 	m.flash(sDim.Render(string(v) + " " + id + "…"))
 	return func() tea.Msg {
@@ -206,7 +206,7 @@ func (m *model) run(v verb, id string, args []string) tea.Cmd {
 // done shows the outcome of an action and the store as it is now. A failure opens a popup
 // with all the command said, not only a line in the footer that goes away.
 func (m *model) done(msg actDoneMsg) {
-	m.acting = ""
+	m.act.running = ""
 	m.reload()
 	if msg.err != nil && msg.verb == verbEdit { // the editor had the terminal: what it said is there
 		m.popup(sBad, "edit "+msg.id+" failed", []string{msg.err.Error(), "",
@@ -267,7 +267,7 @@ func (m *model) done(msg actDoneMsg) {
 
 // askLine is the footer while an action waits for confirmation.
 func (m *model) askLine() string {
-	q := m.ask
+	q := m.act.ask
 	need := " · reason: "
 	head := q.a.Name + " " + q.id
 	if q.create {

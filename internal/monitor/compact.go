@@ -133,7 +133,7 @@ func (m *model) hasTab(key panelID) bool {
 	if !m.tabbed() {
 		return true
 	}
-	return slices.Contains(m.tabLayout(m.d.panels(m.filter)).keys, key)
+	return slices.Contains(m.tabLayout(m.d.panels(m.board.filter)).keys, key)
 }
 
 // barWidth is the width of labels drawn as buttons: "[label] " each.
@@ -184,8 +184,8 @@ func (m *model) tabbedView() string {
 
 	// Panel title line, then cards.
 	title := sTitle.Render(p.title)
-	if m.filter != "" {
-		title += sWarn.Render(" · filter \"" + m.filter + "\"")
+	if m.board.filter != "" {
+		title += sWarn.Render(" · filter \"" + m.board.filter + "\"")
 	}
 	bodyTop := 4
 	bodyH := max(m.h-bodyTop-1, 3)
@@ -231,11 +231,11 @@ func (m *model) tabbedView() string {
 		if len(body)+need > bodyH {
 			if rest := len(cards) - i; len(body) < bodyH {
 				body = append(body, trunc(sDim.Render(fmt.Sprintf("… +%d more · swipe or j/k", rest)), m.w))
-				m.hits = append(m.hits, hit{y0: bodyTop + len(body) - 1, y1: bodyTop + len(body), idx: i, more: true})
+				m.chrome.hits = append(m.chrome.hits, hit{y0: bodyTop + len(body) - 1, y1: bodyTop + len(body), idx: i, more: true})
 			}
 			break
 		}
-		m.hits = append(m.hits, hit{y0: bodyTop + len(body), y1: bodyTop + len(body) + len(cards[i]), idx: i})
+		m.chrome.hits = append(m.chrome.hits, hit{y0: bodyTop + len(body), y1: bodyTop + len(body) + len(cards[i]), idx: i})
 		body = append(body, cards[i]...)
 		shown++
 	}
@@ -315,11 +315,11 @@ func (m *model) stackedView(head, tabs string, band []panel, tabKeys []panelID) 
 	lines := []string{head, tabs}
 	y := top
 	for i, p := range band {
-		if m.filter != "" && len(band) == 1 { // alone: its title names the search, as the cards did
-			p.title += sWarn.Render(" · filter \"" + m.filter + "\"")
+		if m.board.filter != "" && len(band) == 1 { // alone: its title names the search, as the cards did
+			p.title += sWarn.Render(" · filter \"" + m.board.filter + "\"")
 		}
 		lines = append(lines, m.box(p, m.w, hs[i]))
-		m.rects = append(m.rects, rect{key: p.key, x: 0, y: y, w: m.w, h: hs[i]})
+		m.chrome.rects = append(m.chrome.rects, rect{key: p.key, x: 0, y: y, w: m.w, h: hs[i]})
 		y += hs[i]
 	}
 	for ; y < m.h-1; y++ {
@@ -331,25 +331,25 @@ func (m *model) stackedView(head, tabs string, band []panel, tabKeys []panelID) 
 // compactFooter is the tabbed layout's last line: its buttons, the filter being typed, or an
 // error.
 func (m *model) compactFooter(y int, tabs []panelID) string {
-	if m.ask != nil { // an action waiting for its confirmation or reason, as on the dashboard: before an error
+	if m.act.ask != nil { // an action waiting for its confirmation or reason, as on the dashboard: before an error
 		return trunc(m.askLine(), m.w)
 	}
-	if m.scopeTyping { // what is being typed, before an error: as on the dashboard
+	if m.board.scopeTyping { // what is being typed, before an error: as on the dashboard
 		return m.scopeFindLine()
 	}
-	if m.filtering {
-		return typing(sTitle.Render("find: "), m.filter, "  enter ok · esc clear", m.w)
+	if m.board.filtering {
+		return typing(sTitle.Render("find: "), m.board.filter, "  enter ok · esc clear", m.w)
 	}
 	if m.err != nil {
 		return trunc(sBad.Render(m.err.Error()), m.w)
 	}
 	// on a panel from the More menu, and on the menu, the last button goes back
 	last := lastQuit
-	if !slices.Contains(tabs, m.focus) {
+	if !slices.Contains(tabs, m.board.focus) {
 		last = lastBack
 	}
 	bs := m.screenButtons(true, "i stats", last)
-	if m.filter != "" {
+	if m.board.filter != "" {
 		bs = append([]footButton{m.filterChip()}, bs...)
 	}
 	return m.buttonBar(y, bs, m.tail("tap: open · swipe: scroll"))

@@ -113,7 +113,7 @@ func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
 // show it, with the given panel focused ("" for the first).
 func Frame(s *store.Store, o Options, width, height int, focus string) (string, error) {
 	m := newModel(s, o)
-	m.w, m.h, m.focus = width, height, panelID(focus)
+	m.w, m.h, m.board.focus = width, height, panelID(focus)
 	d, err := load(s, m.l, o, nil)
 	if err != nil {
 		return "", err
@@ -121,9 +121,9 @@ func Frame(s *store.Store, o Options, width, height int, focus string) (string, 
 	m.d = d
 	switch {
 	case focus == "insights":
-		m.focus, m.insights = "", true
+		m.board.focus, m.ins.on = "", true
 	case d.a.ByID[focus] != nil:
-		m.focus, m.detail = "", focus
+		m.board.focus, m.ticket.id = "", focus
 	}
 	return m.View(), nil
 }
@@ -139,7 +139,7 @@ func colWidths(total, n int) []int {
 }
 
 func newModel(s *store.Store, o Options) *model {
-	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, detailSel: -1, lists: map[panelID]*listState{}}
+	return &model{s: s, l: &store.Loader{S: s}, o: o, ins: insightState{sel: -1}, ticket: ticketState{sel: -1}, board: boardState{lists: map[panelID]*listState{}}}
 }
 
 // Run starts the interactive monitor.
@@ -170,59 +170,84 @@ type model struct {
 	o     Options
 	d     *data
 	w, h  int
+	err   error
 
-	focus         panelID                // the focused panel
-	lists         map[panelID]*listState // cursor, scroll and rows shown per panel: list(k)
-	filter        string
-	filtering     bool
-	help          bool
-	syncing       bool
-	syncErr       string    // the error of the last sync, if it failed
-	quitAt        time.Time // the first q: a second one within quitWindow quits
-	detailSel     int       // the related ticket selected in the open one (-1: none)
-	detailSec     int       // the section of the open ticket tab moved to
-	detailHead    bool      // tab moved to the section: its heading is highlighted
-	detailSecOff  int       // where sectionJump left the page: scrolled since when it differs
-	detailSecLine int       // where that section began then: a reload that moved it means scrolled
-	detailBack    bool      // back just restored the selection: scroll it into sight once
-	detailAt      string    // the id of the selected related ticket, found again after a reload
-	detailLine    int       // the line the selected related ticket was drawn on (-1: none)
-	scopeTyping   bool      // the scope search is typed: keys edit it
-	err           error
+	board  boardState   // the panels: focus, lists, search, layout
+	ticket ticketState  // the open ticket
+	ins    insightState // the Insights page
+	sync   syncState    // the background sync and what it brought
+	act    actState     // an action asked for or running
+	chrome chromeState  // what is around and over the screens: notes, popup, help, tap areas
+}
 
-	ask    *ask   // an action waiting for confirmation in the footer
-	acting string // the action whose command runs, "" for none: no other starts meanwhile
-	pop    *popup // a message over the screen until a key or a tap closes it
-	note   string // short confirmation shown in the footer for a few seconds
-	noteAt time.Time
+// boardState is the board of panels.
+type boardState struct {
+	focus       panelID                // the focused panel
+	lists       map[panelID]*listState // cursor, scroll and rows shown per panel: list(k)
+	filter      string
+	filtering   bool
+	scopeTyping bool // the scope search is typed: keys edit it
+	layout      int  // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
+}
 
-	syncGen int // generation of the periodic sync timer
+// ticketState is the ticket shown full screen.
+type ticketState struct {
+	id      string   // the ticket shown, "" for none
+	off     int      // its scroll offset
+	sel     int      // the related ticket selected in the open one (-1: none)
+	sec     int      // the section of the open ticket tab moved to
+	head    bool     // tab moved to the section: its heading is highlighted
+	secOff  int      // where sectionJump left the page: scrolled since when it differs
+	secLine int      // where that section began then: a reload that moved it means scrolled
+	back    bool     // back just restored the selection: scroll it into sight once
+	at      string   // the id of the selected related ticket, found again after a reload
+	line    int      // the line the selected related ticket was drawn on (-1: none)
+	links   []link   // tappable lines of the open ticket, relative to the screen
+	stack   []opened // tickets opened before the current one, for back
+}
 
+// insightState is the Insights page.
+type insightState struct {
+	on      bool      // the Insights page is shown ("i")
+	targets []itarget // tappable parts of the Insights page, in screen lines
+	all     []itarget // all of them, in page lines, for tab / enter
+	sel     int       // selected one (tab), -1 for none
+	view    int       // lines of the page on screen
+	lines   int       // lines of the whole page
+	off     int       // its scroll offset
+}
+
+// syncState is the background sync.
+type syncState struct {
+	running bool
+	err     string // the error of the last sync, if it failed
+	gen     int    // generation of the periodic sync timer
 	// news is what the syncs since the last s brought for the user, newsAll the rest
 	news, newsAll []digest.Change
+}
 
-	detail    string // ticket id shown full screen, "" for the dashboard
-	detailOff int
+// actState is an action on a ticket.
+type actState struct {
+	ask     *ask   // an action waiting for confirmation in the footer
+	running string // the action whose command runs, "" for none: no other starts meanwhile
+}
 
-	rects      []rect          // panel areas of the last frame (dashboard)
-	hits       []hit           // card areas of the last frame (tabbed)
-	buttons    []button        // clickable labels of the last frame
-	layout     int             // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
-	insights   bool            // the Insights page is shown ("i")
-	insTargets []itarget       // tappable parts of the Insights page, in screen lines
-	insAll     []itarget       // all of them, in page lines, for tab / enter
-	insSel     int             // selected one (tab), -1 for none
-	insView    int             // lines of the page on screen
-	insLines   int             // lines of the whole page
-	insOff     int             // its scroll offset
-	links      []link          // tappable lines of the open ticket, relative to the screen
-	nums       map[panelID]int // the digit that focuses each panel, drawn in its frame (1..9)
-	stack      []opened        // tickets opened before the current one, for back
+// chromeState is what is drawn around and over the screens, and where a tap lands.
+type chromeState struct {
+	help    bool
+	pop     *popup // a message over the screen until a key or a tap closes it
+	note    string // short confirmation shown in the footer for a few seconds
+	noteAt  time.Time
+	quitAt  time.Time       // the first q: a second one within quitWindow quits
+	rects   []rect          // panel areas of the last frame (dashboard)
+	hits    []hit           // card areas of the last frame (tabbed)
+	buttons []button        // clickable labels of the last frame
+	nums    map[panelID]int // the digit that focuses each panel, drawn in its frame (1..9)
 }
 
 // tabbed reports whether the small-screen layout is in use: one panel at a time.
 func (m *model) tabbed() bool {
-	switch m.layout {
+	switch m.board.layout {
 	case 1:
 		return true
 	case 2:
@@ -234,7 +259,7 @@ func (m *model) tabbed() bool {
 // screen returns the panels and their focus order for the current layout. The tabbed
 // layout adds the "more" menu after the primary panels.
 func (m *model) screen() (panelList, []int) {
-	ps := m.d.panels(m.filter)
+	ps := m.d.panels(m.board.filter)
 	if !m.tabbed() {
 		return ps, makeLayout(ps, m.w).order()
 	}
@@ -276,7 +301,7 @@ func (m *model) screen() (panelList, []int) {
 
 func (m *model) View() string {
 	v := m.screenView()
-	if m.pop != nil && m.w > 0 {
+	if m.chrome.pop != nil && m.w > 0 {
 		v = m.overlay(v)
 	}
 	if ls := strings.Split(v, "\n"); m.h > 0 && len(ls) > m.h { // a screen too short for the layout's least: its top
@@ -286,23 +311,23 @@ func (m *model) View() string {
 }
 
 func (m *model) screenView() string {
-	m.rects, m.buttons, m.hits = nil, nil, nil
+	m.chrome.rects, m.chrome.buttons, m.chrome.hits = nil, nil, nil
 	if m.w == 0 {
 		return "loading…"
 	}
-	if m.help {
+	if m.chrome.help {
 		return m.helpPage()
 	}
-	if m.detail != "" {
+	if m.ticket.id != "" {
 		return m.detailView()
 	}
-	if m.insights {
+	if m.ins.on {
 		return m.insightsView()
 	}
 	if m.tabbed() {
 		return m.tabbedView()
 	}
-	ps := m.d.panels(m.filter)
+	ps := m.d.panels(m.board.filter)
 	lay := makeLayout(ps, m.w)
 	order := lay.order()
 	m.focusIndex(ps, order)
@@ -331,7 +356,7 @@ func (m *model) screenView() string {
 		y := headH
 		for j, p := range sub {
 			boxes = append(boxes, m.box(p, w, hs[j]))
-			m.rects = append(m.rects, rect{key: p.key, x: ci * colW, y: y, w: w, h: hs[j]})
+			m.chrome.rects = append(m.chrome.rects, rect{key: p.key, x: ci * colW, y: y, w: w, h: hs[j]})
 			y += hs[j]
 		}
 		tallest = max(tallest, y-headH)
@@ -341,7 +366,7 @@ func (m *model) screenView() string {
 	y := headH + tallest
 	for _, i := range lay.bottom {
 		parts = append(parts, m.box(ps[i], m.w, bottomH))
-		m.rects = append(m.rects, rect{key: ps[i].key, x: 0, y: y, w: m.w, h: bottomH})
+		m.chrome.rects = append(m.chrome.rects, rect{key: ps[i].key, x: 0, y: y, w: m.w, h: bottomH})
 		y += bottomH
 	}
 	parts = append(parts, m.footer(y))
@@ -350,7 +375,7 @@ func (m *model) screenView() string {
 
 // box renders a panel, keeping its cursor visible.
 func (m *model) box(p panel, w, h int) string {
-	focused := p.key == m.focus
+	focused := p.key == m.board.focus
 	sel := min(m.list(p.key).sel, max(0, len(p.rows)-1))
 	m.list(p.key).sel = sel // fewer rows since (a reload): the cursor is on the last, for the keys too
 	visible := max(h-boxChrome, 1)
@@ -367,15 +392,15 @@ func (m *model) box(p panel, w, h int) string {
 	if !focused {
 		sel = -1
 	}
-	return numbered(box(p, w, h, sel, off, focused), m.nums[p.key])
+	return numbered(box(p, w, h, sel, off, focused), m.chrome.nums[p.key])
 }
 
 // numbers notes the digit that focuses each panel of the screen: 1..9 in the focus order.
 func (m *model) numbers(ps []panel, order []int) {
-	m.nums = map[panelID]int{}
+	m.chrome.nums = map[panelID]int{}
 	for i, k := range order {
 		if i < 9 {
-			m.nums[ps[k].key] = i + 1
+			m.chrome.nums[ps[k].key] = i + 1
 		}
 	}
 }

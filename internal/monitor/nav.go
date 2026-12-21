@@ -42,10 +42,10 @@ type listState struct{ sel, off, span int }
 
 // list is the state of panel k, made at its first use.
 func (m *model) list(k panelID) *listState {
-	l := m.lists[k]
+	l := m.board.lists[k]
 	if l == nil {
 		l = &listState{}
-		m.lists[k] = l
+		m.board.lists[k] = l
 	}
 	return l
 }
@@ -111,8 +111,8 @@ func (m *model) listKey(p panel, key string) bool {
 
 // detailKey handles the scroll keys of the open ticket.
 func (m *model) detailKey(key string) {
-	if scrollKey(&m.detailOff, key, m.detailPage()) {
-		m.detailSecOff = -1 // scrolled: tab goes on from the section at the top
+	if scrollKey(&m.ticket.off, key, m.detailPage()) {
+		m.ticket.secOff = -1 // scrolled: tab goes on from the section at the top
 	}
 }
 

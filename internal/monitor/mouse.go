@@ -26,10 +26,10 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 	if e.Action != tea.MouseActionPress {
 		return nil
 	}
-	armed := m.quitAt // a tap or swipe cancels a first back on the board, but for the q button
+	armed := m.chrome.quitAt // a tap or swipe cancels a first back on the board, but for the q button
 	defer func() {
-		if m.quitAt.Equal(armed) {
-			m.quitAt = time.Time{}
+		if m.chrome.quitAt.Equal(armed) {
+			m.chrome.quitAt = time.Time{}
 		}
 	}()
 	wheel := 0
@@ -39,25 +39,25 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 	case tea.MouseButtonWheelDown:
 		wheel = 1
 	case tea.MouseButtonLeft:
-		m.scopeTyping = false // a tap ends typing a scope search (it stays, as after enter); a swipe scrolls its results
+		m.board.scopeTyping = false // a tap ends typing a scope search (it stays, as after enter); a swipe scrolls its results
 	default:
 		return nil
 	}
 	if m.o.InvertScroll {
 		wheel = -wheel
 	}
-	if m.pop != nil {
+	if m.chrome.pop != nil {
 		if wheel == 0 {
-			m.pop = nil
+			m.chrome.pop = nil
 		}
 		return nil
 	}
-	if m.help {
-		m.help = false
+	if m.chrome.help {
+		m.chrome.help = false
 		return nil
 	}
 	if wheel == 0 {
-		for b := range zonesAt(m.buttons, e.X, e.Y) {
+		for b := range zonesAt(m.chrome.buttons, e.X, e.Y) {
 			switch {
 			case b.do != nil:
 				b.do(m)
@@ -70,11 +70,11 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		}
 	}
 	switch {
-	case m.insights && m.detail == "":
+	case m.ins.on && m.ticket.id == "":
 		m.insightsMouse(e, wheel)
-	case m.detail != "":
+	case m.ticket.id != "":
 		m.detailMouse(e, wheel)
-	case m.tabbed() && m.rects == nil: // one panel at a time; stacked panels have rectangles
+	case m.tabbed() && m.chrome.rects == nil: // one panel at a time; stacked panels have rectangles
 		m.tabbedMouse(e, wheel)
 	default:
 		m.panelMouse(e, wheel)
@@ -88,19 +88,19 @@ func (m *model) insightsMouse(e tea.MouseMsg, wheel int) {
 		m.insightsTap(e.X, e.Y)
 		return
 	}
-	m.insOff = max(0, m.insOff+wheelLines*wheel)
+	m.ins.off = max(0, m.ins.off+wheelLines*wheel)
 	m.insFollow(wheel > 0)
 }
 
 // detailMouse scrolls an open ticket, or opens the related ticket a tap hits.
 func (m *model) detailMouse(e tea.MouseMsg, wheel int) {
 	if wheel != 0 {
-		m.detailOff, m.detailHead, m.detailSecOff = max(0, m.detailOff+wheelLines*wheel), false, -1 // scrolled: tab goes on from the top
+		m.ticket.off, m.ticket.head, m.ticket.secOff = max(0, m.ticket.off+wheelLines*wheel), false, -1 // scrolled: tab goes on from the top
 		return
 	}
-	for l := range zonesAt(m.links, e.X, e.Y) { // selected, as with j and k, so that back returns to it
-		if i := slices.IndexFunc(m.related(), func(r link) bool { return r.line == l.line+m.detailOff }); i >= 0 {
-			m.detailSel, m.detailAt, m.detailLine = i, l.id, l.line+m.detailOff
+	for l := range zonesAt(m.ticket.links, e.X, e.Y) { // selected, as with j and k, so that back returns to it
+		if i := slices.IndexFunc(m.related(), func(r link) bool { return r.line == l.line+m.ticket.off }); i >= 0 {
+			m.ticket.sel, m.ticket.at, m.ticket.line = i, l.id, l.line+m.ticket.off
 		}
 		m.show(l.id)
 		return
@@ -115,7 +115,7 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 		m.scroll(p, wheel*wheelCards)
 		return
 	}
-	for h := range zonesAt(m.hits, e.X, e.Y) {
+	for h := range zonesAt(m.chrome.hits, e.X, e.Y) {
 		if h.idx < len(p.rows) {
 			m.list(p.key).sel = h.idx // cards are the More menu's entries only: no tree to fold
 			if !h.more {
@@ -128,13 +128,13 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 
 // panelMouse focuses the panel under the pointer and scrolls it, or opens the row a tap hits.
 func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
-	for r := range zonesAt(m.rects, e.X, e.Y) {
-		ps := m.d.panels(m.filter) // as built now, as the keys see them, after a reload too
+	for r := range zonesAt(m.chrome.rects, e.X, e.Y) {
+		ps := m.d.panels(m.board.filter) // as built now, as the keys see them, after a reload too
 		var p *panel
 		if i := ps.index(r.key); i >= 0 {
 			p = &ps[i]
 		}
-		m.focus = r.key
+		m.board.focus = r.key
 		if p == nil || len(p.rows) == 0 {
 			return
 		}

@@ -35,18 +35,18 @@ func (m *model) perform(it intent) {
 	case doTicket:
 		m.show(it.id)
 	case doPanel:
-		m.focus = it.panel
+		m.board.focus = it.panel
 	case doInsights:
-		m.insights, m.insOff, m.insSel = true, 0, -1
+		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
 	case doAllScopes: // from the More menu: show the board in the new view
-		before := m.noteAt
+		before := m.chrome.noteAt
 		m.toggleAll()
 		m.backToBoard(true, before)
 	case doFilter:
-		m.insights, m.filter = false, it.text // the board, filtered, with what it found in front
+		m.ins.on, m.board.filter = false, it.text // the board, filtered, with what it found in front
 		m.followFilter()
 	case doPickScope, doBranchScope, doAllTickets:
-		from, before := m.focus, m.noteAt
+		from, before := m.board.focus, m.chrome.noteAt
 		switch it.kind {
 		case doPickScope:
 			name := it.text

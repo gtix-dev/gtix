@@ -61,10 +61,10 @@ func tick(d time.Duration) tea.Cmd {
 // opens a popup. A periodic sync (--sync) opens one only when its error changes, so a remote
 // that stays out of reach does not cover the screen every minute.
 func (m *model) syncNow(asked bool) tea.Cmd {
-	if !m.s.Git || m.syncing {
+	if !m.s.Git || m.sync.running {
 		return nil
 	}
-	m.syncing = true
+	m.sync.running = true
 	m.d.syncMsg = sDim.Render("syncing…")
 	if !m.d.sync.Remote { // nothing to exchange: s still commits what the actions left
 		m.d.syncMsg = sDim.Render("committing…")
@@ -85,28 +85,28 @@ const newsMax = 100
 // addNews keeps what a sync brought until the user presses s.
 func (m *model) addNews(res store.SyncResult) {
 	keep := func(l []digest.Change) []digest.Change { return l[max(len(l)-newsMax, 0):] }
-	m.news = keep(append(m.news, res.ForMe()...))
-	m.newsAll = keep(append(m.newsAll, res.Others()...))
+	m.sync.news = keep(append(m.sync.news, res.ForMe()...))
+	m.sync.newsAll = keep(append(m.sync.newsAll, res.Others()...))
 }
 
 // showNews opens a popup with what the syncs since the last s brought for the user, and
 // forgets it; without anything for the user it shows nothing (the header has the summary).
 func (m *model) showNews() {
-	if len(m.news) > 0 {
+	if len(m.sync.news) > 0 {
 		var v ticket.View
 		if m.d != nil && m.d.a != nil {
 			v = m.d.a.View
 		}
 		// what is for the user, one line each so the popup fits a small screen; the rest is
 		// counted only, the panels show it
-		lines := digest.Lines(digest.InViewFirst(m.news, v), nil, 8)[1:]
+		lines := digest.Lines(digest.InViewFirst(m.sync.news, v), nil, 8)[1:]
 		for i, l := range lines {
 			lines[i] = trunc(l, max(min(m.w-4, popupMaxW)-4, 20))
 		}
-		if n := len(m.newsAll); n > 0 {
+		if n := len(m.sync.newsAll); n > 0 {
 			lines = append(lines, "", sDim.Render(fmt.Sprintf("and %d other change(s), not for you", n)))
 		}
-		m.popup(sOK, fmt.Sprintf("for you, from the sync (%d)", len(m.news)), lines)
+		m.popup(sOK, fmt.Sprintf("for you, from the sync (%d)", len(m.sync.news)), lines)
 	}
-	m.news, m.newsAll = nil, nil
+	m.sync.news, m.sync.newsAll = nil, nil
 }

@@ -65,7 +65,7 @@ func mouse(x, y int, b tea.MouseButton) tea.MouseMsg {
 // tapRow taps the row i of a panel drawn as a box in the last frame.
 func tapRow(key panelID, i int) event {
 	return event{name: fmt.Sprintf("tap %s row %d", key, i), msg: func(m *model) tea.Msg {
-		for _, r := range m.rects {
+		for _, r := range m.chrome.rects {
 			if r.key == key && visible(m, key, i) {
 				return mouse(r.x+3, r.y+2+i-m.list(key).off, tea.MouseButtonLeft)
 			}
@@ -89,7 +89,7 @@ func visible(m *model, key panelID, i int) bool {
 func tapMark(key panelID, i int) event {
 	return event{name: fmt.Sprintf("tap %s marker %d", key, i), msg: func(m *model) tea.Msg {
 		ps, _ := m.screen()
-		for _, r := range m.rects {
+		for _, r := range m.chrome.rects {
 			for _, p := range ps {
 				if r.key == key && p.key == key && i < len(p.rows) && p.rows[i].kids && visible(m, key, i) {
 					return mouse(r.x+1+2*p.rows[i].depth, r.y+2+i-m.list(key).off, tea.MouseButtonLeft)
@@ -116,7 +116,7 @@ func tapButton(text string) event {
 // tapMore taps the "+N more" line of the More menu in the last frame.
 func tapMore() event {
 	return event{name: "tap +N more", msg: func(m *model) tea.Msg {
-		for _, h := range m.hits {
+		for _, h := range m.chrome.hits {
 			if h.more {
 				return mouse(1, h.y0, tea.MouseButtonLeft)
 			}
@@ -132,7 +132,7 @@ func wheel(key panelID, down bool) event {
 		b = tea.MouseButtonWheelDown
 	}
 	return event{name: fmt.Sprintf("wheel %s down=%v", key, down), msg: func(m *model) tea.Msg {
-		for _, r := range m.rects {
+		for _, r := range m.chrome.rects {
 			if r.key == key {
 				return mouse(r.x+r.w/2, r.y+r.h/2, b)
 			}
@@ -156,7 +156,7 @@ func (m *model) dump(acts []string) string {
 	var b strings.Builder
 	keys := func(field func(*listState) int) string { // a panel absent and one at 0 are alike
 		var ks []string
-		for k, l := range m.lists {
+		for k, l := range m.board.lists {
 			if v := field(l); v != 0 {
 				ks = append(ks, fmt.Sprintf("%s=%d", k, v))
 			}
@@ -172,20 +172,20 @@ func (m *model) dump(acts []string) string {
 	}
 	sort.Strings(exp)
 	fmt.Fprintf(&b, "focus=%q layout=%d tabbed=%v help=%v insights=%v filter=%q filtering=%v scopeTyping=%v scopeFind=%q\n",
-		m.focus, m.layout, m.tabbed(), m.help, m.insights, m.filter, m.filtering, m.scopeTyping, m.o.scopeFind)
+		m.board.focus, m.board.layout, m.tabbed(), m.chrome.help, m.ins.on, m.board.filter, m.board.filtering, m.board.scopeTyping, m.o.scopeFind)
 	fmt.Fprintf(&b, "sel: %s\noff: %s\nspan: %s\n", keys(func(l *listState) int { return l.sel }),
 		keys(func(l *listState) int { return l.off }), keys(func(l *listState) int { return l.span }))
 	fmt.Fprintf(&b, "detail=%q off=%d sel=%d at=%q line=%d sec=%d head=%v secOff=%d secLine=%d back=%v stack=%v\n",
-		m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine, m.detailSec, m.detailHead, m.detailSecOff, m.detailSecLine, m.detailBack, m.stack)
+		m.ticket.id, m.ticket.off, m.ticket.sel, m.ticket.at, m.ticket.line, m.ticket.sec, m.ticket.head, m.ticket.secOff, m.ticket.secLine, m.ticket.back, m.ticket.stack)
 	fmt.Fprintf(&b, "insSel=%d insOff=%d expanded=%v quitting=%v pick=%v all=%v closed=%v\n",
-		m.insSel, m.insOff, exp, m.quitting(), m.o.pick != nil && *m.o.pick != "", m.o.All, m.o.closed)
-	if m.ask != nil {
-		fmt.Fprintf(&b, "ask: %s %q create=%v input=%q\n", m.ask.a.Name, m.ask.id, m.ask.create, m.ask.input)
+		m.ins.sel, m.ins.off, exp, m.quitting(), m.o.pick != nil && *m.o.pick != "", m.o.All, m.o.closed)
+	if m.act.ask != nil {
+		fmt.Fprintf(&b, "ask: %s %q create=%v input=%q\n", m.act.ask.a.Name, m.act.ask.id, m.act.ask.create, m.act.ask.input)
 	}
-	if m.pop != nil {
+	if m.chrome.pop != nil {
 		b.WriteString("popup\n")
 	}
-	fmt.Fprintf(&b, "note=%q acting=%q err=%v acts=%v\n", m.note, m.acting, m.err, acts)
+	fmt.Fprintf(&b, "note=%q acting=%q err=%v acts=%v\n", m.chrome.note, m.act.running, m.err, acts)
 	return b.String()
 }
 

@@ -176,7 +176,7 @@ func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
 	}
 	if i := cur + dir; i >= 0 && i < len(order) && ps[order[i]].key != pMore {
 		q := ps[order[i]]
-		m.focus = q.key
+		m.board.focus = q.key
 		if dir > 0 {
 			m.list(q.key).sel = 0
 		} else {
@@ -190,11 +190,11 @@ func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
 func (m *model) filterKey(k tea.KeyMsg) {
 	switch k.Type {
 	case tea.KeyEnter:
-		m.filtering = false
+		m.board.filtering = false
 	case tea.KeyEsc:
-		m.filtering, m.filter = false, ""
+		m.board.filtering, m.board.filter = false, ""
 	default:
-		m.filter, _ = editText(m.filter, k)
+		m.board.filter, _ = editText(m.board.filter, k)
 	}
 	m.resetLists()
 	m.followFilter()
@@ -219,31 +219,31 @@ func (m *model) boardKey(key string) tea.Cmd {
 	}
 	if isBack(key) { // one step back: the search, a panel from the More menu, the menu
 		switch {
-		case m.filter != "":
-		case m.focus == pMore:
-			m.focus = pReady
-		case !m.hasTab(m.focus):
-			m.focus = pMore
+		case m.board.filter != "":
+		case m.board.focus == pMore:
+			m.board.focus = pReady
+		case !m.hasTab(m.board.focus):
+			m.board.focus = pMore
 		}
-		m.filter = ""
+		m.board.filter = ""
 		m.followFilter()
 		return nil
 	}
 	switch key {
 	case "i":
-		m.insights, m.insOff, m.insSel = true, 0, -1
+		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
 	case "A":
 		m.toggleAll()
 	case "c":
 		m.o.closed = !m.o.closed
 		m.reload()
 		if m.o.closed {
-			m.focus = pClosed
-		} else if m.focus == pClosed {
-			m.focus = pActive
+			m.board.focus = pClosed
+		} else if m.board.focus == pClosed {
+			m.board.focus = pActive
 		}
 	case "S":
-		m.focus = pScopes
+		m.board.focus = pScopes
 	case "+":
 		m.fold(p, foldOpen)
 	case "-":
@@ -251,19 +251,19 @@ func (m *model) boardKey(key string) tea.Cmd {
 	case "*":
 		m.fold(p, foldAll)
 	case "?":
-		m.help = true
+		m.chrome.help = true
 	case "/":
-		if m.focus == pScopes { // in the scopes panel: find a scope by its name
-			m.scopeTyping = true
+		if m.board.focus == pScopes { // in the scopes panel: find a scope by its name
+			m.board.scopeTyping = true
 			return nil
 		}
-		m.filtering = true
+		m.board.filtering = true
 	case "m":
 		if m.tabbed() {
-			m.focus = pMore
+			m.board.focus = pMore
 		}
 	case "v":
-		m.layout = (m.layout + 1) % 3
+		m.board.layout = (m.board.layout + 1) % 3
 	case "r":
 		m.reload()
 	case "s":
@@ -275,10 +275,10 @@ func (m *model) boardKey(key string) tea.Cmd {
 	default:
 		switch navOf(key) {
 		case navNext:
-			m.focus = ps[order[(cur+1)%len(order)]].key
+			m.board.focus = ps[order[(cur+1)%len(order)]].key
 			return nil
 		case navPrev:
-			m.focus = ps[order[(cur+len(order)-1)%len(order)]].key
+			m.board.focus = ps[order[(cur+len(order)-1)%len(order)]].key
 			return nil
 		}
 		if m.crossKey(ps, order, cur, key) {
@@ -288,7 +288,7 @@ func (m *model) boardKey(key string) tea.Cmd {
 			return nil
 		}
 		if d, ok := digit(key); ok && d-1 < len(order) {
-			m.focus = ps[order[d-1]].key
+			m.board.focus = ps[order[d-1]].key
 		}
 	}
 	return nil
@@ -296,10 +296,10 @@ func (m *model) boardKey(key string) tea.Cmd {
 
 func (m *model) focusIndex(ps []panel, order []int) int {
 	for i, pi := range order {
-		if ps[pi].key == m.focus {
+		if ps[pi].key == m.board.focus {
 			return i
 		}
 	}
-	m.focus = ps[order[0]].key
+	m.board.focus = ps[order[0]].key
 	return 0
 }

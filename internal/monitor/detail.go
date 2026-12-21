@@ -351,63 +351,63 @@ func abs(x int) int { return max(x, -x) }
 
 // detailView shows the open ticket with a footer of buttons.
 func (m *model) detailView() string {
-	t := m.d.a.ByID[m.detail]
+	t := m.d.a.ByID[m.ticket.id]
 	if t == nil {
-		m.detail, m.stack, m.detailSel = "", nil, -1 // nothing to go back through: the board
+		m.ticket.id, m.ticket.stack, m.ticket.sel = "", nil, -1 // nothing to go back through: the board
 		return "ticket disappeared"
 	}
 	doc := m.detailDoc(t)
 	lines, links := doc.out, doc.links
 	view := m.pageView()
-	moved := m.detailSel >= 0 && m.detailSel < len(links) && (m.detailBack || m.detailLine >= 0 && links[m.detailSel].line != m.detailLine)
-	m.detailBack = false
-	if m.detailSel >= 0 && m.detailAt != "" && (moved || m.detailSel >= len(links) || links[m.detailSel].id != m.detailAt) {
+	moved := m.ticket.sel >= 0 && m.ticket.sel < len(links) && (m.ticket.back || m.ticket.line >= 0 && links[m.ticket.sel].line != m.ticket.line)
+	m.ticket.back = false
+	if m.ticket.sel >= 0 && m.ticket.at != "" && (moved || m.ticket.sel >= len(links) || links[m.ticket.sel].id != m.ticket.at) {
 		// the links or their lines changed (a reload): the same ticket, or none; scrolled into
 		// sight if it moved out. The page scrolled away from it (its line unchanged): none.
-		if m.detailSel = nearest(links, m.detailAt, m.detailSel); m.detailSel >= 0 {
-			if l := links[m.detailSel].line; l < m.detailOff || l >= m.detailOff+view {
-				m.detailOff = revealAt(l, view)
+		if m.ticket.sel = nearest(links, m.ticket.at, m.ticket.sel); m.ticket.sel >= 0 {
+			if l := links[m.ticket.sel].line; l < m.ticket.off || l >= m.ticket.off+view {
+				m.ticket.off = revealAt(l, view)
 			}
 		}
 	}
-	if m.detailSel >= len(links) {
-		m.detailSel = -1
+	if m.ticket.sel >= len(links) {
+		m.ticket.sel = -1
 	}
-	m.detailOff = max(0, min(m.detailOff, len(lines)-view))
-	if m.detailSel >= 0 && (links[m.detailSel].line < m.detailOff || links[m.detailSel].line >= m.detailOff+view) {
-		m.detailSel = -1 // scrolled out of sight: nothing selected, as on Insights
+	m.ticket.off = max(0, min(m.ticket.off, len(lines)-view))
+	if m.ticket.sel >= 0 && (links[m.ticket.sel].line < m.ticket.off || links[m.ticket.sel].line >= m.ticket.off+view) {
+		m.ticket.sel = -1 // scrolled out of sight: nothing selected, as on Insights
 	}
 	mark := func(i int) { lines[i] = cursorPad(lines[i], m.w) }
-	if m.detailHead && (m.detailSec > len(doc.heads) || m.detailSec > 0 && doc.heads[m.detailSec-1] != m.detailSecLine) {
-		m.detailHead = false // a reload moved the sections: no heading is the one tab moved to
+	if m.ticket.head && (m.ticket.sec > len(doc.heads) || m.ticket.sec > 0 && doc.heads[m.ticket.sec-1] != m.ticket.secLine) {
+		m.ticket.head = false // a reload moved the sections: no heading is the one tab moved to
 	}
-	if m.detailHead && m.detailSec > 0 { // the section tab moved to
-		mark(doc.heads[m.detailSec-1])
+	if m.ticket.head && m.ticket.sec > 0 { // the section tab moved to
+		mark(doc.heads[m.ticket.sec-1])
 	}
-	m.detailLine = -1
-	if m.detailSel >= 0 { // the selected related ticket, highlighted
-		mark(links[m.detailSel].line)
-		m.detailLine = links[m.detailSel].line
+	m.ticket.line = -1
+	if m.ticket.sel >= 0 { // the selected related ticket, highlighted
+		mark(links[m.ticket.sel].line)
+		m.ticket.line = links[m.ticket.sel].line
 	}
-	end := min(len(lines), m.detailOff+view)
-	m.links = nil
+	end := min(len(lines), m.ticket.off+view)
+	m.ticket.links = nil
 	for _, l := range links {
-		if l.line >= m.detailOff && l.line < end {
-			m.links = append(m.links, link{line: l.line - m.detailOff, id: l.id})
+		if l.line >= m.ticket.off && l.line < end {
+			m.ticket.links = append(m.ticket.links, link{line: l.line - m.ticket.off, id: l.id})
 		}
 	}
 	back := "◀ back"
-	if len(m.stack) > 0 {
-		back = "◀ " + m.stack[len(m.stack)-1].id
+	if len(m.ticket.stack) > 0 {
+		back = "◀ " + m.ticket.stack[len(m.ticket.stack)-1].id
 	}
 	bs := append([]footButton{keyButton(back, tea.KeyMsg{Type: tea.KeyEsc}), keyButton("▲", tea.KeyMsg{Type: tea.KeyPgUp}),
 		keyButton("▼", tea.KeyMsg{Type: tea.KeyPgDown})}, m.actionButtons(t)...)
 	foot := m.buttonBar(view, bs,
-		m.tail(fmt.Sprintf("%d-%d/%d%s", m.detailOff+1, end, len(lines), relatedHint(len(links)))))
-	if m.ask != nil {
+		m.tail(fmt.Sprintf("%d-%d/%d%s", m.ticket.off+1, end, len(lines), relatedHint(len(links)))))
+	if m.act.ask != nil {
 		foot = trunc(m.askLine(), m.w)
 	}
-	return strings.Join(lines[m.detailOff:end], "\n") + strings.Repeat("\n", view-(end-m.detailOff)) + "\n" + foot
+	return strings.Join(lines[m.ticket.off:end], "\n") + strings.Repeat("\n", view-(end-m.ticket.off)) + "\n" + foot
 }
 
 // closedOf counts the closed tickets among ts.
@@ -423,7 +423,7 @@ func closedOf(ts []*ticket.Ticket) int {
 
 // related are the tickets the open one links to, by line: what tab walks and enter opens.
 func (m *model) related() []link {
-	t := m.d.a.ByID[m.detail]
+	t := m.d.a.ByID[m.ticket.id]
 	if t == nil {
 		return nil
 	}
@@ -436,26 +436,26 @@ func (m *model) related() []link {
 // none selected (it scrolled away) j takes the first one on screen, k the last one.
 func (m *model) relatedStep(dir int) {
 	links, view := m.related(), m.pageView()
-	on := func(l link) bool { return l.line >= m.detailOff && l.line < m.detailOff+view }
+	on := func(l link) bool { return l.line >= m.ticket.off && l.line < m.ticket.off+view }
 	switch {
-	case m.detailSel >= 0 && m.detailSel+dir >= 0 && m.detailSel+dir < len(links):
-		m.detailSel += dir
-	case m.detailSel < 0 && dir > 0 && slices.ContainsFunc(links, on):
-		m.detailSel = slices.IndexFunc(links, on)
-	case m.detailSel < 0 && dir < 0 && slices.ContainsFunc(links, on):
+	case m.ticket.sel >= 0 && m.ticket.sel+dir >= 0 && m.ticket.sel+dir < len(links):
+		m.ticket.sel += dir
+	case m.ticket.sel < 0 && dir > 0 && slices.ContainsFunc(links, on):
+		m.ticket.sel = slices.IndexFunc(links, on)
+	case m.ticket.sel < 0 && dir < 0 && slices.ContainsFunc(links, on):
 		for i := len(links) - 1; i >= 0; i-- {
 			if on(links[i]) {
-				m.detailSel = i
+				m.ticket.sel = i
 				break
 			}
 		}
 	default:
-		m.detailOff, m.detailSecOff = max(0, m.detailOff+dir), -1 // clamped when drawn; scrolled
+		m.ticket.off, m.ticket.secOff = max(0, m.ticket.off+dir), -1 // clamped when drawn; scrolled
 		return
 	}
-	m.detailAt = links[m.detailSel].id
-	if line := links[m.detailSel].line; !on(links[m.detailSel]) {
-		m.detailOff, m.detailSecOff = revealAt(line, view), -1
+	m.ticket.at = links[m.ticket.sel].id
+	if line := links[m.ticket.sel].line; !on(links[m.ticket.sel]) {
+		m.ticket.off, m.ticket.secOff = revealAt(line, view), -1
 	}
 }
 
@@ -467,7 +467,7 @@ func (m *model) sections() ([]int, []link) {
 
 // sectionsOf is sections with how many lines the ticket has.
 func (m *model) sectionsOf() ([]int, []link, int) {
-	t := m.d.a.ByID[m.detail]
+	t := m.d.a.ByID[m.ticket.id]
 	if t == nil {
 		return []int{0}, nil, 0
 	}
@@ -479,11 +479,11 @@ func (m *model) sectionsOf() ([]int, []link, int) {
 // section at the top of the screen, around; its first related ticket is selected.
 func (m *model) sectionStep(dir int) {
 	secs, _ := m.sections()
-	cur := m.detailSec
-	if cur >= len(secs) || m.detailOff != m.detailSecOff || secs[cur] != m.detailSecLine {
+	cur := m.ticket.sec
+	if cur >= len(secs) || m.ticket.off != m.ticket.secOff || secs[cur] != m.ticket.secLine {
 		cur = 0 // scrolled since: the section at the top of the screen
 		for i, l := range secs {
-			if l <= m.detailOff {
+			if l <= m.ticket.off {
 				cur = i
 			}
 		}
@@ -498,13 +498,13 @@ func (m *model) sectionJump(i int) {
 		return
 	}
 	off := min(secs[i], max(0, n-m.pageView())) // as the page is drawn: the last ones below the top
-	m.detailSec, m.detailOff, m.detailSecOff, m.detailSecLine, m.detailSel, m.detailHead = i, off, off, secs[i], -1, i > 0
+	m.ticket.sec, m.ticket.off, m.ticket.secOff, m.ticket.secLine, m.ticket.sel, m.ticket.head = i, off, off, secs[i], -1, i > 0
 	end := offEnd
 	if i+1 < len(secs) {
 		end = secs[i+1]
 	}
 	if j := slices.IndexFunc(links, func(l link) bool { return l.line >= secs[i] && l.line < end }); j >= 0 {
-		m.detailSel, m.detailAt = j, links[j].id
+		m.ticket.sel, m.ticket.at = j, links[j].id
 	}
 }
 
@@ -516,15 +516,15 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 	n := navOf(key)
 	d, isDigit := digit(key)
 	switch {
-	case key == "enter" && m.detailSel >= 0 && m.detailSel < len(m.related()): // into the related ticket
-		m.show(m.related()[m.detailSel].id)
+	case key == "enter" && m.ticket.sel >= 0 && m.ticket.sel < len(m.related()): // into the related ticket
+		m.show(m.related()[m.ticket.sel].id)
 	case isBack(key) || key == "enter":
 		m.back()
 	case n == navDown: // as on Insights: the items, the related tickets
-		m.detailHead = false
+		m.ticket.head = false
 		m.relatedStep(1)
 	case n == navUp:
-		m.detailHead = false
+		m.ticket.head = false
 		m.relatedStep(-1)
 	case n == navNext: // the boxes, its sections
 		m.sectionStep(1)
@@ -533,9 +533,9 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 	case isDigit:
 		m.sectionJump(d - 1)
 	case key == "?":
-		m.help = true
+		m.chrome.help = true
 	default:
-		m.detailHead = false
+		m.ticket.head = false
 		m.detailKey(key)
 	}
 	return nil

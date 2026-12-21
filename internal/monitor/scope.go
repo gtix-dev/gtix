@@ -41,7 +41,7 @@ func (m *model) toggleAll() {
 // resetLists moves every list but those kept back to the top: after the view changed (the
 // scopes panel kept), after the filter changed (none). How many rows each showed stays.
 func (m *model) resetLists(keep ...panelID) {
-	for k, l := range m.lists {
+	for k, l := range m.board.lists {
 		if !slices.Contains(keep, k) {
 			l.sel, l.off = 0, 0
 		}
@@ -52,15 +52,15 @@ func (m *model) resetLists(keep ...panelID) {
 // scope, for the board, focused on what is next; scope says to name the scope now in view,
 // after what the reload of the new view said since before (a warning is not lost).
 func (m *model) backToBoard(scope bool, before time.Time) {
-	m.focus = pReady
+	m.board.focus = pReady
 	if scope {
 		label := m.d.scopeLabel(true)
 		if label == "" {
 			label = "all tickets"
 		}
 		note := sDim.Render("now viewing ") + label + sDim.Render(" · S to switch")
-		if m.note != "" && m.noteAt.After(before) {
-			note = m.note + sDim.Render(" · ") + note
+		if m.chrome.note != "" && m.chrome.noteAt.After(before) {
+			note = m.chrome.note + sDim.Render(" · ") + note
 		}
 		m.flash(note)
 	}
@@ -137,9 +137,9 @@ func (m *model) findScope(text string) {
 func (m *model) scopeFindKey(k tea.KeyMsg) {
 	switch k.Type {
 	case tea.KeyEnter:
-		m.scopeTyping = false
+		m.board.scopeTyping = false
 	case tea.KeyEsc:
-		m.scopeTyping = false
+		m.board.scopeTyping = false
 		m.findScope("")
 	default:
 		if text, ok := editText(m.o.scopeFind, k); ok {
