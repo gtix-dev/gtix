@@ -1,0 +1,377 @@
+=== active 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                                                   │
+│P2 ● c Third step 3h                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In review (1)                                                                                     │
+│P0 ◎ r Awaiting review 3h                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ready (0) · ▶ next                                                                                │
+│nothing ready                                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Epics (1)                                                                                         │
+│▸ ██░░░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Blocked (2)                                                                                       │
+│P2 ○ b Second step ⟵ a◇f2                                                                         │
+│P2 ● c Third step ⟵ b                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+=== review 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                                                   │
+│P2 ● c Third step 3h                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In review (1)                                                                                     │
+│P0 ◎ r Awaiting review 3h                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ready (0) · ▶ next                                                                                │
+│nothing ready                                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Epics (1)                                                                                         │
+│▸ ██░░░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Blocked (2)                                                                                       │
+│P2 ○ b Second step ⟵ a◇f2                                                                         │
+│P2 ● c Third step ⟵ b                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+=== ready 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                                                   │
+│P2 ● c Third step 3h                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In review (1)                                                                                     │
+│P0 ◎ r Awaiting review 3h                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ready (0) · ▶ next                                                                                │
+│nothing ready                                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Epics (1)                                                                                         │
+│▸ ██░░░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Blocked (2)                                                                                       │
+│P2 ○ b Second step ⟵ a◇f2                                                                         │
+│P2 ● c Third step ⟵ b                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+=== blocked 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                                                   │
+│P2 ● c Third step 3h                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In review (1)                                                                                     │
+│P0 ◎ r Awaiting review 3h                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ready (0) · ▶ next                                                                                │
+│nothing ready                                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Epics (1)                                                                                         │
+│▸ ██░░░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Blocked (2)                                                                                       │
+│P2 ○ b Second step ⟵ a◇f2                                                                         │
+│P2 ● c Third step ⟵ b                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+=== critical 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Critical path (3)                                                                                 │
+│ 1. P1 ○ a First step long title long title long title long title long title long title long titl…│
+│ 2. P2 ○ b Second step                                                                            │
+│ 3. P2 ● c Third step                                                                             │
+│most unblocking:                                                                                  │
+│P2 ○ b Second step unblocks 2                                                                     │
+│P2 ● c Third step unblocks 1                                                                      │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+=== epics 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                                                   │
+│P2 ● c Third step 3h                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In review (1)                                                                                     │
+│P0 ◎ r Awaiting review 3h                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ready (0) · ▶ next                                                                                │
+│nothing ready                                                                                     │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Epics (1)                                                                                         │
+│▸ ██░░░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Blocked (2)                                                                                       │
+│P2 ○ b Second step ⟵ a◇f2                                                                         │
+│P2 ● c Third step ⟵ b                                                                             │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+
+
+
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+=== activity 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [Activity ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Activity                                                                                          │
+│  3h c @agent-1 progress halfway                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · swipe: scroll
+=== scopes 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [Scopes ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Scopes (3) · enter view · b default for ⎇main · / find                                            │
+│↩ branch scope back to ◇f1, the scope of this branch                                              │
+│◇ All tickets 8 tickets, every scope                                                              │
+│▶ f1         ██░░░░░░░░  20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                                     │
+│  f2         ░░░░░░░░░░   0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · waits on us 1 …│
+│  (unscoped) ░░░░░░░░░░   0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h                                       │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · swipe: scroll
+=== boundary 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [Boundary ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Boundary (2) · other scopes                                                                       │
+│we wait on (1):                                                                                   │
+│P1 ○ a First step long title long title long title long title long title long title long title lo…│
+│waiting on us (1):                                                                                │
+│P2 ○ x Needs our c ◇f2 ⟶ c                                                                        │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · swipe: scroll
+=== more 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+[In progress 1] [In review 1] [Ready · next 0] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+More panels
+Activity                                                                                            
+  newest log entries from every clone                                                               
+Scopes  3
+  every feature: progress, switch the view, the branch's default
+Boundary  2
+  dependencies between this scope and others
+Insights
+  burn-down, throughput, forecast, flow, cycle time
+All scopes
+  show every ticket, not only f1
+
+
+
+
+
+
+
+
+
+
+
+
+
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · swipe: scroll
+=== insights 100x28
+gtix plain store scoped  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                          12:33
+○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ███░░░░░░░░░░░░ 20%
+7d 1 closed 5 created · 30d 1 closed 5 created · reopened 0 · rejected 0 (30d) · WIP 2
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Burn-down · remaining work per day                                                                │
+│4┤                                                                                         █      │
+│ ┤                                                                                         █      │
+│ ┤                                                                                         █      │
+│ ┤                                                                                         █      │
+│ ┤                                                                                         █      │
+│ ┤                                                                                         █      │
+│ ┤                                                                                         █      │
+│0┤                                                                                         █      │
+│  12-15                                      01-29                                       today    │
+│4 remaining · 14d 5 created 1 closed · backlog grows 0.3/day net                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Critical path · forecast · tap a ticket                                                           │
+│● c ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓████████████████████████████████████████│
+│○ a                                                       ██████████████████                      │
+│○ b                                                       │                ██████████████████     │
+│    03-14                                                now                                 03-14│
+│█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time…│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Aging work in progress · tap a ticket                                                             │
+│● c ████████████████████████████████████████████████████████████████████   3h @                   │
+[/ find] [s sync] [◀ board] [? help] tap: open · swipe: scroll
+=== ep 100x28
+ ep    OPEN   P1 · epic  ◇f1
+Big epic
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────
+children 1/5 closed ███████░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+  child  ◎ r Awaiting review
+  child  ○ a ◇f2 First step long title long title long title long title long title long title long …
+  child  ○ b Second step
+  child  ● c Third step
+  child  ✓ z Done
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [y copy id] 1-11/11 · ↑↓: related · tab: section · enter: open
+=== c 100x28
+↑ ep Big epic
+ c    IN PROGRESS   P2 · task  ◇f1
+Third step
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic
+waits on ○ b Second step
+blocks   ○ x ◇f2 Needs our c
+
+── Log · newest first · 1 of 1 ─────────────────────────────────────────────────────────────────────
+3h ago @agent-1 progress
+  halfway
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [y copy id] 1-13/13 · ↑↓: related · tab: section · enter: open

@@ -1,0 +1,210 @@
+=== active 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [More ▾]
+╭──────────────────────────────────────╮
+│In progress (1)                       │
+│P2 ● c Third step 3h                  │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q]
+=== review 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [More ▾]
+╭──────────────────────────────────────╮
+│In review (1)                         │
+│P0 ◎ r Awaiting review 3h             │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q]
+=== ready 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [More ▾]
+╭──────────────────────────────────────╮
+│Ready (0) · ▶ next                    │
+│nothing ready                         │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q]
+=== blocked 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Blocked ▾]
+╭──────────────────────────────────────╮
+│Blocked (2)                           │
+│P2 ○ b Second step ⟵ a◇f2             │
+│P2 ● c Third step ⟵ b                 │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+=== critical 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Critical ▾]
+╭──────────────────────────────────────╮
+│Critical path (3)                     │
+│ 1. P1 ○ a First step long title long…│
+│ 2. P2 ○ b Second step                │
+│ 3. P2 ● c Third step                 │
+│most unblocking:                      │
+│P2 ○ b Second step unblocks 2         │
+│P2 ● c Third step unblocks 1          │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+=== epics 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Epics ▾]
+╭──────────────────────────────────────╮
+│Epics (1)                             │
+│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big ep…│
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+=== activity 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Activity ▾]
+╭──────────────────────────────────────╮
+│Activity                              │
+│  3h c @agent-1 progress halfway      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+=== closed 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Closed ▾]
+╭──────────────────────────────────────╮
+│Recently closed (1) · c hides · O reo…│
+│P2 ✓ z Done                           │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+=== scopes 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Scopes ▾]
+╭──────────────────────────────────────╮
+│Scopes (3) · enter view · b default f…│
+│↩ branch scope back to ◇f1, the scope…│
+│◇ All tickets 8 tickets, every scope  │
+│▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · …│
+│  f2            0% ○ 2 ● 0 ◎ 0 ✓ 0 · …│
+│  (unscoped)    0% ○ 1 ● 0 ◎ 0 ✓ 0 · …│
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+=== boundary 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Boundary ▾]
+╭──────────────────────────────────────╮
+│Boundary (2) · other scopes           │
+│we wait on (1):                       │
+│P1 ○ a First step long title long tit…│
+│waiting on us (1):                    │
+│P2 ○ x Needs our c ◇f2 ⟶ c            │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+=== more 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [More ▾]
+More panels
+Blocked  2                              
+  tickets waiting on unresolved …       
+Critical  3
+  longest dependency chain, and what …
+Epics  1
+  progress of open epics and parent …
+Activity
+  newest log entries from every clone
+… +5 more · swipe or j/k
+[/ find] [s sync] [i stats] [? help] ta…
+=== insights 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+7d 1 closed 5 created · 30d 1 closed 5
+created · reopened 0 · rejected 0 (30d)
+· WIP 2
+╭──────────────────────────────────────╮
+│Burn-down · remaining work per day    │
+│4┤                                   █│
+│ ┤                                   █│
+│ ┤                                   █│
+│ ┤                                   █│
+│ ┤                                   █│
+│ ┤                                   █│
+[/ find] [s sync] [◀ board] [? help] ta…
+=== ep 40x14
+ ep    OPEN   P1 · epic  ◇f1
+Big epic
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+children 1/5 closed ██░░░░░░░░
+  child  ◎ r Awaiting review
+  child  ○ a ◇f2 First step long title …
+  child  ○ b Second step
+  child  ● c Third step
+  child  ✓ z Done
+
+
+[◀ back] [▲] [▼] [y copy id] 1-11/11 · …
+=== c 40x14
+↑ ep Big epic
+ c    IN PROGRESS   P2 · task  ◇f1
+Third step
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+parent   ○ ep ▸1/5 Big epic
+waits on ○ b Second step
+blocks   ○ x ◇f2 Needs our c
+
+── Log · newest first · 1 of 1 ─────────
+3h ago @agent-1 progress
+  halfway
+[◀ back] [▲] [▼] [y copy id] 1-13/13 · …

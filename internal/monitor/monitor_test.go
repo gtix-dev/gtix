@@ -24,11 +24,22 @@ import (
 
 func fixture(t *testing.T) *store.Store {
 	t.Helper()
-	s, _, err := store.InitWith(store.InitOptions{Dir: t.TempDir()})
+	return fixtureAt(t, time.Now().UTC())
+}
+
+// fixtureAt is the fixture with every time at now: the golden frames pin it.
+func fixtureAt(t *testing.T, now time.Time) *store.Store {
+	t.Helper()
+	return fixtureIn(t, t.TempDir(), now)
+}
+
+// fixtureIn is the fixture in the directory dir.
+func fixtureIn(t *testing.T, dir string, now time.Time) *store.Store {
+	t.Helper()
+	s, _, err := store.InitWith(store.InitOptions{Dir: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now().UTC()
 	mk := func(id, title string, st ticket.Status, prio int, deps ...string) *ticket.Ticket {
 		return &ticket.Ticket{ID: id, Title: title, Status: st, Type: "task", Priority: prio, Deps: deps, Created: now, Updated: now}
 	}
@@ -511,8 +522,20 @@ func TestInsightsHandleEmptyStoresTinyScreensTouchAndHelp(t *testing.T) {
 // scoped puts the fixture in scope "f1", except "a" (another team's ticket b waits on) and an
 // unscoped chore; "x" of scope f2 waits on c.
 func scoped(t *testing.T) *store.Store {
-	s := fixture(t)
-	now := time.Now().UTC()
+	t.Helper()
+	return scopedAt(t, time.Now().UTC())
+}
+
+// scopedAt is the scoped fixture with every time at now.
+func scopedAt(t *testing.T, now time.Time) *store.Store {
+	t.Helper()
+	return scopedIn(t, t.TempDir(), now)
+}
+
+// scopedIn is the scoped fixture in the directory dir.
+func scopedIn(t *testing.T, dir string, now time.Time) *store.Store {
+	t.Helper()
+	s := fixtureIn(t, dir, now)
 	err := s.Mutate("scopes", func() error {
 		for _, id := range []string{"ep", "a", "b", "c", "r", "z"} {
 			x, err := s.Get(id)
