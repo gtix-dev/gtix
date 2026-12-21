@@ -3,6 +3,7 @@ package monitor
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -418,4 +419,124 @@ func closedOf(ts []*ticket.Ticket) int {
 		}
 	}
 	return n
+}
+
+// related are the tickets the open one links to, by line: what tab walks and enter opens.
+func (m *model) related() []link {
+	t := m.d.a.ByID[m.detail]
+	if t == nil {
+		return nil
+	}
+	_, links := m.detailLines(t)
+	return links
+}
+
+// relatedStep is j and k in a ticket, as on Insights: the next (previous) related ticket,
+// scrolled into sight; past the first or the last, or with none, a line of the page. With
+// none selected (it scrolled away) j takes the first one on screen, k the last one.
+func (m *model) relatedStep(dir int) {
+	links, view := m.related(), m.pageView()
+	on := func(l link) bool { return l.line >= m.detailOff && l.line < m.detailOff+view }
+	switch {
+	case m.detailSel >= 0 && m.detailSel+dir >= 0 && m.detailSel+dir < len(links):
+		m.detailSel += dir
+	case m.detailSel < 0 && dir > 0 && slices.ContainsFunc(links, on):
+		m.detailSel = slices.IndexFunc(links, on)
+	case m.detailSel < 0 && dir < 0 && slices.ContainsFunc(links, on):
+		for i := len(links) - 1; i >= 0; i-- {
+			if on(links[i]) {
+				m.detailSel = i
+				break
+			}
+		}
+	default:
+		m.detailOff, m.detailSecOff = max(0, m.detailOff+dir), -1 // clamped when drawn; scrolled
+		return
+	}
+	m.detailAt = links[m.detailSel].id
+	if line := links[m.detailSel].line; !on(links[m.detailSel]) {
+		m.detailOff, m.detailSecOff = revealAt(line, view), -1
+	}
+}
+
+// sections are where the open ticket's sections start: its top, then each heading.
+func (m *model) sections() ([]int, []link) {
+	secs, links, _ := m.sectionsOf()
+	return secs, links
+}
+
+// sectionsOf is sections with how many lines the ticket has.
+func (m *model) sectionsOf() ([]int, []link, int) {
+	t := m.d.a.ByID[m.detail]
+	if t == nil {
+		return []int{0}, nil, 0
+	}
+	l := m.detailDoc(t)
+	return append([]int{0}, l.heads...), l.links, len(l.out)
+}
+
+// sectionStep is tab in a ticket, as between the boxes of Insights: the next (previous)
+// section at the top of the screen, around; its first related ticket is selected.
+func (m *model) sectionStep(dir int) {
+	secs, _ := m.sections()
+	cur := m.detailSec
+	if cur >= len(secs) || m.detailOff != m.detailSecOff || secs[cur] != m.detailSecLine {
+		cur = 0 // scrolled since: the section at the top of the screen
+		for i, l := range secs {
+			if l <= m.detailOff {
+				cur = i
+			}
+		}
+	}
+	m.sectionJump((cur + dir + len(secs)) % len(secs))
+}
+
+// sectionJump shows section i (1..9 is i+1) at the top and selects its first related ticket.
+func (m *model) sectionJump(i int) {
+	secs, links, n := m.sectionsOf()
+	if i < 0 || i >= len(secs) {
+		return
+	}
+	off := min(secs[i], max(0, n-m.pageView())) // as the page is drawn: the last ones below the top
+	m.detailSec, m.detailOff, m.detailSecOff, m.detailSecLine, m.detailSel, m.detailHead = i, off, off, secs[i], -1, i > 0
+	end := offEnd
+	if i+1 < len(secs) {
+		end = secs[i+1]
+	}
+	if j := slices.IndexFunc(links, func(l link) bool { return l.line >= secs[i] && l.line < end }); j >= 0 {
+		m.detailSel, m.detailAt = j, links[j].id
+	}
+}
+
+// detailModeKey handles a key while a ticket is open.
+func (m *model) detailModeKey(key string) tea.Cmd {
+	if cmd, ok := m.actionKey(key); ok {
+		return cmd
+	}
+	n := navOf(key)
+	d, isDigit := digit(key)
+	switch {
+	case key == "enter" && m.detailSel >= 0 && m.detailSel < len(m.related()): // into the related ticket
+		m.show(m.related()[m.detailSel].id)
+	case isBack(key) || key == "enter":
+		m.back()
+	case n == navDown: // as on Insights: the items, the related tickets
+		m.detailHead = false
+		m.relatedStep(1)
+	case n == navUp:
+		m.detailHead = false
+		m.relatedStep(-1)
+	case n == navNext: // the boxes, its sections
+		m.sectionStep(1)
+	case n == navPrev:
+		m.sectionStep(-1)
+	case isDigit:
+		m.sectionJump(d - 1)
+	case key == "?":
+		m.help = true
+	default:
+		m.detailHead = false
+		m.detailKey(key)
+	}
+	return nil
 }

@@ -1,0 +1,305 @@
+package monitor
+
+import (
+	"slices"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
+
+// fold expands (+) or collapses (-) the selected row's children; - on a child collapses its
+// parent and selects it; * expands every row of the panel that has children, or collapses
+// them all when each is open.
+func (m *model) fold(p panel, op foldOp) {
+	if m.o.expanded == nil {
+		m.o.expanded = map[string]bool{}
+		m.d.expanded = m.o.expanded
+	}
+	i := m.list(p.key).sel
+	if i >= len(p.rows) {
+		return
+	}
+	r := p.rows[i]
+	// the panels share the trees (a panel may list a ticket twice, too): each keeps its
+	// cursor on the row it was on, found again after the rows moved
+	keep := map[panelID]place{}
+	before, _ := m.screen()
+	for _, q := range before {
+		if j := m.list(q.key).sel; j < len(q.rows) {
+			keep[q.key] = placeOf(q.rows, j)
+		}
+	}
+	defer func() {
+		after, _ := m.screen()
+		for _, q := range after {
+			if at, ok := keep[q.key]; ok {
+				if j := at.find(q.rows); j >= 0 {
+					m.list(q.key).sel = j
+				}
+			}
+		}
+	}()
+	if op == foldToggle { // a tap on the marker: the other way
+		op = foldOpen
+		if m.o.expanded[r.id] {
+			op = foldClose
+		}
+	}
+	switch {
+	case op == foldOpen && r.kids:
+		m.o.expanded[r.id] = true
+	case op == foldOpen && r.id != "": // say why nothing opens
+		m.flash(sDim.Render(r.id + " has no children to show (▸ marks the rows that have)"))
+	case op == foldClose && r.kids && m.o.expanded[r.id]: // a tree row (not Activity's) that is open
+		delete(m.o.expanded, r.id)
+	case op == foldClose && r.under != "":
+		delete(m.o.expanded, r.under)
+		for j := i - 1; j >= 0; j-- { // the parent's row, above
+			if p.rows[j].id == r.under {
+				keep[p.key] = placeOf(p.rows, j)
+				break
+			}
+		}
+	case op == foldAll && slices.ContainsFunc(p.rows, func(q row) bool { return q.kids }):
+		open := true // every level shown: * hides them all, else shows them all
+		for _, q := range p.rows {
+			open = open && (!q.kids || m.o.expanded[q.id])
+		}
+		var all func(id string, seen map[string]bool)
+		all = func(id string, seen map[string]bool) { // id and its descendants with children
+			if seen[id] {
+				return
+			}
+			seen[id] = true
+			if ks := m.d.visibleChildren(id); len(ks) > 0 {
+				if open {
+					delete(m.o.expanded, id)
+				} else {
+					m.o.expanded[id] = true
+				}
+				for _, k := range ks {
+					all(k.ID, seen)
+				}
+			}
+		}
+		// the row under the cursor stays under it (folded away: its top row), found again as
+		// the same ticket under the same parent, the n-th such row: headers have no ticket,
+		// and a panel may list a ticket twice
+		c := i
+		for open && c > 0 && p.rows[c].depth > 0 {
+			c--
+		}
+		keep[p.key] = placeOf(p.rows, c)
+		seen := map[string]bool{}
+		for _, q := range p.rows {
+			if q.under == "" {
+				all(q.id, seen)
+			}
+		}
+	}
+}
+
+// place is where a row is in a panel, found again after its trees opened or closed: the
+// same ticket under the same parents, the n-th such row (a panel may list a ticket twice).
+type place struct {
+	path []string
+	nth  []int // for each ticket on the path, which of the rows with its path above it is its own
+}
+
+func placeOf(rows []row, i int) place {
+	at := place{path: pathOf(rows, i)}
+	rowsUp := []int{i} // the row of each ticket on the path, from the bottom
+	for d, j := rows[i].depth, i-1; d > 0 && j >= 0; j-- {
+		if rows[j].depth < d {
+			rowsUp, d = append(rowsUp, j), rows[j].depth
+		}
+	}
+	slices.Reverse(rowsUp)
+	for n, k := range rowsUp {
+		nth := 0
+		for j := range k {
+			if slices.Equal(pathOf(rows, j), at.path[:n+1]) {
+				nth++
+			}
+		}
+		at.nth = append(at.nth, nth)
+	}
+	return at
+}
+
+// find is the row at the place, or the nearest one above it that is still shown (its
+// parent, folded); -1 when the panel no longer has it.
+func (at place) find(rows []row) int {
+	for n := len(at.path); n > 0; n-- {
+		nth := at.nth[n-1]
+		for j := range rows {
+			if slices.Equal(pathOf(rows, j), at.path[:n]) {
+				if nth == 0 {
+					return j
+				}
+				nth--
+			}
+		}
+	}
+	return -1
+}
+
+// pathOf is row i's place in a panel's tree: the tickets from its top row down to it.
+func pathOf(rows []row, i int) []string {
+	path := []string{rows[i].id}
+	for d, j := rows[i].depth, i-1; d > 0 && j >= 0; j-- {
+		if rows[j].depth < d {
+			path, d = append(path, rows[j].id), rows[j].depth
+		}
+	}
+	slices.Reverse(path)
+	return path
+}
+
+// crossKey moves on from the edge of a panel, as on Insights: down past its last row (or in
+// an empty one) to the first row of the next panel, up past its first row to the last row of
+// the one before, in the tab bar's order. It stops at the ends and at More: the panels with a
+// tab stay among themselves.
+func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
+	p := ps[order[cur]]
+	if m.tabbed() && !slices.Contains(m.tabLayout(ps).keys, p.key) {
+		return false // the More menu and its panels: their rows only
+	}
+	dir := 0
+	switch n := navOf(key); {
+	case n == navDown && m.list(p.key).sel >= len(p.rows)-1:
+		dir = 1
+	case n == navUp && m.list(p.key).sel <= 0:
+		dir = -1
+	default:
+		return false
+	}
+	if i := cur + dir; i >= 0 && i < len(order) && ps[order[i]].key != pMore {
+		q := ps[order[i]]
+		m.focus = q.key
+		if dir > 0 {
+			m.list(q.key).sel = 0
+		} else {
+			m.list(q.key).sel = max(0, len(q.rows)-1)
+		}
+	}
+	return true // at an end, or at the More menu: stay
+}
+
+// filterKey edits the filter while it is typed.
+func (m *model) filterKey(k tea.KeyMsg) {
+	switch k.Type {
+	case tea.KeyEnter:
+		m.filtering = false
+	case tea.KeyEsc:
+		m.filtering, m.filter = false, ""
+	default:
+		m.filter, _ = editText(m.filter, k)
+	}
+	m.resetLists()
+	m.followFilter()
+}
+
+// boardKey handles a key on the board of panels.
+func (m *model) boardKey(key string) tea.Cmd {
+	ps, order := m.screen()
+	cur := m.focusIndex(ps, order)
+	p := ps[order[cur]]
+	if i := m.list(p.key).sel; key == "b" && p.key == pScopes { // elsewhere b pages up
+		if i < len(p.rows) && p.rows[i].act.bind {
+			if m.bindScope(p.rows[i].act.text) { // a failure stays in the panel, with the error
+				m.findScope("")
+				m.backToBoard(false, time.Time{}) // bindScope says what it bound
+			}
+		}
+		return nil
+	}
+	if cmd, ok := m.actionKey(key); ok {
+		return cmd
+	}
+	if isBack(key) { // one step back: the search, a panel from the More menu, the menu
+		switch {
+		case m.filter != "":
+		case m.focus == pMore:
+			m.focus = pReady
+		case !m.hasTab(m.focus):
+			m.focus = pMore
+		}
+		m.filter = ""
+		m.followFilter()
+		return nil
+	}
+	switch key {
+	case "i":
+		m.insights, m.insOff, m.insSel = true, 0, -1
+	case "A":
+		m.toggleAll()
+	case "c":
+		m.o.closed = !m.o.closed
+		m.reload()
+		if m.o.closed {
+			m.focus = pClosed
+		} else if m.focus == pClosed {
+			m.focus = pActive
+		}
+	case "S":
+		m.focus = pScopes
+	case "+":
+		m.fold(p, foldOpen)
+	case "-":
+		m.fold(p, foldClose)
+	case "*":
+		m.fold(p, foldAll)
+	case "?":
+		m.help = true
+	case "/":
+		if m.focus == pScopes { // in the scopes panel: find a scope by its name
+			m.scopeTyping = true
+			return nil
+		}
+		m.filtering = true
+	case "m":
+		if m.tabbed() {
+			m.focus = pMore
+		}
+	case "v":
+		m.layout = (m.layout + 1) % 3
+	case "r":
+		m.reload()
+	case "s":
+		return m.syncNow(true)
+	case "enter":
+		if i := m.list(p.key).sel; i < len(p.rows) {
+			m.open(p.rows[i])
+		}
+	default:
+		switch navOf(key) {
+		case navNext:
+			m.focus = ps[order[(cur+1)%len(order)]].key
+			return nil
+		case navPrev:
+			m.focus = ps[order[(cur+len(order)-1)%len(order)]].key
+			return nil
+		}
+		if m.crossKey(ps, order, cur, key) {
+			return nil
+		}
+		if m.listKey(p, key) {
+			return nil
+		}
+		if d, ok := digit(key); ok && d-1 < len(order) {
+			m.focus = ps[order[d-1]].key
+		}
+	}
+	return nil
+}
+
+func (m *model) focusIndex(ps []panel, order []int) int {
+	for i, pi := range order {
+		if ps[pi].key == m.focus {
+			return i
+		}
+	}
+	m.focus = ps[order[0]].key
+	return 0
+}

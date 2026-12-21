@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
@@ -635,4 +636,59 @@ func (m *model) insightsView() string {
 	}
 	foot := m.buttonBar(headH+view, bs, m.tail(hint))
 	return head + "\n" + body + "\n" + foot
+}
+
+// insightsKey handles a key on the insights screen. Its boxes and their items take the keys
+// of the board's panels and rows: tab, ←/→, [/] and 1..9 move between boxes, j/k and the
+// page keys between items, enter opens; i and the back keys go back to the board.
+func (m *model) insightsKey(key string) tea.Cmd {
+	if key == "i" || isBack(key) {
+		m.insights = false
+		return nil
+	}
+	switch key {
+	case "A":
+		m.toggleAll()
+	case "s":
+		return m.syncNow(true)
+	case "r":
+		m.reload()
+	case "?":
+		m.help = true
+	case "/": // the filter is the board's: it shows what it finds there
+		m.insights, m.filtering = false, true
+	case "enter":
+		if m.insSel >= 0 && m.insSel < len(m.insAll) && !m.insAll[m.insSel].act.none() {
+			m.perform(m.insAll[m.insSel].act)
+		}
+	default:
+		if d, ok := digit(key); ok {
+			m.insightsJump(d)
+			return nil
+		}
+		switch n := navOf(key); n {
+		case navNext:
+			m.insightsBox(1)
+		case navPrev:
+			m.insightsBox(-1)
+		case navDown:
+			m.insightsStep(1)
+		case navUp:
+			m.insightsStep(-1)
+		default:
+			before := m.insOff
+			if scrollKey(&m.insOff, key, max(1, m.h-4)) {
+				switch n {
+				case navTop: // the top and its first stop, as g selects the first row
+					m.insSel = -1
+					m.insightsStep(1)
+				case navEnd: // the bottom and its last stop
+					m.insSel = len(m.insAll) - 1
+				default:
+					m.insFollow(m.insOff >= before)
+				}
+			}
+		}
+	}
+	return nil
 }

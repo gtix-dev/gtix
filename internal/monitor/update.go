@@ -1,0 +1,209 @@
+package monitor
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"gtix.dev/internal/store"
+)
+
+type opened struct {
+	id   string
+	off  int
+	sel  int    // the related ticket selected in it (-1: none)
+	at   string // its id, to find it again when the ticket's links changed
+	line int    // the line it was drawn on, to follow it when a reload moved it
+}
+
+// back closes the open ticket, returning to the previous one if there is one.
+func (m *model) back() {
+	m.detail, m.detailSel, m.detailSec, m.detailHead, m.detailSecOff = "", -1, 0, false, -1
+	if n := len(m.stack); n > 0 { // the ticket we came from, with what was selected in it
+		o := m.stack[n-1]
+		m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine = o.id, o.off, o.sel, o.at, o.line
+		m.detailBack = true // its selection is shown again, even if the screen shrank meanwhile
+		m.stack = m.stack[:n-1]
+	}
+}
+
+// followFilter shows the search results while there is a filter, and leaves them when it
+// is cleared.
+func (m *model) followFilter() {
+	switch {
+	case m.filter != "":
+		m.focus = pFound
+	case m.focus == pFound:
+		m.focus = pActive // the first panel, as when the monitor starts
+	}
+}
+
+// show opens a ticket; from an open ticket it remembers where to go back to.
+func (m *model) show(id string) {
+	if m.detail != "" && m.detail != id {
+		m.stack = append(m.stack, opened{m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine})
+	}
+	m.detail, m.detailOff, m.detailSel, m.detailSec, m.detailHead, m.detailSecOff = id, 0, -1, 0, false, -1
+}
+
+// open acts on a row: a menu entry opens its panel, a ticket row opens the ticket.
+func (m *model) open(r row) {
+	it := r.act
+	if it.none() && r.id != "" && m.d.a.ByID[r.id] != nil {
+		it = openTicket(r.id)
+	}
+	m.perform(it)
+}
+
+func (m *model) flash(s string) { m.note, m.noteAt = s, m.o.now() }
+
+func (m *model) reload() {
+	if ns := m.notes.take(); len(ns) > 0 {
+		m.flash(sWarn.Render(strings.Join(ns, " · ")))
+	}
+	d, err := load(m.s, m.l, m.o, m.d)
+	m.err = err
+	if err == nil {
+		m.d = d
+	}
+}
+
+func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h = msg.Width, msg.Height
+	case tickMsg:
+		m.reload()
+		return m, tick(m.o.Interval)
+	case syncTickMsg:
+		if int(msg) != m.syncGen { // a timer from before a later sync: the newer one is running
+			return m, nil
+		}
+		return m, m.syncNow(false)
+	case syncDoneMsg:
+		m.syncing = false
+		m.reload()
+		if msg.err != nil {
+			m.addNews(msg.res) // a push that failed after pulling: what came in is kept
+			m.d.syncMsg = sBad.Render("sync failed: " + firstLine(msg.err.Error()))
+			if text := msg.err.Error(); msg.asked || text != m.syncErr {
+				lines := strings.Split(text, "\n")
+				if store.NeedsYou(msg.err) {
+					lines = append(lines, "", "The monitor cannot ask for a passphrase or a password: unlock the key (ssh-add), or run `gtix sync` in a terminal.")
+				}
+				m.popup(sBad, "sync failed", lines)
+			}
+			m.syncErr = msg.err.Error()
+		} else {
+			m.syncErr = ""
+			m.d.syncedAt, m.d.syncMsg = m.o.now(), ""
+			switch {
+			case msg.local && msg.committed > 0:
+				m.d.syncedAt = time.Time{}
+				m.flash(sOK.Render(fmt.Sprintf("committed %d change(s) · no remote to push to", msg.committed)))
+			case msg.local:
+				m.d.syncedAt = time.Time{}
+				if msg.asked {
+					m.flash(sDim.Render("nothing to commit · no remote to push to"))
+				}
+			case msg.res.Pulled+msg.res.Pushed > 0 || len(msg.res.Resolved) > 0:
+				m.d.syncMsg = sOK.Render(msg.res.String())
+				m.addNews(msg.res)
+			}
+			// what came in for the user opens a popup after s; a periodic sync must not cover
+			// the screen, so its news waits in the header for the next s
+			if msg.asked {
+				m.showNews()
+			} else if n := len(m.news); n > 0 {
+				m.d.syncMsg = sOK.Render(fmt.Sprintf("%d for you, s lists them", n))
+				if msg.res.Pulled+msg.res.Pushed > 0 {
+					m.d.syncMsg = sOK.Render(msg.res.String()+" · ") + m.d.syncMsg
+				}
+			}
+		}
+		if m.o.SyncEvery > 0 { // every sync, also one s started, restarts the one timer
+			m.syncGen++
+			gen := m.syncGen
+			return m, tea.Tick(m.o.SyncEvery, func(time.Time) tea.Msg { return syncTickMsg(gen) })
+		}
+	case actDoneMsg:
+		m.done(msg)
+	case tea.KeyMsg:
+		return m, m.key(msg)
+	case tea.MouseMsg:
+		return m, m.mouse(msg)
+	}
+	return m, nil
+}
+
+func firstLine(s string) string { return strings.SplitN(s, "\n", 2)[0] }
+
+func (m *model) key(k tea.KeyMsg) tea.Cmd {
+	key := k.String()
+	armed := m.quitting()
+	m.quitAt = time.Time{} // any key but a second back on the board cancels a first one
+	if key == "ctrl+c" {   // at once, whatever is open or typed
+		return tea.Quit
+	}
+	if m.pop != nil {
+		m.pop = nil
+		return nil
+	}
+	switch { // the modes, innermost first
+	case m.filtering:
+		m.filterKey(k)
+		return nil
+	case m.scopeTyping:
+		m.scopeFindKey(k)
+		return nil
+	case m.ask != nil:
+		return m.askKey(k)
+	case m.help:
+		m.help = false
+		return nil
+	case m.detail != "":
+		return m.detailModeKey(key)
+	case m.insights:
+		return m.insightsKey(key)
+	case isBack(key) && m.focus == pScopes && m.o.scopeFind != "": // back: the scope search first
+		m.findScope("")
+		return nil
+	case isBack(key) && m.filter == "" && m.hasTab(m.focus): // on the board itself
+		return m.quitKey(armed) // nothing left to go back from: twice quits
+	}
+	return m.boardKey(key)
+}
+
+// quitWindow is how long a first back on the board waits for the second: as long as its
+// note shows.
+const quitWindow = noteTTL
+
+// quitting says a first back on the board waits for the second.
+func (m *model) quitting() bool { return !m.quitAt.IsZero() && m.o.now().Sub(m.quitAt) < quitWindow }
+
+// quitKey handles a back key on the board, where there is nothing to go back from: the
+// second in a row quits; the first says so, with a warning when changes are not committed.
+func (m *model) quitKey(armed bool) tea.Cmd {
+	if armed {
+		return tea.Quit
+	}
+	m.quitAt = m.o.now()
+	note := sDim.Render("again to quit (q, esc or ⌫)")
+	if m.d.sync.Pending > 0 || m.d.sync.Dirty {
+		n := "changes"
+		if m.d.sync.Pending > 0 {
+			n = fmt.Sprintf("%d change(s)", m.d.sync.Pending)
+		}
+		note = sWarn.Render(n + " not committed yet: s commits them · q again quits (the next gtix command commits them)")
+	}
+	m.flash(note)
+	return nil
+}
+
+// focusPanel shows panel, leaving help, detail and filter: a tap on its tab.
+func (m *model) focusPanel(panel panelID) {
+	m.help, m.detail, m.filtering, m.stack = false, "", false, nil
+	m.focus = panel
+}

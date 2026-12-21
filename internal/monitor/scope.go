@@ -1,0 +1,149 @@
+package monitor
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"gtix.dev/internal/coderepo"
+	"gtix.dev/internal/ticket"
+)
+
+// Origin is the scope the monitor shows and where it comes from: How for the code, Text to
+// show (the CLI's words, or an error).
+type Origin struct {
+	Name string
+	How  coderepo.How
+	Text string
+}
+
+// howPicked is a scope chosen in the Scopes panel for this session.
+const howPicked coderepo.How = "picked"
+
+// unbound reports whether the branch has no scope bound, so the header suggests one. An
+// error that says so counts too (GTIX_SCOPE set to a scope that is "not bound"), as before.
+func (o Origin) unbound() bool {
+	return o.How == coderepo.HowUnbound || o.How == "" && strings.Contains(o.Text, "not bound")
+}
+
+// toggleAll switches between the scope and every ticket.
+func (m *model) toggleAll() {
+	if m.d.a.View.Scope == "" {
+		return
+	}
+	m.o.All = !m.o.All
+	m.resetLists(pScopes)
+	m.reload()
+}
+
+// resetLists moves every list but those kept back to the top: after the view changed (the
+// scopes panel kept), after the filter changed (none). How many rows each showed stays.
+func (m *model) resetLists(keep ...panelID) {
+	for k, l := range m.lists {
+		if !slices.Contains(keep, k) {
+			l.sel, l.off = 0, 0
+		}
+	}
+}
+
+// backToBoard leaves a panel opened from the More menu, or the scopes panel after choosing a
+// scope, for the board, focused on what is next; scope says to name the scope now in view,
+// after what the reload of the new view said since before (a warning is not lost).
+func (m *model) backToBoard(scope bool, before time.Time) {
+	m.focus = pReady
+	if scope {
+		label := m.d.scopeLabel(true)
+		if label == "" {
+			label = "all tickets"
+		}
+		note := sDim.Render("now viewing ") + label + sDim.Render(" · S to switch")
+		if m.note != "" && m.noteAt.After(before) {
+			note = m.note + sDim.Render(" · ") + note
+		}
+		m.flash(note)
+	}
+}
+
+// pickScope shows a scope for this session without changing the branch binding; nil goes
+// back to the branch's scope.
+func (m *model) pickScope(name *string) {
+	if name != nil && *name == m.d.branchScope {
+		name = nil // the branch's own scope: back to following the branch
+	}
+	m.o.pick, m.o.All = name, false
+	m.resetLists(pScopes)
+	m.reload()
+	m.cursorOnScope(m.d.a.View.Scope)
+}
+
+// cursorOnScope keeps the scopes panel's cursor on a scope when rows come and go above it.
+func (m *model) cursorOnScope(key string) {
+	if sc, ok := m.d.scopes(); ok {
+		for i, r := range sc.rows {
+			if r.scope == key && key != "" {
+				m.list(pScopes).sel = i
+			}
+		}
+	}
+}
+
+// bindScope binds the current code branch to a scope ("" for none), like a checkout.
+// It reports whether it bound.
+func (m *model) bindScope(name string) bool {
+	branch := coderepo.Branch()
+	if branch == "" {
+		m.flash(sBad.Render("not on a branch: nothing to bind"))
+		return false
+	}
+	if err := coderepo.BindScope(branch, name); err != nil {
+		m.flash(sBad.Render(firstLine(err.Error())))
+		return false
+	}
+	if name == "" {
+		m.flash(sOK.Render("⎇" + branch + " has no default scope now: every ticket (gtix scope --clear)"))
+	} else {
+		m.flash(sOK.Render("◇" + ticket.ScopeTitle(name) + " is now the default on ⎇" + branch + " (gtix scope)"))
+	}
+	m.pickScope(nil)
+	return true
+}
+
+// scopeFindLine is the footer while the scope search is typed.
+func (m *model) scopeFindLine() string {
+	return typing(sTitle.Render("find scope: "), m.o.scopeFind, "  enter ok · esc clear", m.w)
+}
+
+// findScope narrows the scopes panel to the scopes whose name contains text, from its top;
+// cleared, the cursor stays on the scope it was on.
+func (m *model) findScope(text string) {
+	if text == m.o.scopeFind {
+		return // nothing changes: the cursor stays
+	}
+	on := ""
+	if sc, ok := m.d.scopes(); ok && m.list(pScopes).sel < len(sc.rows) {
+		on = sc.rows[m.list(pScopes).sel].scope
+	}
+	m.o.scopeFind, m.d.scopeFind = text, text
+	m.list(pScopes).sel, m.list(pScopes).off = 0, 0
+	if text == "" {
+		m.cursorOnScope(on)
+	}
+}
+
+// scopeFindKey edits the scope search while it is typed: the panel follows every key; enter
+// keeps it, esc clears it.
+func (m *model) scopeFindKey(k tea.KeyMsg) {
+	switch k.Type {
+	case tea.KeyEnter:
+		m.scopeTyping = false
+	case tea.KeyEsc:
+		m.scopeTyping = false
+		m.findScope("")
+	default:
+		if text, ok := editText(m.o.scopeFind, k); ok {
+			m.findScope(text)
+		}
+	}
+}
