@@ -38,6 +38,8 @@ type Options struct {
 	Version string
 	Edit    func(id string) *exec.Cmd
 
+	clock func() time.Time // the time now; nil is time.Now (tests pin it)
+
 	closed bool    // the recently closed panel is shown ("c")
 	pick   *string // scope chosen in the scopes panel for this session; nil follows the branch
 	// scopeFind narrows the scopes panel to the scopes whose name contains it ("/" there)
@@ -45,12 +47,20 @@ type Options struct {
 	expanded  map[string]bool // tickets whose children the board shows under them (+, -, *)
 }
 
+// now is the monitor's time: the clock tests pin, else the wall clock.
+func (o Options) now() time.Time {
+	if o.clock != nil {
+		return o.clock()
+	}
+	return time.Now()
+}
+
 func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error) {
 	sn, err := l.Load()
 	if err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	now := o.now()
 	last := sn.LastActivity()
 	v, how := ticket.View{All: o.All}, ""
 	var bound map[string][]string
@@ -518,7 +528,7 @@ func (m *model) bindScope(name string) bool {
 	return true
 }
 
-func (m *model) flash(s string) { m.note, m.noteAt = s, time.Now() }
+func (m *model) flash(s string) { m.note, m.noteAt = s, m.o.now() }
 
 // popup is a message drawn over whatever is on screen: what went wrong, in full. The screen
 // under it keeps its place, and any key or tap closes it.
@@ -565,7 +575,7 @@ func (m *model) overlay(screen string) string {
 
 // tail is the footer's right part: a fresh note, else the given hint.
 func (m *model) tail(hint string) string {
-	if m.note != "" && time.Since(m.noteAt) < 6*time.Second {
+	if m.note != "" && m.o.now().Sub(m.noteAt) < 6*time.Second {
 		return m.note
 	}
 	return hint
@@ -610,7 +620,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.syncErr = msg.err.Error()
 		} else {
 			m.syncErr = ""
-			m.d.syncedAt, m.d.syncMsg = time.Now(), ""
+			m.d.syncedAt, m.d.syncMsg = m.o.now(), ""
 			switch {
 			case msg.local && msg.committed > 0:
 				m.d.syncedAt = time.Time{}
@@ -962,7 +972,7 @@ func (m *model) sectionJump(i int) {
 }
 
 // quitting says a first back on the board waits for the second.
-func (m *model) quitting() bool { return !m.quitAt.IsZero() && time.Since(m.quitAt) < quitWindow }
+func (m *model) quitting() bool { return !m.quitAt.IsZero() && m.o.now().Sub(m.quitAt) < quitWindow }
 
 // quitKey handles a back key on the board, where there is nothing to go back from: the
 // second in a row quits; the first says so, with a warning when changes are not committed.
@@ -970,7 +980,7 @@ func (m *model) quitKey(armed bool) tea.Cmd {
 	if armed {
 		return tea.Quit
 	}
-	m.quitAt = time.Now()
+	m.quitAt = m.o.now()
 	note := sDim.Render("again to quit (q, esc or ⌫)")
 	if m.d.sync.Pending > 0 || m.d.sync.Dirty {
 		n := "changes"
