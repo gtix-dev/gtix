@@ -92,7 +92,7 @@ func (d *data) burndownPanel(w int) []string {
 	}
 	if rate > 0 {
 		eta := in.Now.Add(time.Duration(float64(remaining)/rate*24) * time.Hour)
-		forecast = sOK.Render(fmt.Sprintf("empty ~%s (%s)", eta.Format("2006-01-02"), dur(eta.Sub(in.Now))))
+		forecast = sOK.Render(fmt.Sprintf("empty ~%s (%s)", eta.Format(time.DateOnly), dur(eta.Sub(in.Now))))
 	}
 	lines = append(lines, fmt.Sprintf("%s remaining · 14d %s created %s closed · %s", sBold.Render(fmt.Sprint(remaining)),
 		sDim.Render(fmt.Sprint(created)), sDim.Render(fmt.Sprint(closed)), forecast))
@@ -200,11 +200,11 @@ func (d *data) ganttPanel(w int) ([]string, []string) {
 				tag = "parent closed "
 			}
 			rest := max(0, titleW-1-len(tag))
-			label += " " + sDim.Render(tag+ansi.Truncate(fmt.Sprintf("%-*s", rest, s.T.Title), rest, "…"))
+			label += " " + sDim.Render(tag+trunc(fmt.Sprintf("%-*s", rest, s.T.Title), rest))
 		} else if titleW > 0 {
-			title := ansi.Truncate(fmt.Sprintf("%-*s", titleW-1, s.T.Title), titleW-1, "…")
+			title := trunc(fmt.Sprintf("%-*s", titleW-1, s.T.Title), titleW-1)
 			if d.foreign(s.T) {
-				tag := ansi.Truncate("◇"+ticket.ScopeLabel(s.T), max(1, (titleW-1)/2), "…") + " "
+				tag := trunc("◇"+ticket.ScopeLabel(s.T), max(1, (titleW-1)/2)) + " "
 				rest := max(0, titleW-1-lipgloss.Width(tag))
 				title = sScope.Render(tag) + sDim.Render(ansi.Truncate(fmt.Sprintf("%-*s", rest, s.T.Title), rest, ""))
 			}
@@ -223,7 +223,7 @@ func (d *data) ganttPanel(w int) ([]string, []string) {
 		}
 	}
 	lines = append(lines, fmt.Sprintf("%s critical chain (sets the finish) · earliest finish %s (%s) · %s",
-		sWarn.Render("█"), sBold.Render(to.Format("2006-01-02")), dur(to.Sub(in.Now)),
+		sWarn.Render("█"), sBold.Render(to.Format(time.DateOnly)), dur(to.Sub(in.Now)),
 		sDim.Render("estimate: "+in.Basis+parens(strings.Join(by, ", "))+", no capacity limit")))
 	return lines, acts
 }
@@ -257,7 +257,10 @@ func (d *data) timesPanel(w int) []string {
 	buckets := []struct {
 		name string
 		upto time.Duration
-	}{{"< 1d", 24 * time.Hour}, {"1–3d", 72 * time.Hour}, {"3–7d", 7 * 24 * time.Hour}, {"1–2w", 14 * 24 * time.Hour}, {"2–4w", 28 * 24 * time.Hour}, {"> 4w", 1 << 62}}
+	}{
+		{"< 1d", 24 * time.Hour}, {"1–3d", 72 * time.Hour}, {"3–7d", 7 * 24 * time.Hour},
+		{"1–2w", 14 * 24 * time.Hour}, {"2–4w", 28 * 24 * time.Hour}, {"> 4w", 1 << 62},
+	}
 	counts := make([]int, len(buckets))
 	for _, l := range in.Leads {
 		for i, b := range buckets {
@@ -269,7 +272,8 @@ func (d *data) timesPanel(w int) []string {
 	}
 	top := slices.Max(append(counts, 1))
 	for i, b := range buckets {
-		lines = append(lines, fmt.Sprintf("%s %s %s", sDim.Render(fmt.Sprintf("%-5s", b.name)), hbar(float64(counts[i]), float64(top), max(5, w-12), sAccent), sDim.Render(fmt.Sprint(counts[i]))))
+		bar := hbar(float64(counts[i]), float64(top), max(5, w-12), sAccent)
+		lines = append(lines, fmt.Sprintf("%s %s %s", sDim.Render(fmt.Sprintf("%-5s", b.name)), bar, sDim.Render(fmt.Sprint(counts[i]))))
 	}
 	lines = append(lines, sDim.Render("lead time of closed tickets · cycle starts at the first in_progress"))
 	return lines
@@ -305,7 +309,9 @@ func (d *data) agingPanel(w int) ([]string, []string) {
 		case ref.N > 0 && age > ref.P50:
 			st = sWarn
 		}
-		lines = append(lines, fmt.Sprintf("%s %s%s %s %4s %s", statusMark(a.T.Status), sLink.Render(a.T.ID), strings.Repeat(" ", idW-len(a.T.ID)), hbar(float64(age), float64(top), barW, st), dur(age), sDim.Render("@"+a.T.Assignee)))
+		id := sLink.Render(a.T.ID) + strings.Repeat(" ", idW-len(a.T.ID))
+		bar := hbar(float64(age), float64(top), barW, st)
+		lines = append(lines, fmt.Sprintf("%s %s %s %4s %s", statusMark(a.T.Status), id, bar, dur(age), sDim.Render("@"+a.T.Assignee)))
 		acts = append(acts, "t:"+a.T.ID)
 	}
 	if ref.N > 0 {
@@ -352,7 +358,8 @@ func (d *data) mixPanel(w int) ([]string, []string) {
 		if p.n+p.m > 0 {
 			nW = bw * p.n / (p.n + p.m)
 		}
-		lines = append(lines, fmt.Sprintf("%-14s %s%s %d", ansi.Truncate(p.k, 14, "…"), sWarn.Render(strings.Repeat("█", nW)), sReview.Render(strings.Repeat("█", bw-nW)), p.n+p.m))
+		bar := sWarn.Render(strings.Repeat("█", nW)) + sReview.Render(strings.Repeat("█", bw-nW))
+		lines = append(lines, fmt.Sprintf("%-14s %s %d", trunc(p.k, 14), bar, p.n+p.m))
 		act := ""
 		if p.k != "(nobody)" && !strings.Contains(p.k, " ") {
 			act = "f:@" + p.k
@@ -383,7 +390,7 @@ func (d *data) mixPanel(w int) ([]string, []string) {
 			top = max(top, r.n)
 		}
 		for _, r := range rows[:min(limit, len(rows))] {
-			lines = append(lines, fmt.Sprintf("%-14s %s %d", ansi.Truncate(r.k, 14, "…"), hbar(float64(r.n), float64(top), barW, sAccent), r.n))
+			lines = append(lines, fmt.Sprintf("%-14s %s %d", trunc(r.k, 14), hbar(float64(r.n), float64(top), barW, sAccent), r.n))
 			acts = append(acts, "f:"+filter(r.k))
 		}
 	}

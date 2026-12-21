@@ -81,31 +81,6 @@ func TestStoreErrorsUnwrap(t *testing.T) {
 	}
 }
 
-// Actor is $GTIX_ACTOR, else git's user.name, else $USER, else "unknown".
-func TestActor(t *testing.T) {
-	isolateGit(t) // user.name = tester
-	t.Chdir(t.TempDir())
-	t.Setenv("USER", "login")
-	t.Setenv("GTIX_ACTOR", "agent-7")
-	if got := Actor(); got != "agent-7" {
-		t.Fatalf("GTIX_ACTOR: %q", got)
-	}
-	t.Setenv("GTIX_ACTOR", "")
-	if got := Actor(); got != "tester" {
-		t.Fatalf("git user.name: %q", got)
-	}
-	empty := filepath.Join(t.TempDir(), "gitconfig")
-	os.WriteFile(empty, nil, 0o644)
-	t.Setenv("GIT_CONFIG_GLOBAL", empty)
-	if got := Actor(); got != "login" {
-		t.Fatalf("USER: %q", got)
-	}
-	t.Setenv("USER", "")
-	if got := Actor(); got != "unknown" {
-		t.Fatalf("fallback: %q", got)
-	}
-}
-
 // When the new id for a colliding local ticket cannot be used (here a GTIX_PREFIX that makes
 // no valid id), the sync fails without losing the local ticket, and the next sync with a
 // usable prefix settles the collision.

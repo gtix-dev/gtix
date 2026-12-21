@@ -44,6 +44,9 @@ func ParseStatus(s string) (Status, error) {
 	return "", fmt.Errorf("invalid status %q (want one of open, in_progress, in_review, closed)", s)
 }
 
+// TimeLayout is how gtix prints a moment for people: date and minute.
+const TimeLayout = "2006-01-02 15:04"
+
 // Ticket types.
 const (
 	TypeTask    = "task"
@@ -249,6 +252,23 @@ type Handoff struct {
 	Remaining []string `json:"remaining,omitempty"`
 	Decisions []string `json:"decisions,omitempty"`
 	Uncertain []string `json:"uncertain,omitempty"`
+}
+
+// HandoffSection is one list of a handoff, under the name gtix prints for it.
+type HandoffSection struct {
+	Name  string
+	Items []string
+}
+
+// Sections are the lists of the handoff in their order: done, remaining, decisions,
+// uncertain. The items are the handoff's own: changing one changes the handoff.
+func (h *Handoff) Sections() []HandoffSection {
+	return []HandoffSection{{"done", h.Done}, {"remaining", h.Remaining}, {"decisions", h.Decisions}, {"uncertain", h.Uncertain}}
+}
+
+// Empty reports whether the handoff lists nothing.
+func (h *Handoff) Empty() bool {
+	return len(h.Done)+len(h.Remaining)+len(h.Decisions)+len(h.Uncertain) == 0
 }
 
 // Entry kinds written by gtix itself. Free-form kinds (progress, decision, blocker,

@@ -50,7 +50,7 @@ func Markdown(w io.Writer, d Data) error {
 		title = md(d.Project) + " tickets"
 	}
 	fmt.Fprintf(&b, "# %s\n\n", title)
-	fmt.Fprintf(&b, "Generated %s by gtix, %s, %d ticket(s) listed.\n\n", d.Generated.Format("2006-01-02 15:04 MST"), viewName(a), len(d.Tickets))
+	fmt.Fprintf(&b, "Generated %s by gtix, %s, %d ticket(s) listed.\n\n", d.Generated.Format(ticket.TimeLayout+" MST"), viewName(a), len(d.Tickets))
 
 	b.WriteString("## Summary\n\n| Status | Tickets |\n|---|---:|\n")
 	for _, g := range gs {

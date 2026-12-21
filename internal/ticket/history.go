@@ -141,8 +141,17 @@ func ComputeInsights(ts []*Ticket, logs map[string][]Entry, a *Analysis, days, w
 	}
 	loc := now.Location()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
-	first := today.AddDate(0, 0, -(days - 1))
+	in.tickets(ts, tl)
+	in.Days = dailyStates(ts, tl, today.AddDate(0, 0, -(days-1)), days)
+	in.Weeks = weeksOf(ts, tl, today, weeks)
+	in.schedule(a, tl)
+	return in
+}
 
+// tickets fills in the per-ticket figures: lead, cycle and review times, what was reopened,
+// rejected, created and closed lately, and the work in progress by age.
+func (in *Insights) tickets(ts []*Ticket, tl map[string][]Change) {
+	now := in.Now
 	byType := map[string][]time.Duration{}
 	var cycles, reviews []time.Duration
 	month := now.AddDate(0, 0, -30)
@@ -203,7 +212,11 @@ func ComputeInsights(ts []*Ticket, logs map[string][]Entry, a *Analysis, days, w
 	}
 	slices.SortFunc(in.Aging, func(x, y Aging) int { return cmp.Or(x.Since.Compare(y.Since), cmp.Compare(x.T.ID, y.T.ID)) })
 
-	// Daily states over the window.
+}
+
+// dailyStates is the state of the tickets at the end of each of the days from first.
+func dailyStates(ts []*Ticket, tl map[string][]Change, first time.Time, days int) []Day {
+	var out []Day
 	for d := range days {
 		start := first.AddDate(0, 0, d)
 		end := start.AddDate(0, 0, 1)
@@ -231,10 +244,15 @@ func ComputeInsights(ts []*Ticket, logs map[string][]Entry, a *Analysis, days, w
 				}
 			}
 		}
-		in.Days = append(in.Days, day)
+		out = append(out, day)
 	}
 
-	// Weekly flow, weeks starting on Monday.
+	return out
+}
+
+// weeksOf is the flow of the last weeks, starting on Monday, the one of today last.
+func weeksOf(ts []*Ticket, tl map[string][]Change, today time.Time, weeks int) []Week {
+	var out []Week
 	monday := today.AddDate(0, 0, -((int(today.Weekday()) + 6) % 7))
 	for w := weeks - 1; w >= 0; w-- {
 		start := monday.AddDate(0, 0, -7*w)
@@ -250,11 +268,9 @@ func ComputeInsights(ts []*Ticket, logs map[string][]Entry, a *Analysis, days, w
 				}
 			}
 		}
-		in.Weeks = append(in.Weeks, wk)
+		out = append(out, wk)
 	}
-
-	in.schedule(a, tl)
-	return in
+	return out
 }
 
 // schedule forecasts the unresolved dependency chains: each ticket starts when its unresolved

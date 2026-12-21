@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // Text charts. Every function returns lines of exactly the given width (or less), so they
@@ -177,9 +176,9 @@ func legend(items ...any) string {
 // panelBox frames lines as a titled panel of total width w, at least h content lines high.
 func panelBox(title string, lines []string, w, h int) string {
 	inner := w - 2
-	all := []string{ansi.Truncate(sTitle.Render(title), inner, "…")}
+	all := []string{trunc(sTitle.Render(title), inner)}
 	for _, l := range lines {
-		all = append(all, ansi.Truncate(l, inner, "…"))
+		all = append(all, trunc(l, inner))
 	}
 	for len(all) <= h {
 		all = append(all, "")

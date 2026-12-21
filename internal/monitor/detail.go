@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -132,30 +133,47 @@ type link struct {
 // detailLines renders a ticket: identity and state, relations (tappable), the last handoff,
 // acceptance criteria, description, and the log newest first.
 func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
-	w := m.w
-	a := m.d.a
-	var out []string
-	var links []link
-	add := func(ls ...string) { out = append(out, ls...) }
-	blank := func() {
-		if len(out) > 0 && out[len(out)-1] != "" {
-			add("")
-		}
-	}
+	l := &detailBuf{w: m.w}
+	log := m.d.sn.Logs[t.ID]
+	m.detailIdentity(l, t)
+	m.detailRelations(l, t)
+	m.detailHandoff(l, log) // the current working state: before the long texts
+	detailTexts(l, t)
+	m.detailLog(l, log)
+	return l.out, l.links
+}
 
-	// Identity and state.
+// detailBuf collects the lines of the detail view and the ticket each tappable line opens.
+type detailBuf struct {
+	w     int
+	out   []string
+	links []link
+}
+
+func (l *detailBuf) add(ls ...string) { l.out = append(l.out, ls...) }
+
+// blank separates sections: one empty line, none at the top.
+func (l *detailBuf) blank() {
+	if len(l.out) > 0 && l.out[len(l.out)-1] != "" {
+		l.add("")
+	}
+}
+
+// detailIdentity is the id, status, priority, type and scope, the title, labels, people and dates.
+func (m *model) detailIdentity(l *detailBuf, t *ticket.Ticket) {
+	w := l.w
 	scope := ""
 	if t.Scope != "" {
 		scope = "  " + sScope.Faint(false).Render("◇"+t.Scope)
 	}
-	add(ansi.Truncate(idBadge(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+t.Type)+scope, w, "…"))
-	add(wrapIndent(sBold.Render(t.Title), w, "", "")...)
+	l.add(trunc(idBadge(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+t.Type)+scope, w))
+	l.add(wrapIndent(sBold.Render(t.Title), w, "", "")...)
 	if len(t.Labels) > 0 {
 		var ls []string
 		for _, l := range t.Labels {
 			ls = append(ls, sLabel.Render("#"+l))
 		}
-		add(wrapIndent(strings.Join(ls, " "), w, "", "")...)
+		l.add(wrapIndent(strings.Join(ls, " "), w, "", "")...)
 	}
 	var who []string
 	if t.Assignee != "" {
@@ -168,34 +186,38 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 		who = append(who, sDim.Render("reviewer ")+t.Reviewer)
 	}
 	if len(who) > 0 {
-		add(wrapIndent(strings.Join(who, sDim.Render(" · ")), w, "", "")...)
+		l.add(wrapIndent(strings.Join(who, sDim.Render(" · ")), w, "", "")...)
 	}
-	when := fmt.Sprintf("created %s · updated %s ago", t.Created.Local().Format("2006-01-02"), ticket.Age(m.d.now.Sub(m.d.last[t.ID])))
+	when := fmt.Sprintf("created %s · updated %s ago", t.Created.Local().Format(time.DateOnly), ticket.Age(m.d.now.Sub(m.d.last[t.ID])))
 	if !t.ClosedAt.IsZero() {
-		when += " · closed " + t.ClosedAt.Local().Format("2006-01-02")
+		when += " · closed " + t.ClosedAt.Local().Format(time.DateOnly)
 	}
-	add(ansi.Truncate(sDim.Render(when), w, "…"))
+	l.add(trunc(sDim.Render(when), w))
+}
 
-	// Relations: each line opens the ticket it names.
+// detailRelations lists parent, dependencies both ways and children; each line opens the
+// ticket it names.
+func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
+	w, a := l.w, m.d.a
 	rel := func(label string, id string) {
 		r := a.ByID[id]
 		text := sDim.Render(label) + " "
 		if r == nil {
-			add(ansi.Truncate(text+sBad.Render(id+" (missing)"), w, "…"))
+			l.add(trunc(text+sBad.Render(id+" (missing)"), w))
 			return
 		}
-		links = append(links, link{len(out), id})
+		l.links = append(l.links, link{len(l.out), id})
 		title := r.Title
 		if m.d.foreign(r) {
 			title = m.d.tag(r) + " " + sDim.Render(r.Title)
 		}
-		add(ansi.Truncate(text+statusMark(r.Status)+" "+sBold.Render(id)+" "+title, w, "…"))
+		l.add(trunc(text+statusMark(r.Status)+" "+sBold.Render(id)+" "+title, w))
 	}
 	children := a.Children(t.ID)
 	dependents := a.Dependents(t.ID)
 	if t.Parent != "" || len(t.Deps) > 0 || len(dependents) > 0 || len(children) > 0 {
-		blank()
-		add(section("Relations · tap to open", w))
+		l.blank()
+		l.add(section("Relations · tap to open", w))
 		if t.Parent != "" {
 			rel("parent  ", t.Parent)
 		}
@@ -212,7 +234,7 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 					closed++
 				}
 			}
-			add(sDim.Render(fmt.Sprintf("children %d/%d closed ", closed, len(children))) + progressBar(ticket.Percent(closed, len(children)), 10))
+			l.add(sDim.Render(fmt.Sprintf("children %d/%d closed ", closed, len(children))) + progressBar(ticket.Percent(closed, len(children)), 10))
 			slices.SortFunc(children, func(x, y *ticket.Ticket) int {
 				if (x.Status == ticket.Closed) != (y.Status == ticket.Closed) {
 					if x.Status == ticket.Closed {
@@ -224,59 +246,67 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 			})
 			for i, c := range children {
 				if i == 12 {
-					add(sDim.Render(fmt.Sprintf("         … +%d more", len(children)-i)))
+					l.add(sDim.Render(fmt.Sprintf("         … +%d more", len(children)-i)))
 					break
 				}
 				rel("  child ", c.ID)
 			}
 		}
 	}
+}
 
-	// The last handoff is the current working state, so it comes before the long texts.
-	log := m.d.sn.Logs[t.ID]
+// detailHandoff is the last handoff of log.
+func (m *model) detailHandoff(l *detailBuf, log []ticket.Entry) {
+	w := l.w
 	if h := render.LastHandoff(log); h != nil {
-		blank()
-		add(section(fmt.Sprintf("Handoff · %s · %s ago", h.Actor, ticket.Age(m.d.now.Sub(h.TS))), w))
-		for _, g := range []struct {
-			mark  string
-			items []string
-		}{{sOK.Render("✓ "), h.Handoff.Done}, {sWarn.Render("○ "), h.Handoff.Remaining}, {sReview.Render("◆ "), h.Handoff.Decisions}, {sBad.Render("? "), h.Handoff.Uncertain}} {
-			for _, it := range g.items {
-				add(wrapIndent(inline(strings.Join(strings.Fields(it), " ")), w, g.mark, "  ")...)
+		l.blank()
+		l.add(section(fmt.Sprintf("Handoff · %s · %s ago", h.Actor, ticket.Age(m.d.now.Sub(h.TS))), w))
+		marks := []string{sOK.Render("✓ "), sWarn.Render("○ "), sReview.Render("◆ "), sBad.Render("? ")} // in the order of Sections
+		for i, sec := range h.Handoff.Sections() {
+			for _, it := range sec.Items {
+				l.add(wrapIndent(inline(strings.Join(strings.Fields(it), " ")), w, marks[i], "  ")...)
 			}
 		}
 	}
+}
+
+// detailTexts are the acceptance criteria and the description.
+func detailTexts(l *detailBuf, t *ticket.Ticket) {
+	w := l.w
 	if t.Acceptance != "" {
-		blank()
-		add(section("Acceptance criteria", w))
-		add(markdown(t.Acceptance, w, "")...)
+		l.blank()
+		l.add(section("Acceptance criteria", w))
+		l.add(markdown(t.Acceptance, w, "")...)
 	}
 	if t.Description != "" {
-		blank()
-		add(section("Description", w))
-		add(markdown(t.Description, w, "")...)
+		l.blank()
+		l.add(section("Description", w))
+		l.add(markdown(t.Description, w, "")...)
 	}
+}
 
+// detailLog is the log, newest first, at most 30 entries.
+func (m *model) detailLog(l *detailBuf, log []ticket.Entry) {
+	w := l.w
 	if len(log) > 0 {
-		blank()
+		l.blank()
 		shown := min(len(log), 30)
-		add(section(fmt.Sprintf("Log · newest first · %d of %d", shown, len(log)), w))
+		l.add(section(fmt.Sprintf("Log · newest first · %d of %d", shown, len(log)), w))
 		for i := len(log) - 1; i >= len(log)-shown; i-- {
 			e := log[i]
 			r := m.d.activityRow(e)
 			head := sDim.Render(fmt.Sprintf("%s ago", ticket.Age(m.d.now.Sub(e.TS)))) + " " + r.suffix
-			add(ansi.Truncate(head, w, "…"))
+			l.add(trunc(head, w))
 			switch {
 			case e.To != "":
-				add(wrapIndent(sWarn.Render(fmt.Sprintf("%s → %s", e.From, e.To))+" "+inline(strings.Join(strings.Fields(e.Msg), " ")), w, "  ", "  ")...)
+				l.add(wrapIndent(sWarn.Render(fmt.Sprintf("%s → %s", e.From, e.To))+" "+inline(strings.Join(strings.Fields(e.Msg), " ")), w, "  ", "  ")...)
 			case e.Kind == ticket.KindHandoff:
-				add("  " + sDim.Render(render.EntryMsg(e)))
+				l.add("  " + sDim.Render(render.EntryMsg(e)))
 			case e.Msg != "":
-				add(markdown(e.Msg, w, "  ")...)
+				l.add(markdown(e.Msg, w, "  ")...)
 			}
 		}
 	}
-	return out, links
 }
 
 // detailView shows the open ticket with a footer of buttons.
@@ -301,10 +331,11 @@ func (m *model) detailView() string {
 		back = "◀ " + m.stack[len(m.stack)-1].id
 	}
 	labels, keys := m.actionButtons(t)
-	foot := m.buttonBar(view, append([]string{back, "▲", "▼"}, labels...), append([]tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}}, keys...),
+	keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}}, keys...)
+	foot := m.buttonBar(view, append([]string{back, "▲", "▼"}, labels...), keys,
 		m.tail(fmt.Sprintf("%d-%d/%d", m.detailOff+1, end, len(lines))))
 	if m.ask != nil {
-		foot = ansi.Truncate(m.askLine(), m.w, "…")
+		foot = trunc(m.askLine(), m.w)
 	}
 	return strings.Join(lines[m.detailOff:end], "\n") + strings.Repeat("\n", view-(end-m.detailOff)) + "\n" + foot
 }

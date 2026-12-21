@@ -115,7 +115,34 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 	}
 	a.unresolved = unresolved
 
-	// Reverse edges among unresolved tickets, for the unblock counts.
+	dependents := a.references(sorted)
+	for _, t := range sorted {
+		if t.Status != Closed {
+			a.Unblocks[t.ID] = countReach(t.ID, dependents)
+		}
+	}
+	strayUnder, strayAll := a.classify(sorted, lastActivity, stale, now)
+	a.closedParents(sorted, strayUnder, strayAll)
+	a.rank(sorted, dependents)
+	a.sortReady()
+	slices.SortStableFunc(a.Active, ByPriority)
+	slices.SortStableFunc(a.Review, ByPriority)
+	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return ByPriority(x.T, y.T) })
+
+	a.sorted = sorted
+	var cycles []string
+	a.Critical, cycles = criticalPath(sorted, a.ByID, unresolved, a.Wanted)
+	for _, w := range cycles {
+		a.warn(a.cycleIssue(w))
+	}
+	a.Epics = epics(sorted, a.ByID)
+	return a
+}
+
+// references reports dependencies and parents that do not exist, and returns the reverse
+// edges among unresolved tickets (dependency -> the tickets waiting on it), for the unblock
+// counts.
+func (a *Analysis) references(sorted []*Ticket) map[string][]string {
 	dependents := map[string][]string{}
 	for _, t := range sorted {
 		for _, d := range t.Deps {
@@ -124,7 +151,7 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 					Message: fmt.Sprintf("%s depends on missing %s", t.ID, d), Fixes: []string{cmdLine("dep", "rm", t.ID, d)}})
 				continue
 			}
-			if t.Status != Closed && unresolved(d) {
+			if t.Status != Closed && a.unresolved(d) {
 				dependents[d] = append(dependents[d], t.ID)
 			}
 		}
@@ -135,14 +162,15 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 			}
 		}
 	}
-	for _, t := range sorted {
-		if t.Status != Closed {
-			a.Unblocks[t.ID] = countReach(t.ID, dependents)
-		}
-	}
+	return dependents
+}
 
-	strayUnder := map[string][]string{} // closed ticket -> the unfinished tickets directly below it
-	strayAll := map[string]int{}        // closed ticket -> all unfinished tickets below it
+// classify sorts the tickets into blocked, ready, active and in review, finds work left under
+// a closed ticket (strays) and reports stale work. It returns, per closed ticket, the
+// unfinished tickets directly under it and how many there are below it in all.
+func (a *Analysis) classify(sorted []*Ticket, lastActivity map[string]time.Time, stale time.Duration,
+	now time.Time) (strayUnder map[string][]string, strayAll map[string]int) {
+	strayUnder, strayAll = map[string][]string{}, map[string]int{}
 	for _, t := range sorted {
 		by := a.UnresolvedDeps(t)
 		if t.Status != Closed {
@@ -173,7 +201,11 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 			}
 		}
 	}
+	return strayUnder, strayAll
+}
 
+// closedParents reports each closed ticket with unfinished work under it.
+func (a *Analysis) closedParents(sorted []*Ticket, strayUnder map[string][]string, strayAll map[string]int) {
 	for _, t := range sorted {
 		if under := strayUnder[t.ID]; len(under) > 0 {
 			what := t.Type
@@ -192,10 +224,12 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 			a.warn(is)
 		}
 	}
-	a.rank(sorted, dependents)
-	// Ready order: work put off, then work left under a closed ticket (epic or parent), last; then the effective
-	// priority, work of an epic in progress, the earlier milestone, how much finishing it
-	// unblocks, and age.
+}
+
+// sortReady orders the ready work: work put off, then work left under a closed ticket (epic
+// or parent), last; then the effective priority, work of an epic in progress, the earlier
+// milestone, how much finishing it unblocks, and age.
+func (a *Analysis) sortReady() {
 	tier := func(t *Ticket) int {
 		switch {
 		case a.Strays[t.ID]:
@@ -210,18 +244,6 @@ func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duratio
 			cmp.Compare(a.activeAbove(y), a.activeAbove(x)), cmp.Compare(Milestone(x), Milestone(y)),
 			cmp.Compare(a.Unblocks[y.ID], a.Unblocks[x.ID]), x.Created.Compare(y.Created))
 	})
-	slices.SortStableFunc(a.Active, ByPriority)
-	slices.SortStableFunc(a.Review, ByPriority)
-	slices.SortStableFunc(a.Blocked, func(x, y Blocked) int { return ByPriority(x.T, y.T) })
-
-	a.sorted = sorted
-	var cycles []string
-	a.Critical, cycles = criticalPath(sorted, a.ByID, unresolved, a.Wanted)
-	for _, w := range cycles {
-		a.warn(a.cycleIssue(w))
-	}
-	a.Epics = epics(sorted, a.ByID)
-	return a
 }
 
 // LabelDeferred is the label gtix defer puts on a ticket.
@@ -232,11 +254,12 @@ const LabelDeferred = "deferred"
 var laterLabels = []string{LabelDeferred, "optional", "later", "someday", "icebox", "wontfix", "parked"}
 
 // IsLater reports whether a ticket itself carries a "not now" label.
-func IsLater(t *Ticket) bool {
-	return slices.ContainsFunc(t.Labels, func(l string) bool {
-		l = strings.ToLower(l)
-		return slices.Contains(laterLabels, l) || strings.HasSuffix(l, "-later")
-	})
+func IsLater(t *Ticket) bool { return slices.ContainsFunc(t.Labels, IsLaterLabel) }
+
+// IsLaterLabel reports whether label puts a ticket off.
+func IsLaterLabel(label string) bool {
+	l := strings.ToLower(label)
+	return slices.Contains(laterLabels, l) || strings.HasSuffix(l, "-later")
 }
 
 var milestoneLabel = regexp.MustCompile(`(?i)(?:^|[-_])m(\d+)$`)
@@ -357,9 +380,9 @@ func (a *Analysis) closedAncestor(t *Ticket) *Ticket {
 // UnresolvedDeps lists the unresolved tickets t depends on: known to the analysis and not closed.
 func (a *Analysis) UnresolvedDeps(t *Ticket) []*Ticket {
 	var out []*Ticket
-	for _, d := range t.Deps {
-		if a.unresolved(d) {
-			out = append(out, a.ByID[d])
+	for _, id := range t.Deps {
+		if d := a.ByID[id]; d != nil && d.Status != Closed {
+			out = append(out, d)
 		}
 	}
 	return out

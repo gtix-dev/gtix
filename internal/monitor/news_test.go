@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"gtix.dev/internal/digest"
 	"gtix.dev/internal/store"
 )
 
@@ -15,10 +16,10 @@ import (
 // opens a popup with it. An s that brings nothing for the user opens no popup.
 func TestSyncNewsForMeWaitsForS(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 200, 50)
-	mine := store.Change{Ticket: "gt-9", Title: "login", Kind: store.ChangeRejected, Text: "rejected by ann: tests", ForMe: true}
-	other := store.Change{Ticket: "gt-8", Title: "docs", Kind: store.ChangeNew, Text: "new task P2 by ann"}
+	mine := digest.Change{Ticket: "gt-9", Title: "login", Kind: digest.ChangeRejected, Text: "rejected by ann: tests", ForMe: true}
+	other := digest.Change{Ticket: "gt-8", Title: "docs", Kind: digest.ChangeNew, Text: "new task P2 by ann"}
 
-	m.Update(syncDoneMsg{res: store.SyncResult{Pulled: 2, Changes: []store.Change{mine, other}}})
+	m.Update(syncDoneMsg{res: store.SyncResult{Pulled: 2, Changes: []digest.Change{mine, other}}})
 	if m.pop != nil {
 		t.Fatal("a periodic sync opened a popup")
 	}
@@ -42,7 +43,7 @@ func TestSyncNewsForMeWaitsForS(t *testing.T) {
 	}
 
 	m.pop = nil
-	m.Update(syncDoneMsg{res: store.SyncResult{Pulled: 1, Changes: []store.Change{other}}, asked: true})
+	m.Update(syncDoneMsg{res: store.SyncResult{Pulled: 1, Changes: []digest.Change{other}}, asked: true})
 	if m.pop != nil {
 		t.Fatal("an s with nothing for the user opened a popup")
 	}
@@ -56,10 +57,10 @@ func TestSyncNewsForMeWaitsForS(t *testing.T) {
 func TestSyncNewsPopupFitsASmallScreen(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 80, 24)
 	long := strings.Repeat("very long reason ", 8)
-	var cs []store.Change
+	var cs []digest.Change
 	for i := range 8 {
-		cs = append(cs, store.Change{Ticket: fmt.Sprintf("gt-%d", i), Title: long, Text: "rejected by ann: " + long, ForMe: true},
-			store.Change{Ticket: fmt.Sprintf("gt-o%d", i), Title: long, Text: "new " + long})
+		cs = append(cs, digest.Change{Ticket: fmt.Sprintf("gt-%d", i), Title: long, Text: "rejected by ann: " + long, ForMe: true},
+			digest.Change{Ticket: fmt.Sprintf("gt-o%d", i), Title: long, Text: "new " + long})
 	}
 	m.Update(syncDoneMsg{res: store.SyncResult{Pulled: 9, Changes: cs}, asked: true})
 	v := ansi.Strip(m.View())

@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/render"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
@@ -29,7 +30,7 @@ func workflowCmds() []*cobra.Command {
 		{Transition: ticket.Review, short: "Submit for review: in_progress -> in_review"},
 		{Transition: ticket.Approve, short: "Approve a reviewed ticket: in_review -> closed (not by its implementer unless --self-review)",
 			edit: func(t *ticket.Ticket, reason string) error {
-				actor := store.Actor()
+				actor := coderepo.Actor()
 				if actor == t.Assignee && !selfReview {
 					return errors.New("you implemented this ticket: ask someone else to review, or pass --self-review with --reason")
 				}
@@ -40,7 +41,7 @@ func workflowCmds() []*cobra.Command {
 				return nil
 			}},
 		{Transition: ticket.Reject, short: "Reject a reviewed ticket: in_review -> in_progress, back to its implementer",
-			edit: func(t *ticket.Ticket, _ string) error { t.Reviewer = store.Actor(); return nil }},
+			edit: func(t *ticket.Ticket, _ string) error { t.Reviewer = coderepo.Actor(); return nil }},
 		{Transition: ticket.Close, short: "Close without review (duplicates, won't fix, cleanup)",
 			edit: func(t *ticket.Ticket, _ string) error { t.ClosedAt = now(); return nil }},
 		{Transition: ticket.Reopen, short: "Reopen a closed ticket",
@@ -59,7 +60,7 @@ func workflowCmds() []*cobra.Command {
 
 var startTransition = transition{Transition: ticket.Start, short: "Start work: open -> in_progress, assigned to you on the current branch",
 	edit: func(t *ticket.Ticket, _ string) error {
-		t.Assignee, t.Branch, t.Claim = store.Actor(), store.CodeBranch(), store.NewClaim()
+		t.Assignee, t.Branch, t.Claim = coderepo.Actor(), coderepo.Branch(), store.NewClaim()
 		return nil
 	}}
 
@@ -173,7 +174,7 @@ func logCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return s.Mutate(fmt.Sprintf("gtix: log %s by %s", id, store.Actor()), func() error {
+			return s.Mutate(fmt.Sprintf("gtix: log %s by %s", id, coderepo.Actor()), func() error {
 				return s.Append(entry(id, kind, args[1]))
 			})
 		},
@@ -189,7 +190,7 @@ func handoffCmd() *cobra.Command {
 		Short: "Record the working state of an unfinished ticket for the next session",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			if len(h.Done)+len(h.Remaining)+len(h.Decisions)+len(h.Uncertain) == 0 {
+			if h.Empty() {
 				return errors.New("give at least one of --done, --remaining, --decision, --uncertain")
 			}
 			s, err := open()
@@ -202,7 +203,7 @@ func handoffCmd() *cobra.Command {
 			}
 			e := atHead(entry(id, ticket.KindHandoff, ""))
 			e.Handoff = &h
-			return s.Mutate(fmt.Sprintf("gtix: handoff %s by %s", id, store.Actor()), func() error { return s.Append(e) })
+			return s.Mutate(fmt.Sprintf("gtix: handoff %s by %s", id, coderepo.Actor()), func() error { return s.Append(e) })
 		},
 	}
 	c.Flags().StringArrayVar(&h.Done, "done", nil, "what is done (repeatable)")

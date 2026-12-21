@@ -58,8 +58,8 @@ func Search(ts []*Ticket, logs map[string][]Entry, q string) []Hit {
 			}
 			logText.WriteString(strings.ToLower(e.Msg) + "\n")
 			if h := e.Handoff; h != nil {
-				for _, l := range [][]string{h.Done, h.Remaining, h.Decisions, h.Uncertain} {
-					logText.WriteString(strings.ToLower(strings.Join(l, "\n")) + "\n")
+				for _, sec := range h.Sections() {
+					logText.WriteString(strings.ToLower(strings.Join(sec.Items, "\n")) + "\n")
 				}
 			}
 		}

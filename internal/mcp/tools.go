@@ -247,7 +247,8 @@ var priorities = []string{"P0", "P1", "P2", "P3", "P4"}
 
 // tools are what the server offers, in the order of a session.
 var tools = []tool{
-	{name: "context", desc: "Start here: who you act as, your work in progress with its last handoff, tickets awaiting your review, the next ready tickets, and how many issues check reports (JSON).",
+	{name: "context", desc: "Start here: who you act as, your work in progress with its last handoff, tickets awaiting your review, " +
+		"the next ready tickets, and how many issues check reports (JSON).",
 		build: noArgs("context", true)},
 	{name: "next", desc: "The single best ticket to start now: highest priority, then most unblocking (JSON; null when nothing is ready).",
 		build: noArgs("next", true)},
@@ -369,6 +370,7 @@ var tools = []tool{
 		}},
 	{name: "sync", desc: "Pull and push the tickets through origin, so other clones and agents see the changes.",
 		build: noArgs("sync", false)},
-	{name: "check", desc: "Issues to fix, each with the commands that would fix it (JSON; [] when there are none). Fix those marked safe; propose the others to the user.",
+	{name: "check", desc: "Issues to fix, each with the commands that would fix it (JSON; [] when there are none). " +
+		"Fix those marked safe; propose the others to the user.",
 		build: noArgs("check", true), found: true},
 }

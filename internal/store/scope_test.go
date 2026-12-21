@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gtix.dev/internal/coderepo"
 )
 
 func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
@@ -17,9 +19,9 @@ func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
 	a := clone(t, remote, "a")
 	dir := a.Repo
 	git := func(args ...string) { t.Helper(); run(t, dir, append([]string{"git"}, args...)...) }
-	scope := func() ScopeInfo {
+	scope := func() coderepo.ScopeInfo {
 		t.Helper()
-		info, err := CurrentScope()
+		info, err := coderepo.CurrentScope()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -30,7 +32,7 @@ func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
 		t.Fatalf("fresh branch: %+v", info)
 	}
 	git("switch", "-q", "-c", "rr.master.feature1-base")
-	if err := BindScope("rr.master.feature1-base", "feature1"); err != nil {
+	if err := coderepo.BindScope("rr.master.feature1-base", "feature1"); err != nil {
 		t.Fatal(err)
 	}
 	if info := scope(); info.Name != "feature1" || info.How != "bound" {
@@ -98,7 +100,7 @@ func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
 	}
 	git("switch", "-q", "rr.master.feature1-base")
 	git("switch", "-q", "-c", "spike")
-	if err := BindScope("spike", ""); err != nil {
+	if err := coderepo.BindScope("spike", ""); err != nil {
 		t.Fatal(err)
 	}
 	if info := scope(); info.Name != "" || info.How != "none" {
@@ -112,7 +114,7 @@ func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
 		t.Fatalf("renamed: %+v", info)
 	}
 
-	bound := ScopeBranches()
+	bound := coderepo.ScopeBranches()
 	if strings.Join(bound["feature1"], ",") != "agent-wt,docs,lexer,parser-fix,parser2,rr.master.feature1-base,tokenizer" || strings.Join(bound[""], ",") != "spike" {
 		t.Errorf("bindings %v", bound)
 	}
@@ -133,7 +135,7 @@ func TestScopeBindingInheritsFromTheBaseBranchAndStaysLocal(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if has := strings.Contains(string(out), scopeKey); has != (d == dir) {
+		if has := strings.Contains(string(out), "gtixScope"); has != (d == dir) {
 			t.Errorf("%s config has a binding: %v", d, has)
 		}
 	}
@@ -156,16 +158,16 @@ func TestWorktreesInheritWithoutCheckoutsAndNotByGuess(t *testing.T) {
 	run(t, filepath.Dir(repo), "git", "init", "-q", "-b", "main", repo) // main never checked out
 	run(t, repo, "git", "commit", "-q", "--allow-empty", "-m", "one")
 	t.Chdir(repo)
-	scopeIn := func(dir string) ScopeInfo {
+	scopeIn := func(dir string) coderepo.ScopeInfo {
 		t.Helper()
 		t.Chdir(dir)
-		info, err := CurrentScope()
+		info, err := coderepo.CurrentScope()
 		if err != nil {
 			t.Fatal(err)
 		}
 		return info
 	}
-	if err := BindScope("main", "f0"); err != nil {
+	if err := coderepo.BindScope("main", "f0"); err != nil {
 		t.Fatal(err)
 	}
 	wts := t.TempDir()
@@ -177,7 +179,7 @@ func TestWorktreesInheritWithoutCheckoutsAndNotByGuess(t *testing.T) {
 	// a base worktree that moved on to its own commit, and a child worktree made from it
 	run(t, repo, "git", "worktree", "add", "-q", "-b", "base1", filepath.Join(wts, "base1"))
 	run(t, filepath.Join(wts, "base1"), "git", "commit", "-q", "--allow-empty", "-m", "base")
-	if err := BindScope("base1", "f1"); err != nil {
+	if err := coderepo.BindScope("base1", "f1"); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(1100 * time.Millisecond)
@@ -194,7 +196,7 @@ func TestWorktreesInheritWithoutCheckoutsAndNotByGuess(t *testing.T) {
 	}
 	// base2 still on main's commit: made from base2's worktree, the parent cannot be told
 	run(t, repo, "git", "worktree", "add", "-q", "-b", "base2", filepath.Join(wts, "base2"))
-	if err := BindScope("base2", "f2"); err != nil {
+	if err := coderepo.BindScope("base2", "f2"); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(1100 * time.Millisecond)

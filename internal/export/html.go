@@ -76,9 +76,9 @@ func HTML(w io.Writer, d Data) error {
 		if t.IsZero() {
 			return ""
 		}
-		return t.UTC().Format("2006-01-02 15:04 UTC")
+		return t.UTC().Format(ticket.TimeLayout + " UTC")
 	}
-	p := htmlPage{Project: d.Project, Generated: d.Generated.Format("2006-01-02 15:04 MST"),
+	p := htmlPage{Project: d.Project, Generated: d.Generated.Format(ticket.TimeLayout + " MST"),
 		View: viewName(a), Listed: len(d.Tickets)}
 	if p.Project == "" {
 		p.Project = "gtix"

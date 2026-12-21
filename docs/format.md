@@ -84,7 +84,7 @@ removed, and the default needs no file.
   `git check-ref-format --branch` and may not start with `-` (`ValidateBranch`).
 
 Branch-to-scope bindings are clone-local too and not part of the store: git config
-`branch.<name>.gtixScope` of the code repository (`store.BindScope`; an empty value binds
+`branch.<name>.gtixScope` of the code repository (`coderepo.BindScope`; an empty value binds
 a branch to no scope).
 
 ## 2. Files in the store
@@ -124,7 +124,7 @@ change clears stale git locks older than a minute and aborts an interrupted reba
 
 ## 3. Ticket ids
 
-[`store.ValidateID`, `Store.NewID`, `Store.Resolve`]
+[`ticket.ValidateID`, `Store.NewID`, `Store.Resolve`]
 
 - An id matches `^[A-Za-z0-9][A-Za-z0-9._-]*$` and is the file name stem: the `id` in the
   frontmatter must equal the file name, or the ticket is refused (`checkID`).

@@ -1,0 +1,368 @@
+package store
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+
+	"gtix.dev/internal/coderepo"
+	"gtix.dev/internal/digest"
+	"gtix.dev/internal/ticket"
+)
+
+// SyncStatus describes the store relative to the last fetched remote state.
+type SyncStatus struct {
+	Remote        bool // origin exists
+	Tracking      bool // origin/<ticket branch> is known locally
+	Ahead, Behind int
+	Dirty         bool // changes written but not committed
+	Pending       int  // of them, the changes the monitor left for s to commit
+}
+
+// Status reports ahead/behind against the last fetch, without contacting the remote.
+func (s *Store) Status() SyncStatus {
+	var st SyncStatus
+	if !s.Git {
+		return st
+	}
+	// --no-optional-locks: the monitor polls this while other processes commit, and the
+	// optional index refresh of a plain status would take index.lock and make them fail.
+	if out, err := git(s.Root, "--no-optional-locks", "status", "--porcelain"); err == nil {
+		st.Dirty = strings.TrimSpace(out) != ""
+	}
+	st.Pending = len(s.Pending())
+	st.Remote = hasRemote(s.Root)
+	if !st.Remote || !refExists(s.Root, "refs/remotes/"+s.trackRef()) {
+		return st
+	}
+	st.Tracking = true
+	if out, err := git(s.Root, "rev-list", "--left-right", "--count", s.branch()+"..."+s.trackRef()); err == nil {
+		if f := strings.Fields(out); len(f) == 2 {
+			st.Ahead, _ = strconv.Atoi(f[0])
+			st.Behind, _ = strconv.Atoi(f[1])
+		}
+	}
+	return st
+}
+
+// pushRejected tells a push that lost a race (somebody pushed first: fetch and try again)
+// from one that failed for another reason: access, network, a missing repository.
+func pushRejected(err error) bool {
+	low := strings.ToLower(err.Error())
+	// "[remote rejected]" is not among them: that is a hook or a branch rule saying no, which
+	// says the same on every try.
+	for _, s := range []string{"[rejected]", "non-fast-forward", "fetch first", "stale info"} {
+		if strings.Contains(low, s) {
+			return true
+		}
+	}
+	return false
+}
+
+// SyncResult summarizes one sync. It is what `gtix sync --json` prints: pulled and pushed
+// count commits, resolved lists the files whose conflicts were resolved automatically,
+// renamed the local tickets that got a new id ("old → new"), and changes what came in from
+// the remote, one digest.Change per event (see digest.Ticket), whether or not it is for the user.
+type SyncResult struct {
+	Pulled   int             `json:"pulled"`
+	Pushed   int             `json:"pushed"`
+	Resolved []string        `json:"resolved"`
+	Renamed  []string        `json:"renamed"`
+	Changes  []digest.Change `json:"changes"`
+}
+
+func (r SyncResult) String() string {
+	s := fmt.Sprintf("pulled %d, pushed %d commit(s)", r.Pulled, r.Pushed)
+	if len(r.Resolved) > 0 {
+		s += "; auto-resolved " + strings.Join(r.Resolved, ", ")
+	}
+	if len(r.Renamed) > 0 {
+		s += "; renamed " + strings.Join(r.Renamed, ", ") + " (the id was taken upstream)"
+	}
+	return s
+}
+
+// Sync rebases the local ticket branch onto its origin counterpart and pushes it. Conflicts on a
+// ticket are resolved to the side with the newer `updated` time; logs are unioned.
+func (s *Store) Sync() (SyncResult, error) {
+	var res SyncResult
+	if !s.Git {
+		return res, errors.New("sync needs a git store")
+	}
+	if !hasRemote(s.Root) {
+		return res, fmt.Errorf("no remote %q: add one to the repository to sync", Remote)
+	}
+	unlock, err := s.lock()
+	if err != nil {
+		return res, err
+	}
+	defer unlock()
+	if err := s.recover(); err != nil {
+		return res, err
+	}
+	defer s.busy()()
+	if err := s.writable(); err != nil {
+		return res, err
+	}
+	if err := s.commit("gtix: pending changes"); err != nil {
+		return res, err
+	}
+	var base, tip string // the remote side of this sync: base..tip
+	for attempt := 0; ; attempt++ {
+		if remoteBranchExists(s.Root, s.branch()) {
+			if _, err := git(s.Root, "fetch", "-q", Remote, s.trackSpec()); err != nil {
+				return res, err
+			}
+			if v := s.formatAt(s.trackRef()); v > FormatVersion { // a newer gtix upgraded origin: do not write over it
+				return res, fmt.Errorf("%w (origin has format %d, this gtix knows %d): upgrade gtix to sync here", ErrNewerFormat, v, FormatVersion)
+			}
+			st := s.Status()
+			res.Pulled += st.Behind
+			if st.Behind > 0 { // the digest spans from the first divergence to the last fetch
+				if base == "" {
+					base = revParse(s.Root, "merge-base", s.branch(), s.trackRef())
+				}
+				tip = revParse(s.Root, "rev-parse", "--verify", "-q", s.trackRef())
+			}
+			if st.Behind > 0 && st.Ahead > 0 {
+				if err := s.rebaseSettling(&res); err != nil {
+					return res, err
+				}
+			} else if st.Behind > 0 {
+				if _, err := git(s.Root, "merge", "-q", "--ff-only", s.trackRef()); err != nil {
+					return res, err
+				}
+			}
+		}
+		ahead := s.Status().Ahead
+		if !s.Status().Tracking {
+			out, _ := git(s.Root, "rev-list", "--count", s.branch())
+			ahead, _ = strconv.Atoi(strings.TrimSpace(out))
+		}
+		if ahead == 0 {
+			return s.synced(res, base, tip), nil
+		}
+		_, err := git(s.Root, "push", "-q", "-u", Remote, "refs/heads/"+s.branch()+":refs/heads/"+s.branch())
+		if err == nil {
+			res.Pushed += ahead
+			return s.synced(res, base, tip), nil
+		}
+		// what was pulled is in the branch now and the next sync will not pull it again: a
+		// failed push still says what came in
+		if !pushRejected(err) { // not a race with another clone: retrying cannot help
+			res.Changes = s.digest(base, tip, coderepo.Actor())
+			return res, fmt.Errorf("push to %s: %w", Remote, err)
+		}
+		if attempt == 2 {
+			res.Changes = s.digest(base, tip, coderepo.Actor())
+			return res, fmt.Errorf("push kept failing, another clone is pushing concurrently: %w", err)
+		}
+	}
+}
+
+// rebaseSettling rebases; when a local ticket's id was taken upstream meanwhile, it gives the
+// local ticket a new id and rebases again.
+func (s *Store) rebaseSettling(res *SyncResult) error {
+	for range 20 {
+		err := s.rebase(res)
+		var c *IDCollision
+		if !errors.As(err, &c) {
+			return err
+		}
+		id, serr := s.settleCollision(c)
+		if serr != nil {
+			return fmt.Errorf("%w; settling it failed: %v", err, serr)
+		}
+		res.Renamed = append(res.Renamed, c.ID+" → "+id)
+		Notify(fmt.Sprintf("%s (%q) was also created in another clone: the local one is now %s", c.ID, c.Local, id))
+	}
+	return errors.New("too many id collisions")
+}
+
+// rebase replays the local commits onto upstream, resolving ticket conflicts. Any stop it
+// cannot explain (a failed commit: signing, a lock) aborts the rebase, so a local commit is
+// never dropped: only a replayed commit that became empty is skipped.
+func (s *Store) rebase(res *SyncResult) error {
+	_, err := git(s.Root, "-c", "rebase.backend=merge", "rebase", "-q", s.trackRef())
+	abort := func(err error) error {
+		_, _ = git(s.Root, "rebase", "--abort")
+		return fmt.Errorf("rebase failed and was aborted, nothing was lost: %w", err)
+	}
+	for step := 0; err != nil; step++ {
+		if step > 1000 || !s.rebasing() {
+			return abort(err)
+		}
+		out, lerr := git(s.Root, "diff", "--name-only", "-z", "--diff-filter=U")
+		if lerr != nil {
+			return abort(lerr)
+		}
+		files := strings.FieldsFunc(out, func(r rune) bool { return r == 0 })
+		if len(files) == 0 {
+			if _, derr := git(s.Root, "diff", "--cached", "--quiet", "HEAD"); derr != nil {
+				return abort(err) // changes are staged, so the commit itself failed
+			}
+			// the replayed commit became empty after taking upstream: drop it. A failed skip
+			// that stopped on the next conflict goes round again; any other failure aborts.
+			if _, err = git(s.Root, "rebase", "--skip"); err != nil {
+				if out, _ := git(s.Root, "diff", "--name-only", "--diff-filter=U"); strings.TrimSpace(out) == "" {
+					return abort(err)
+				}
+			}
+			continue
+		}
+		for _, f := range files {
+			if rerr := s.resolve(f); rerr != nil {
+				_, _ = git(s.Root, "rebase", "--abort")
+				return fmt.Errorf("resolving %s: %w", ticket.Clean(f, false), rerr)
+			}
+			if name := ticket.Clean(filepath.Base(f), false); !slices.Contains(res.Resolved, name) { // once per sync
+				res.Resolved = append(res.Resolved, name)
+			}
+		}
+		_, err = git(s.Root, "rebase", "--continue")
+	}
+	return nil
+}
+
+// keepsClaim reports whether the upstream ticket holds a claim that the local side would take
+// over with a competing claim: both are in progress or in review, by different people or by
+// different starts (two agents under one name; every start draws a new claim token). A
+// pushed claim is never overwritten by a later sync, so the clone that syncs second loses the
+// race and `claim` notices it. A local release or hand-over (stop, reassignment to nobody)
+// is not a competing claim and follows the newer-update rule.
+func keepsClaim(upstream, local *ticket.Ticket) bool {
+	active := func(t *ticket.Ticket) bool {
+		return (t.Status == ticket.InProgress || t.Status == ticket.InReview) && t.Assignee != ""
+	}
+	return active(upstream) && active(local) && (local.Assignee != upstream.Assignee || local.Claim != upstream.Claim)
+}
+
+// NewClaim returns a token that tells one start of a ticket from any other.
+func NewClaim() string {
+	b := make([]byte, 6)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+// ErrIDCollision means two clones created different tickets with the same id.
+var ErrIDCollision = errors.New("ticket id collision")
+
+// resolve settles a conflicted file. During a rebase stage 2 is the upstream side and stage
+// 3 the local commit being replayed. Logs are unioned. For a ticket, an upstream claim by
+// someone else wins; otherwise the newer "updated" wins, upstream on a tie.
+func (s *Store) resolve(file string) error {
+	ours, okOurs := stage(s.Root, 2, file)
+	theirs, okTheirs := stage(s.Root, 3, file)
+	var merged []byte
+	switch {
+	case !strings.HasPrefix(file, "tickets/"): // the branch's own files: upstream wins
+		merged = ours
+		if !okOurs {
+			merged = theirs
+		}
+	case strings.HasSuffix(file, ".jsonl"):
+		merged = unionLines(ours, theirs)
+	case !okOurs || !okTheirs: // deleted on one side: keep the surviving ticket
+		merged = ours
+		if !okOurs {
+			merged = theirs
+		}
+	case strings.HasSuffix(file, ".md"):
+		a, errA := ticket.Parse(ours)
+		b, errB := ticket.Parse(theirs)
+		switch {
+		case errA != nil && errB != nil:
+			return fmt.Errorf("neither side parses: %v / %v", errA, errB)
+		case errA == nil && errB == nil && !a.Created.Equal(b.Created) && !sameTicket(a, b):
+			return &IDCollision{ID: a.ID, Upstream: a.Title, Local: b.Title}
+		case errA != nil:
+			merged = theirs
+		case errB != nil, keepsClaim(a, b), !b.Updated.After(a.Updated):
+			merged = ours
+		default:
+			merged = theirs
+		}
+	default:
+		return errors.New("not a ticket file")
+	}
+	if err := writeNew(filepath.Join(s.Root, file), merged); err != nil {
+		return err
+	}
+	_, err := git(s.Root, "add", "-f", "--", file)
+	return err
+}
+
+// sameTicket tells a ticket created twice from the same source (one import in two clones)
+// from two different tickets that got the same id: the same title and description.
+func sameTicket(a, b *ticket.Ticket) bool {
+	return a.Title == b.Title && a.Description == b.Description && a.Type == b.Type
+}
+
+// rebasing reports whether a rebase is stopped in the store worktree, by either backend.
+func (s *Store) rebasing() bool {
+	for _, dir := range []string{"rebase-merge", "rebase-apply"} {
+		out, err := git(s.Root, "rev-parse", "--git-path", dir)
+		if err != nil {
+			continue
+		}
+		p := strings.TrimSpace(out)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(s.Root, p)
+		}
+		if _, err := os.Stat(p); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func stage(dir string, n int, file string) ([]byte, bool) {
+	out, err := git(dir, "show", fmt.Sprintf(":%d:%s", n, file))
+	return []byte(out), err == nil
+}
+
+// unionLines keeps every distinct line of both sides, in time order of the JSON entries.
+func unionLines(a, b []byte) []byte {
+	seen := map[string]bool{}
+	var lines []string
+	for l := range strings.SplitSeq(string(a)+"\n"+string(b), "\n") {
+		if l = strings.TrimSpace(l); l != "" && !seen[l] {
+			seen[l] = true
+			lines = append(lines, l)
+		}
+	}
+	entries, _ := parseLog([]byte(strings.Join(lines, "\n")))
+	if len(entries) != len(lines) { // unparsable lines: keep raw order rather than lose them
+		return []byte(strings.Join(lines, "\n") + "\n")
+	}
+	var buf bytes.Buffer
+	for _, l := range sortLinesByEntries(lines) {
+		buf.WriteString(l + "\n")
+	}
+	return buf.Bytes()
+}
+
+func sortLinesByEntries(lines []string) []string {
+	type pair struct {
+		line string
+		e    ticket.Entry
+	}
+	ps := make([]pair, len(lines))
+	for i, l := range lines {
+		e, _ := parseLog([]byte(l))
+		ps[i] = pair{l, e[0]}
+	}
+	slices.SortStableFunc(ps, func(x, y pair) int { return x.e.TS.Compare(y.e.TS) })
+	out := make([]string, len(ps))
+	for i, p := range ps {
+		out[i] = p.line
+	}
+	return out
+}

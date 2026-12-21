@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"gtix.dev/internal/digest"
 	"gtix.dev/internal/store"
 )
 
@@ -43,7 +44,7 @@ func TestSyncPrintsWhatCameInForMe(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &res); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if res.Pulled != 1 || len(res.Changes) != 1 || res.Changes[0].Kind != store.ChangeClosed || res.Changes[0].ForMe || res.Changes[0].Actor != "alice" {
+	if res.Pulled != 1 || len(res.Changes) != 1 || res.Changes[0].Kind != digest.ChangeClosed || res.Changes[0].ForMe || res.Changes[0].Actor != "alice" {
 		t.Errorf("json result %+v", res)
 	}
 	if !strings.Contains(out, `"resolved": []`) || !strings.Contains(out, `"for_me": false`) {

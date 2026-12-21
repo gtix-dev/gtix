@@ -9,8 +9,8 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/render"
-	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
 
@@ -51,7 +51,7 @@ func showCmd() *cobra.Command {
 			if w, _, err := term.GetSize(os.Stdout.Fd()); err == nil {
 				o.Width = w
 			}
-			o.Since = store.CommitsSince
+			o.Since = coderepo.CommitsSince
 			fmt.Print(render.Detail(t, a, log, o))
 			return nil
 		},
@@ -203,7 +203,8 @@ func scopeHint(ts []*ticket.Ticket, n int) {
 }
 
 func approvableCmd() *cobra.Command {
-	return analysisCmd("approvable", "Tickets in review that can be approved now: every ticket below them is closed; deepest first", func(a *ticket.Analysis) error {
+	short := "Tickets in review that can be approved now: every ticket below them is closed; deepest first"
+	return analysisCmd("approvable", short, func(a *ticket.Analysis) error {
 		ready, waiting := a.Approvable()
 		if err := printList(ready, a.View); err != nil || jsonOut {
 			return err

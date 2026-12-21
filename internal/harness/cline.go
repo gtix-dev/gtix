@@ -8,7 +8,8 @@ func init() {
 		Bins: []string{"cline"}, Dirs: []string{"~/.cline"},
 		UserMCP: JSONFile{Path: "~/.cline/data/settings/cline_mcp_settings.json", Keys: []string{"mcpServers"},
 			Entry: func(actor string) any {
-				return map[string]any{"command": "gtix", "args": []string{"mcp"}, "env": map[string]string{"GTIX_ACTOR": actor}, "disabled": false, "autoApprove": []string{}}
+				return map[string]any{"command": "gtix", "args": []string{"mcp"}, "env": map[string]string{"GTIX_ACTOR": actor},
+					"disabled": false, "autoApprove": []string{}}
 			}},
 		ProjectSkills: []string{".agents/skills"},
 		UserSkills:    []string{"~/.agents/skills"},

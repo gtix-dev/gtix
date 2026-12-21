@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/render"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
@@ -59,7 +60,8 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.AddCommand(createCmd(), updateCmd(), editCmd(), renameCmd(), depCmd())
 	root.AddCommand(workflowCmds()...)
 	root.AddCommand(deferCmds()...)
-	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd(), checkCmd(), linkCmd(), approvableCmd(), searchCmd(), contextCmd())
+	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd())
+	root.AddCommand(checkCmd(), linkCmd(), approvableCmd(), searchCmd(), contextCmd())
 	return root
 }
 
@@ -81,12 +83,12 @@ func now() time.Time { return time.Now().UTC().Truncate(time.Millisecond) }
 
 // atHead records the checked-out commit in an entry.
 func atHead(e ticket.Entry) ticket.Entry {
-	e.Commit, e.Dirty = store.HeadCommit()
+	e.Commit, e.Dirty = coderepo.HeadCommit()
 	return e
 }
 
 func entry(id, kind, msg string) ticket.Entry {
-	return ticket.Entry{TS: now(), Ticket: id, Actor: store.Actor(), Branch: store.CodeBranch(), Kind: kind, Msg: msg}
+	return ticket.Entry{TS: now(), Ticket: id, Actor: coderepo.Actor(), Branch: coderepo.Branch(), Kind: kind, Msg: msg}
 }
 
 // change loads a ticket, applies fn, and saves it with the given log entries in one commit.
@@ -117,7 +119,7 @@ func changeMany(s *store.Store, partials []string, verb string, fn func(t *ticke
 		what = fmt.Sprintf("%d tickets", len(ids))
 	}
 	var ts []*ticket.Ticket
-	err := s.Mutate(fmt.Sprintf("gtix: %s %s by %s", verb, what, store.Actor()), func() error {
+	err := s.Mutate(fmt.Sprintf("gtix: %s %s by %s", verb, what, coderepo.Actor()), func() error {
 		var entries []ticket.Entry
 		for _, id := range ids {
 			t, err := s.Get(id)
@@ -151,14 +153,14 @@ func changeMany(s *store.Store, partials []string, verb string, fn func(t *ticke
 
 // currentView is the scope the command works in: --scope, else GTIX_SCOPE or the branch
 // binding (inheriting it from the parent branch, which is reported once); -A shows all.
-func currentView() (ticket.View, store.ScopeInfo, error) {
-	info := store.ScopeInfo{Name: scopeFlag, How: "--scope"}
+func currentView() (ticket.View, coderepo.ScopeInfo, error) {
+	info := coderepo.ScopeInfo{Name: scopeFlag, How: "--scope"}
 	if scopeFlag == "" {
 		var err error
-		if info, err = store.CurrentScope(); err != nil {
+		if info, err = coderepo.CurrentScope(); err != nil {
 			return ticket.View{}, info, err
 		}
-		if info.How == "inherited" {
+		if info.How == coderepo.HowInherited {
 			fmt.Fprintf(os.Stderr, "gtix: branch %s joins scope %s (inherited from %s)\n", info.Branch, info.Name, info.From)
 		}
 	} else if err := ticket.ValidateScope(scopeFlag); err != nil && scopeFlag != ticket.NoScope {

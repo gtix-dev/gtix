@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gtix.dev/internal/store"
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/ticket"
 )
 
@@ -38,109 +38,118 @@ shown with their scope (◇name). -A/--all shows every ticket, unscoped ones inc
   gtix update <id> --set-scope <name>   move a ticket`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			if clear || len(args) == 1 {
-				info, err := store.CurrentScope()
-				if err != nil {
-					return err
-				}
-				if info.Branch == "" {
-					if b := store.CodeBranch(); b != "HEAD" {
-						info.Branch = b
-					}
-				}
-				name := ""
-				if !clear {
-					name = args[0]
-					if err := ticket.ValidateScope(name); err != nil {
-						return err
-					}
-				}
-				if err := store.BindScope(info.Branch, name); err != nil {
-					return err
-				}
-				if name == "" {
-					fmt.Printf("%s: no scope, every ticket is shown\n", info.Branch)
-					return nil
-				}
-				used := ""
-				if s, err := open(); err == nil {
-					if sn, _, err := loadAll(s); err == nil {
-						used = "new scope: no tickets use it yet"
-						var names []string
-						for _, sc := range ticket.Scopes(sn.Tickets) {
-							if sc.Name == name {
-								used = fmt.Sprintf("%d open of %d tickets", sc.Open, sc.Total)
-							}
-							if sc.Name != "" {
-								names = append(names, sc.Name)
-							}
-						}
-						if strings.HasPrefix(used, "new") && len(names) > 0 {
-							used += " (in use: " + strings.Join(names, ", ") + ")"
-						}
-					}
-				}
-				fmt.Printf("%s: scope %s · %s\n", info.Branch, name, used)
-				return nil
-			}
-			v, info, err := currentView()
-			if err != nil {
-				return err
-			}
-			var scopes []ticket.ScopeCount
-			if s, err := open(); err == nil {
-				if sn, _, err := loadAll(s); err == nil {
-					scopes = ticket.Scopes(sn.Tickets)
-				}
-			}
-			if jsonOut {
-				if scopes == nil {
-					scopes = []ticket.ScopeCount{}
-				}
-				return printJSON(struct {
-					store.ScopeInfo
-					All    bool                `json:"all"`
-					Scopes []ticket.ScopeCount `json:"scopes"`
-				}{info, v.All, scopes})
-			}
 			switch {
-			case info.Name == "":
-				fmt.Printf("no scope (%s): every ticket is shown\n", describe(info))
-			default:
-				fmt.Printf("scope %s (%s)\n", info.Name, describe(info))
-			}
-			if len(scopes) > 0 {
-				fmt.Println()
-			}
-			for _, sc := range scopes {
-				mark := "  "
-				if sc.Name == info.Name && sc.Name != "" {
-					mark = "▶ "
+			case clear:
+				return bindScope("")
+			case len(args) == 1:
+				if err := ticket.ValidateScope(args[0]); err != nil {
+					return err
 				}
-				name := sc.Name
-				if name == "" {
-					name = "(unscoped)"
-				}
-				fmt.Printf("%s%-24s %4d open %5d total\n", mark, name, sc.Open, sc.Total)
+				return bindScope(args[0])
 			}
-			return nil
+			return showScope()
 		},
 	}
 	c.Flags().BoolVar(&clear, "clear", false, "bind the current branch to no scope (stops inheritance)")
 	return c
 }
 
-func describe(info store.ScopeInfo) string {
+// bindScope binds the current branch to the scope name, "" for none, and says what it holds.
+func bindScope(name string) error {
+	info, err := coderepo.CurrentScope()
+	if err != nil {
+		return err
+	}
+	if info.Branch == "" {
+		if b := coderepo.Branch(); b != "HEAD" {
+			info.Branch = b
+		}
+	}
+	if err := coderepo.BindScope(info.Branch, name); err != nil {
+		return err
+	}
+	if name == "" {
+		fmt.Printf("%s: no scope, every ticket is shown\n", info.Branch)
+		return nil
+	}
+	used := ""
+	if s, err := open(); err == nil {
+		if sn, _, err := loadAll(s); err == nil {
+			used = "new scope: no tickets use it yet"
+			var names []string
+			for _, sc := range ticket.Scopes(sn.Tickets) {
+				if sc.Name == name {
+					used = fmt.Sprintf("%d open of %d tickets", sc.Open, sc.Total)
+				}
+				if sc.Name != "" {
+					names = append(names, sc.Name)
+				}
+			}
+			if strings.HasPrefix(used, "new") && len(names) > 0 {
+				used += " (in use: " + strings.Join(names, ", ") + ")"
+			}
+		}
+	}
+	fmt.Printf("%s: scope %s · %s\n", info.Branch, name, used)
+	return nil
+}
+
+// showScope says which scope is in effect and lists the scopes of the plan.
+func showScope() error {
+	v, info, err := currentView()
+	if err != nil {
+		return err
+	}
+	var scopes []ticket.ScopeCount
+	if s, err := open(); err == nil {
+		if sn, _, err := loadAll(s); err == nil {
+			scopes = ticket.Scopes(sn.Tickets)
+		}
+	}
+	if jsonOut {
+		if scopes == nil {
+			scopes = []ticket.ScopeCount{}
+		}
+		return printJSON(struct {
+			coderepo.ScopeInfo
+			All    bool                `json:"all"`
+			Scopes []ticket.ScopeCount `json:"scopes"`
+		}{info, v.All, scopes})
+	}
+	switch {
+	case info.Name == "":
+		fmt.Printf("no scope (%s): every ticket is shown\n", describe(info))
+	default:
+		fmt.Printf("scope %s (%s)\n", info.Name, describe(info))
+	}
+	if len(scopes) > 0 {
+		fmt.Println()
+	}
+	for _, sc := range scopes {
+		mark := "  "
+		if sc.Name == info.Name && sc.Name != "" {
+			mark = "▶ "
+		}
+		name := sc.Name
+		if name == "" {
+			name = "(unscoped)"
+		}
+		fmt.Printf("%s%-24s %4d open %5d total\n", mark, name, sc.Open, sc.Total)
+	}
+	return nil
+}
+
+func describe(info coderepo.ScopeInfo) string {
 	switch info.How {
-	case "bound":
+	case coderepo.HowBound:
 		return "branch " + info.Branch
-	case "inherited":
+	case coderepo.HowInherited:
 		return "branch " + info.Branch + ", inherited from " + info.From
-	case "none":
+	case coderepo.HowNone:
 		return "branch " + info.Branch + " is bound to no scope"
-	case "unbound":
+	case coderepo.HowUnbound:
 		return "branch " + info.Branch + " is not bound: gtix scope <name>"
-	case "detached":
+	case coderepo.HowDetached:
 		return "detached HEAD"
 	}
 	return info.How

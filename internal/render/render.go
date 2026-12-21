@@ -52,6 +52,17 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 	}
 	var b strings.Builder
 	w := func(format string, v ...any) { fmt.Fprintf(&b, format, v...) }
+	detailHeader(w, t)
+	detailRelations(w, t, a)
+	detailText(w, t, log, o)
+	detailLinks(w, log)
+	detailHandoff(w, log, o, width)
+	detailLog(w, t, log, o, width)
+	return b.String()
+}
+
+// detailHeader writes the id and title, the fields and the dates.
+func detailHeader(w func(format string, v ...any), t *ticket.Ticket) {
 	w("%s  %s\n", t.ID, t.Title)
 	w("%s · %s · %s", t.Status, t.PriorityLabel(), t.Type)
 	if t.Assignee != "" {
@@ -63,9 +74,9 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 	if t.Reviewer != "" {
 		w(" · reviewer %s", t.Reviewer)
 	}
-	w("\ncreated %s · updated %s", t.Created.Local().Format("2006-01-02 15:04"), t.Updated.Local().Format("2006-01-02 15:04"))
+	w("\ncreated %s · updated %s", t.Created.Local().Format(ticket.TimeLayout), t.Updated.Local().Format(ticket.TimeLayout))
 	if !t.ClosedAt.IsZero() {
-		w(" · closed %s", t.ClosedAt.Local().Format("2006-01-02 15:04"))
+		w(" · closed %s", t.ClosedAt.Local().Format(ticket.TimeLayout))
 	}
 	w("\n")
 	if t.Scope != "" {
@@ -74,6 +85,10 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 	if len(t.Labels) > 0 {
 		w("labels: %s\n", strings.Join(t.Labels, ", "))
 	}
+}
+
+// detailRelations writes the parent, the dependencies both ways and the children.
+func detailRelations(w func(format string, v ...any), t *ticket.Ticket, a *ticket.Analysis) {
 	ref := func(id string) string {
 		if r, ok := a.ByID[id]; ok {
 			return fmt.Sprintf("%s [%s] %s%s", id, r.Status, r.Title, ScopeTag(r, a.View))
@@ -101,6 +116,10 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 			w("  %s\n", ref(k.ID))
 		}
 	}
+}
+
+// detailText writes the description, the acceptance criteria and where the work started.
+func detailText(w func(format string, v ...any), t *ticket.Ticket, log []ticket.Entry, o DetailOpts) {
 	if t.Description != "" {
 		w("\n%s\n", t.Description)
 	}
@@ -109,29 +128,34 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 	}
 	if s := ticket.Started(log); s != nil && t.Status != ticket.Closed && t.Status != ticket.Open {
 		if where := at(*s, o.Since); where != "" {
-			w("started %s by %s, %s\n", s.TS.Local().Format("2006-01-02 15:04"), s.Actor, where)
+			w("started %s by %s, %s\n", s.TS.Local().Format(ticket.TimeLayout), s.Actor, where)
 		}
 	}
+}
+
+// detailLinks writes the linked commits, PRs and URLs.
+func detailLinks(w func(format string, v ...any), log []ticket.Entry) {
 	if links := Links(log); len(links) > 0 {
 		w("\nLinks:\n")
 		for _, l := range links {
 			w("  %s\n", l)
 		}
 	}
+}
+
+// detailHandoff writes the last handoff, every item whole.
+func detailHandoff(w func(format string, v ...any), log []ticket.Entry, o DetailOpts, width int) {
 	if h := LastHandoff(log); h != nil {
 		where := at(*h, o.Since)
 		if where != "" {
 			where = ", " + where
 		}
-		w("\nLast handoff (%s, %s%s):\n", h.Actor, h.TS.Local().Format("2006-01-02 15:04"), where)
-		for _, sec := range []struct {
-			name  string
-			items []string
-		}{{"done", h.Handoff.Done}, {"remaining", h.Handoff.Remaining}, {"decisions", h.Handoff.Decisions}, {"uncertain", h.Handoff.Uncertain}} {
-			for _, it := range sec.items {
+		w("\nLast handoff (%s, %s%s):\n", h.Actor, h.TS.Local().Format(ticket.TimeLayout), where)
+		for _, sec := range h.Handoff.Sections() {
+			for _, it := range sec.Items {
 				lines := wrap(it, max(30, width-12)) // whole: it is what the next session reads
 				for i, l := range lines {
-					name := sec.name
+					name := sec.Name
 					if i > 0 {
 						name = ""
 					}
@@ -140,6 +164,10 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 			}
 		}
 	}
+}
+
+// detailLog writes the log, the newest o.LogN entries, long ones cut unless o.Full.
+func detailLog(w func(format string, v ...any), t *ticket.Ticket, log []ticket.Entry, o DetailOpts, width int) {
 	if len(log) > 0 {
 		shown := log
 		if o.LogN > 0 && len(shown) > o.LogN {
@@ -171,7 +199,6 @@ func Detail(t *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOp
 			w("  (long entries are cut: show %s --full)\n", t.ID)
 		}
 	}
-	return b.String()
 }
 
 // Links are the commits, PRs and URLs linked to a ticket (gtix link), oldest first.
@@ -233,8 +260,11 @@ func EntryMsg(e ticket.Entry) string {
 	case e.Kind == ticket.KindStatus || (e.Kind == ticket.KindReview && e.To != ""):
 		msg = strings.TrimSpace(fmt.Sprintf("%s → %s  %s", e.From, e.To, msg))
 	case e.Kind == ticket.KindHandoff && e.Handoff != nil:
-		msg = fmt.Sprintf("done %d · remaining %d · decisions %d · uncertain %d",
-			len(e.Handoff.Done), len(e.Handoff.Remaining), len(e.Handoff.Decisions), len(e.Handoff.Uncertain))
+		var counts []string
+		for _, sec := range e.Handoff.Sections() {
+			counts = append(counts, fmt.Sprintf("%s %d", sec.Name, len(sec.Items)))
+		}
+		msg = strings.Join(counts, " · ")
 	}
 	return strings.Join(strings.Fields(msg), " ")
 }
@@ -242,14 +272,7 @@ func EntryMsg(e ticket.Entry) string {
 // entryHead is what precedes a log entry's message: its age, the actor in ten columns and
 // the kind in eight.
 func entryHead(e ticket.Entry, now time.Time) string {
-	return fmt.Sprintf("%4s ago  %-10s %-8s ", ticket.Age(now.Sub(e.TS)), clip(e.Actor, 10), e.Kind)
-}
-
-func clip(s string, n int) string {
-	if r := []rune(s); len(r) > n {
-		return string(r[:n-1]) + "…"
-	}
-	return s
+	return fmt.Sprintf("%4s ago  %-10s %-8s ", ticket.Age(now.Sub(e.TS)), ticket.Shorten(e.Actor, 10), e.Kind)
 }
 
 // Bottlenecks lists up to n unresolved tickets that unblock the most others.

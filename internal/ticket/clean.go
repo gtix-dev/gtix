@@ -53,10 +53,18 @@ func (e *Entry) Clean() {
 	e.Msg = Clean(e.Msg, true)
 	e.From, e.To = Status(Clean(string(e.From), false)), Status(Clean(string(e.To), false))
 	if h := e.Handoff; h != nil {
-		for _, xs := range [][]string{h.Done, h.Remaining, h.Decisions, h.Uncertain} {
-			for i := range xs {
-				xs[i] = Clean(xs[i], true)
+		for _, sec := range h.Sections() {
+			for i := range sec.Items {
+				sec.Items[i] = Clean(sec.Items[i], true)
 			}
 		}
 	}
+}
+
+// Shorten cuts s to at most n characters (runes), the last of them "…" when it cut.
+func Shorten(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
 }

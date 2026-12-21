@@ -12,6 +12,8 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"gtix.dev/internal/coderepo"
+	"gtix.dev/internal/digest"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
@@ -51,14 +53,15 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 	var bound map[string][]string
 	if o.Scope != nil {
 		v.Scope, how = o.Scope()
-		bound = store.ScopeBranches()
+		bound = coderepo.ScopeBranches()
 	}
 	branchScope := v.Scope
 	if o.pick != nil {
 		v.Scope, how = *o.pick, "picked"
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{showClosed: o.closed, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, last: last, sync: s.Status(), now: now}
+	d := &data{showClosed: o.closed, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound,
+		last: last, sync: s.Status(), now: now}
 	if prev != nil {
 		d.syncedAt, d.syncMsg = prev.syncedAt, prev.syncMsg
 	}
@@ -119,26 +122,39 @@ func newModel(s *store.Store, o Options) *model {
 	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, sel: map[string]int{}, off: map[string]int{}, span: map[string]int{}}
 }
 
-// notes collects what the store repaired while the TUI owns the terminal (sync runs in a
+// noteBox collects what the store repaired while the TUI owns the terminal (sync runs in a
 // command goroutine); reload shows the newest in the footer.
-var (
-	notesMu sync.Mutex
-	notes   []string
-)
+type noteBox struct {
+	mu   sync.Mutex
+	list []string
+}
+
+func (b *noteBox) add(msg string) { b.mu.Lock(); b.list = append(b.list, msg); b.mu.Unlock() }
+
+// take empties the box and returns what it held; nil for no box.
+func (b *noteBox) take() []string {
+	if b == nil {
+		return nil
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	l := b.list
+	b.list = nil
+	return l
+}
 
 // Run starts the interactive monitor.
 func Run(s *store.Store, o Options) error {
-	prev := store.SetNotify(func(msg string) { notesMu.Lock(); notes = append(notes, msg); notesMu.Unlock() })
+	notes := &noteBox{}
+	prev := store.SetNotify(notes.add)
 	defer func() {
-		store.SetNotify(prev) // a sync still running reports to stderr from now on
-		notesMu.Lock()
-		for _, n := range notes { // not shown in the footer before quitting
+		store.SetNotify(prev)            // a sync still running reports to stderr from now on
+		for _, n := range notes.take() { // not shown in the footer before quitting
 			prev(n)
 		}
-		notes = nil
-		notesMu.Unlock()
 	}()
 	m := newModel(s, o)
+	m.notes = notes
 	d, err := load(s, m.l, o, nil)
 	if err != nil {
 		return err
@@ -161,11 +177,12 @@ type (
 )
 
 type model struct {
-	s    *store.Store
-	l    *store.Loader
-	o    Options
-	d    *data
-	w, h int
+	notes *noteBox // nil: nothing collects the store's notes
+	s     *store.Store
+	l     *store.Loader
+	o     Options
+	d     *data
+	w, h  int
 
 	focus      string         // key of the focused panel
 	sel, off   map[string]int // cursor and scroll per panel key
@@ -186,7 +203,7 @@ type model struct {
 	syncGen int // generation of the periodic sync timer
 
 	// news is what the syncs since the last s brought for the user, newsAll the rest
-	news, newsAll []store.Change
+	news, newsAll []digest.Change
 
 	detail    string // ticket id shown full screen, "" for the dashboard
 	detailOff int
@@ -357,7 +374,7 @@ const newsMax = 100
 
 // addNews keeps what a sync brought until the user presses s.
 func (m *model) addNews(res store.SyncResult) {
-	keep := func(l []store.Change) []store.Change { return l[max(len(l)-newsMax, 0):] }
+	keep := func(l []digest.Change) []digest.Change { return l[max(len(l)-newsMax, 0):] }
 	m.news = keep(append(m.news, res.ForMe()...))
 	m.newsAll = keep(append(m.newsAll, res.Others()...))
 }
@@ -372,9 +389,9 @@ func (m *model) showNews() {
 		}
 		// what is for the user, one line each so the popup fits a small screen; the rest is
 		// counted only, the panels show it
-		lines := store.DigestLines(store.InViewFirst(m.news, v), nil, 8)[1:]
+		lines := digest.Lines(digest.InViewFirst(m.news, v), nil, 8)[1:]
 		for i, l := range lines {
-			lines[i] = ansi.Truncate(l, max(min(m.w-4, 76)-4, 20), "…")
+			lines[i] = trunc(l, max(min(m.w-4, 76)-4, 20))
 		}
 		if n := len(m.newsAll); n > 0 {
 			lines = append(lines, "", sDim.Render(fmt.Sprintf("and %d other change(s), not for you", n)))
@@ -425,12 +442,12 @@ func (m *model) cursorOnScope(key string) {
 
 // bindScope binds the current code branch to a scope ("" for none), like a checkout.
 func (m *model) bindScope(name string) {
-	branch := store.CodeBranch()
+	branch := coderepo.Branch()
 	if branch == "" || branch == "HEAD" {
 		m.flash(sBad.Render("not on a branch: nothing to bind"))
 		return
 	}
-	if err := store.BindScope(branch, name); err != nil {
+	if err := coderepo.BindScope(branch, name); err != nil {
 		m.flash(sBad.Render(firstLine(err.Error())))
 		return
 	}
@@ -492,12 +509,9 @@ func (m *model) tail(hint string) string {
 }
 
 func (m *model) reload() {
-	notesMu.Lock()
-	if len(notes) > 0 {
-		m.flash(sWarn.Render(strings.Join(notes, " · ")))
-		notes = nil
+	if ns := m.notes.take(); len(ns) > 0 {
+		m.flash(sWarn.Render(strings.Join(ns, " · ")))
 	}
-	notesMu.Unlock()
 	d, err := load(m.s, m.l, m.o, m.d)
 	m.err = err
 	if err == nil {
@@ -581,75 +595,92 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		m.pop = nil
 		return nil
 	}
-	if k, ok := strings.CutPrefix(string(k.Runes), "\x00focus:"); ok && k != "" { // tab bar
-		m.help, m.detail, m.filtering, m.stack = false, "", false, nil
-		m.focus = k
+	switch { // the modes, innermost first
+	case m.filtering:
+		m.filterKey(k)
 		return nil
-	}
-	if m.filtering {
-		switch k.Type {
-		case tea.KeyEnter:
-			m.filtering = false
-		case tea.KeyEsc:
-			m.filtering, m.filter = false, ""
-		case tea.KeyBackspace:
-			if r := []rune(m.filter); len(r) > 0 {
-				m.filter = string(r[:len(r)-1])
-			}
-		case tea.KeyRunes, tea.KeySpace:
-			m.filter += string(k.Runes)
-		}
-		m.sel, m.off = map[string]int{}, map[string]int{}
-		m.followFilter()
-		return nil
-	}
-	if key == "ctrl+c" {
+	case key == "ctrl+c":
 		return tea.Quit
-	}
-	if m.ask != nil {
+	case m.ask != nil:
 		return m.askKey(k)
-	}
-	if m.help {
+	case m.help:
 		m.help = false
 		return nil
+	case m.detail != "":
+		return m.detailModeKey(key)
+	case m.insights:
+		return m.insightsKey(key)
 	}
-	if m.detail != "" {
-		if cmd, ok := m.actionKey(key); ok {
-			return cmd
+	return m.boardKey(key)
+}
+
+// focusPanel shows panel, leaving help, detail and filter: a tap on its tab.
+func (m *model) focusPanel(panel string) {
+	m.help, m.detail, m.filtering, m.stack = false, "", false, nil
+	m.focus = panel
+}
+
+// filterKey edits the filter while it is typed.
+func (m *model) filterKey(k tea.KeyMsg) {
+	switch k.Type {
+	case tea.KeyEnter:
+		m.filtering = false
+	case tea.KeyEsc:
+		m.filtering, m.filter = false, ""
+	case tea.KeyBackspace:
+		if r := []rune(m.filter); len(r) > 0 {
+			m.filter = string(r[:len(r)-1])
 		}
-		switch {
-		case key == "q" || key == "esc" || key == "backspace" || key == "enter":
-			m.back()
-		default:
-			m.detailKey(key)
-		}
-		return nil
+	case tea.KeyRunes, tea.KeySpace:
+		m.filter += string(k.Runes)
 	}
-	if m.insights {
-		switch key {
-		case "i", "esc", "q", "backspace":
-			m.insights = false
-		case "A":
-			m.toggleAll()
-		case "s":
-			return m.syncNow(true)
-		case "r":
-			m.reload()
-		case "?":
-			m.help = true
-		case "tab", "shift+tab":
-			m.insightsBox(sign(key == "tab"))
-		case "l", "h", "right", "left", "n", "p":
-			m.insightsStep(sign(key == "l" || key == "right" || key == "n"))
-		case "enter":
-			if m.insSel >= 0 && m.insSel < len(m.insAll) {
-				m.insightsAct(m.insAll[m.insSel].act)
-			}
-		default:
-			scrollKey(&m.insOff, key, max(1, m.h-4))
-		}
-		return nil
+	m.sel, m.off = map[string]int{}, map[string]int{}
+	m.followFilter()
+}
+
+// detailModeKey handles a key while a ticket is open.
+func (m *model) detailModeKey(key string) tea.Cmd {
+	if cmd, ok := m.actionKey(key); ok {
+		return cmd
 	}
+	switch {
+	case key == "q" || key == "esc" || key == "backspace" || key == "enter":
+		m.back()
+	default:
+		m.detailKey(key)
+	}
+	return nil
+}
+
+// insightsKey handles a key on the insights screen.
+func (m *model) insightsKey(key string) tea.Cmd {
+	switch key {
+	case "i", "esc", "q", "backspace":
+		m.insights = false
+	case "A":
+		m.toggleAll()
+	case "s":
+		return m.syncNow(true)
+	case "r":
+		m.reload()
+	case "?":
+		m.help = true
+	case "tab", "shift+tab":
+		m.insightsBox(sign(key == "tab"))
+	case "l", "h", "right", "left", "n", "p":
+		m.insightsStep(sign(key == "l" || key == "right" || key == "n"))
+	case "enter":
+		if m.insSel >= 0 && m.insSel < len(m.insAll) {
+			m.insightsAct(m.insAll[m.insSel].act)
+		}
+	default:
+		scrollKey(&m.insOff, key, max(1, m.h-4))
+	}
+	return nil
+}
+
+// boardKey handles a key on the board of panels.
+func (m *model) boardKey(key string) tea.Cmd {
 	ps, order := m.screen()
 	cur := m.focusIndex(ps, order)
 	p := ps[order[cur]]
@@ -871,17 +902,31 @@ type rect struct {
 	x, y, w, h int
 }
 
-// button is a clickable footer label that acts like a key press.
+// button is a clickable label: a footer button acts like a key press, a tab focuses its panel.
 type button struct {
 	x0, x1, y int
 	key       tea.KeyMsg
+	focus     string // a tab's panel; "" for a key
 }
+
+// trunc cuts s to w columns, ending in "…" when it cut; styles are kept.
+func trunc(s string, w int) string { return ansi.Truncate(s, w, "…") }
 
 func runeKey(r rune) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}} }
 
 // buttonBar renders labels left to right on line y and records their click areas. The
 // label at index active (if any) is drawn as the selected tab.
 func (m *model) buttonBar(y int, labels []string, keys []tea.KeyMsg, tail string, active ...int) string {
+	return m.bar(y, labels, tail, active, func(i int) button { return button{key: keys[i]} })
+}
+
+// tabBar renders the tabs of panels on line y, the one at index active selected.
+func (m *model) tabBar(y int, labels, panels []string, active int) string {
+	return m.bar(y, labels, "", []int{active}, func(i int) button { return button{focus: panels[i]} })
+}
+
+// bar renders labels as buttons on line y; act says what the one at index i does.
+func (m *model) bar(y int, labels []string, tail string, active []int, act func(i int) button) string {
 	var b strings.Builder
 	x := 0
 	for i, l := range labels {
@@ -895,10 +940,12 @@ func (m *model) buttonBar(y int, labels []string, keys []tea.KeyMsg, tail string
 			st = sCursor.Bold(true)
 		}
 		b.WriteString(st.Render(text) + " ")
-		m.buttons = append(m.buttons, button{x0: x, x1: x + w, y: y, key: keys[i]})
+		bt := act(i)
+		bt.x0, bt.x1, bt.y = x, x+w, y
+		m.buttons = append(m.buttons, bt)
 		x += w + 1
 	}
-	return ansi.Truncate(b.String()+sDim.Render(tail), m.w, "…")
+	return trunc(b.String()+sDim.Render(tail), m.w)
 }
 
 func (m *model) footer(y int) string {
@@ -906,7 +953,7 @@ func (m *model) footer(y int) string {
 		return sTitle.Render("filter: ") + m.filter + "█" + sDim.Render("  enter apply · esc clear")
 	}
 	if m.ask != nil {
-		return ansi.Truncate(m.askLine(), m.w, "…")
+		return trunc(m.askLine(), m.w)
 	}
 	labels := []string{"i insights", "/ filter", "s sync", "r reload", "? help", "q quit"}
 	keys := []tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?'), runeKey('q')}
@@ -951,47 +998,71 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		m.help = false
 		return nil
 	}
-	for _, b := range m.buttons {
-		if wheel == 0 && e.Y == b.y && e.X >= b.x0 && e.X < b.x1 {
-			return m.key(b.key)
-		}
-	}
-	if m.insights && m.detail == "" {
-		if wheel == 0 {
-			m.insightsTap(e.X, e.Y)
-			return nil
-		}
-		m.insOff = max(0, m.insOff+wheelLines*wheel)
-		return nil
-	}
-	if m.detail != "" {
-		if wheel != 0 {
-			m.detailOff = max(0, m.detailOff+wheelLines*wheel)
-			return nil
-		}
-		for _, l := range m.links {
-			if e.Y == l.line {
-				m.show(l.id)
+	if wheel == 0 {
+		for _, b := range m.buttons {
+			if e.Y == b.y && e.X >= b.x0 && e.X < b.x1 {
+				if b.focus != "" {
+					m.focusPanel(b.focus)
+					return nil
+				}
+				return m.key(b.key)
 			}
 		}
-		return nil
 	}
-	if m.tabbed() {
-		ps, order := m.screen()
-		p := ps[order[m.focusIndex(ps, order)]]
-		if wheel != 0 {
-			m.scroll(p, wheel*wheelCards)
-			return nil
-		}
-		for _, h := range m.hits {
-			if e.Y >= h.y0 && e.Y < h.y1 && h.idx < len(p.rows) {
-				m.sel[p.key] = h.idx
-				m.open(p.rows[h.idx])
-				return nil
-			}
-		}
-		return nil
+	switch {
+	case m.insights && m.detail == "":
+		m.insightsMouse(e, wheel)
+	case m.detail != "":
+		m.detailMouse(e, wheel)
+	case m.tabbed():
+		m.tabbedMouse(e, wheel)
+	default:
+		m.panelMouse(e, wheel)
 	}
+	return nil
+}
+
+// insightsMouse scrolls the insights screen, or opens what a tap hits there.
+func (m *model) insightsMouse(e tea.MouseMsg, wheel int) {
+	if wheel == 0 {
+		m.insightsTap(e.X, e.Y)
+		return
+	}
+	m.insOff = max(0, m.insOff+wheelLines*wheel)
+}
+
+// detailMouse scrolls an open ticket, or opens the related ticket a tap hits.
+func (m *model) detailMouse(e tea.MouseMsg, wheel int) {
+	if wheel != 0 {
+		m.detailOff = max(0, m.detailOff+wheelLines*wheel)
+		return
+	}
+	for _, l := range m.links {
+		if e.Y == l.line {
+			m.show(l.id)
+		}
+	}
+}
+
+// tabbedMouse scrolls the cards of the focused panel, or opens the card a tap hits.
+func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
+	ps, order := m.screen()
+	p := ps[order[m.focusIndex(ps, order)]]
+	if wheel != 0 {
+		m.scroll(p, wheel*wheelCards)
+		return
+	}
+	for _, h := range m.hits {
+		if e.Y >= h.y0 && e.Y < h.y1 && h.idx < len(p.rows) {
+			m.sel[p.key] = h.idx
+			m.open(p.rows[h.idx])
+			return
+		}
+	}
+}
+
+// panelMouse focuses the panel under the pointer and scrolls it, or opens the row a tap hits.
+func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 	for _, r := range m.rects {
 		if e.X < r.x || e.X >= r.x+r.w || e.Y < r.y || e.Y >= r.y+r.h {
 			continue
@@ -1005,24 +1076,23 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		}
 		m.focus = r.key
 		if p == nil || len(p.rows) == 0 {
-			return nil
+			return
 		}
 		if wheel != 0 {
 			m.scroll(*p, wheel*wheelRows)
-			return nil
+			return
 		}
 		line := e.Y - r.y - 2 // below the border and the title
 		if idx := m.off[r.key] + line; line >= 0 && line < r.h-3 && idx < len(p.rows) {
 			if line == r.h-4 && idx < len(p.rows)-1 { // the "+N more" line scrolls
 				m.scroll(*p, r.h-4)
-				return nil
+				return
 			}
 			m.sel[r.key] = idx
 			m.open(p.rows[idx])
 		}
-		return nil
+		return
 	}
-	return nil
 }
 
 // box renders a panel, keeping its cursor visible.

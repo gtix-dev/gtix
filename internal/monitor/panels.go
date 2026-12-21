@@ -328,7 +328,8 @@ func (d *data) found(f string) panel {
 	for _, b := range d.full.Blocked {
 		blocked[b.T.ID] = true
 	}
-	p := panel{key: "found", short: "Found", n: len(hits), title: fmt.Sprintf("Found (%d) · every status and scope · esc clears", len(hits)), empty: "no ticket matches"}
+	p := panel{key: "found", short: "Found", n: len(hits), empty: "no ticket matches",
+		title: fmt.Sprintf("Found (%d) · every status and scope · esc clears", len(hits))}
 	for _, t := range hits {
 		where := sDim.Render(t.Status.Label())
 		switch {
@@ -359,8 +360,9 @@ func (d *data) scopes() (panel, bool) {
 	p := panel{key: "scopes", short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b bind branch", len(stats))}
 	if d.how == "picked" {
 		name := d.branchScope
-		p.rows = append(p.rows, row{lead: sTitle.Render("↩ ") + sBold.Render("branch scope"), title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
-			do: func(m *model) { m.pickScope(nil) }})
+		p.rows = append(p.rows, row{lead: sTitle.Render("↩ ") + sBold.Render("branch scope"),
+			title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
+			do:    func(m *model) { m.pickScope(nil) }})
 	}
 	if v.Scope != "" {
 		label, hint := "All tickets", fmt.Sprintf("%d tickets, every scope", d.full.Total)
@@ -423,29 +425,27 @@ func (d *data) boundary(f string) panel {
 	a := d.a
 	n := len(a.WaitsOn) + len(a.NeededBy)
 	p := panel{key: "boundary", short: "Boundary", n: n, title: fmt.Sprintf("Boundary (%d) · other scopes", n), empty: "no dependencies on other scopes"}
-	var waits, needed []row
-	for _, e := range a.WaitsOn {
-		if match(e.To, f) || match(e.From, f) {
-			r := d.trow(e.To, "", d.tag(e.To)+" "+sBad.Render("⟵ ")+sDim.Render(e.From.ID))
-			r.title = sDim.Render(e.To.Title)
-			waits = append(waits, r)
+	// edges lists the edges matching the filter under heading, each row opening the ticket
+	// in the other scope (other) and naming ours (ours) after arrow.
+	edges := func(heading string, es []ticket.Edge, arrow string, other, ours func(ticket.Edge) *ticket.Ticket) {
+		var rows []row
+		for _, e := range es {
+			if match(e.To, f) || match(e.From, f) {
+				t := other(e)
+				r := d.trow(t, "", d.tag(t)+" "+arrow+sDim.Render(ours(e).ID))
+				r.title = sDim.Render(t.Title)
+				rows = append(rows, r)
+			}
+		}
+		if len(rows) > 0 {
+			p.rows = append(p.rows, row{lead: sDim.Render(fmt.Sprintf("%s (%d):", heading, len(rows)))})
+			p.rows = append(p.rows, rows...)
 		}
 	}
-	for _, e := range a.NeededBy {
-		if match(e.To, f) || match(e.From, f) {
-			r := d.trow(e.From, "", d.tag(e.From)+" "+sWarn.Render("⟶ ")+sDim.Render(e.To.ID))
-			r.title = sDim.Render(e.From.Title)
-			needed = append(needed, r)
-		}
-	}
-	if len(waits) > 0 {
-		p.rows = append(p.rows, row{lead: sDim.Render(fmt.Sprintf("we wait on (%d):", len(waits)))})
-		p.rows = append(p.rows, waits...)
-	}
-	if len(needed) > 0 {
-		p.rows = append(p.rows, row{lead: sDim.Render(fmt.Sprintf("waiting on us (%d):", len(needed)))})
-		p.rows = append(p.rows, needed...)
-	}
+	to := func(e ticket.Edge) *ticket.Ticket { return e.To }
+	from := func(e ticket.Edge) *ticket.Ticket { return e.From }
+	edges("we wait on", a.WaitsOn, sBad.Render("⟵ "), to, from)
+	edges("waiting on us", a.NeededBy, sWarn.Render("⟶ "), from, to)
 	if n == 0 {
 		p.rows = nil
 	}
@@ -544,7 +544,6 @@ func (d *data) uncommitted() string {
 }
 
 func (d *data) header(width int) string {
-	a := d.a
 	where := "plain store " + d.s.Root
 	if d.s.Git {
 		repo := d.s.Repo
@@ -556,47 +555,72 @@ func (d *data) header(width int) string {
 			where += " of " + d.s.Central
 		}
 	}
+	line1 := sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false)
+	line1 = withClock(line1, sDim.Render(d.now.Local().Format("15:04:05")), width)
+	return trunc(line1, width) + "\n" + trunc(d.countsLine(false), width)
+}
+
+// syncState is how far the store is from its remote, what waits to be committed and the
+// last sync's message; compact is the short form of the tabbed layout.
+func (d *data) syncState(compact bool) string {
+	plain, unsynced, counts, sep := "", "never synced", "↑%d ↓%d", "  "
+	if compact {
+		plain, unsynced, counts, sep = sDim.Render("plain"), "unsynced", "↑%d↓%d", " "
+	}
 	sync := ""
 	switch {
 	case !d.s.Git:
+		sync = plain
 	case !d.sync.Remote:
 		sync = sDim.Render("no remote")
 	case !d.sync.Tracking:
-		sync = sWarn.Render("never synced")
+		sync = sWarn.Render(unsynced)
 	default:
-		sync = fmt.Sprintf("↑%d ↓%d", d.sync.Ahead, d.sync.Behind)
+		sync = fmt.Sprintf(counts, d.sync.Ahead, d.sync.Behind)
 		if d.sync.Ahead+d.sync.Behind > 0 {
 			sync = sWarn.Render(sync)
 		}
 	}
-	if !d.syncedAt.IsZero() {
+	if !compact && !d.syncedAt.IsZero() {
 		sync += sDim.Render(" · synced " + ticket.Age(d.now.Sub(d.syncedAt)) + " ago")
 	}
 	if u := d.uncommitted(); u != "" {
-		sync += "  " + u
+		sync += sep + u
 	}
 	if d.syncMsg != "" {
 		sync += " " + d.syncMsg
 	}
-	line1 := sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + sync
-	clock := sDim.Render(d.now.Local().Format("15:04:05"))
-	if gap := width - lipgloss.Width(line1) - lipgloss.Width(clock); gap > 0 {
-		line1 += strings.Repeat(" ", gap) + clock
-	}
+	return sync
+}
 
+// withClock puts clock at the right end of line, when it fits.
+func withClock(line, clock string, width int) string {
+	if gap := width - lipgloss.Width(line) - lipgloss.Width(clock); gap > 0 {
+		line += strings.Repeat(" ", gap) + clock
+	}
+	return line
+}
+
+// countsLine counts the tickets by status, ready and blocked, with the share closed;
+// compact is the short form of the tabbed layout.
+func (d *data) countsLine(compact bool) string {
+	a := d.a
+	format, bar := "%s open %d  %s in progress %d  %s in review %d  %s closed %d   %s ready %d  %s blocked %d   %s %d%%", 20
+	if compact {
+		format, bar = "%s%d %s%d %s%d %s%d %s%d %s%d %s %d%%", 8
+	}
 	closed := a.Counts[ticket.Closed]
 	pct := ticket.Percent(closed, a.Total)
-	line2 := fmt.Sprintf("%s open %d  %s in progress %d  %s in review %d  %s closed %d   %s ready %d  %s blocked %d   %s %d%%",
+	return fmt.Sprintf(format,
 		statusMark(ticket.Open), a.Counts[ticket.Open], statusMark(ticket.InProgress), a.Counts[ticket.InProgress],
 		statusMark(ticket.InReview), a.Counts[ticket.InReview], statusMark(ticket.Closed), closed,
-		sTitle.Render("▶"), len(a.Ready), sBad.Render("⟵"), len(a.Blocked), progressBar(pct, 20), pct)
-	return ansi.Truncate(line1, width, "…") + "\n" + ansi.Truncate(line2, width, "…")
+		sTitle.Render("▶"), len(a.Ready), sBad.Render("⟵"), len(a.Blocked), progressBar(pct, bar), pct)
 }
 
 // box renders a panel into exactly w columns and h lines. sel < 0 means no cursor.
 func box(p panel, w, h, sel, off int, focused bool) string {
 	inner := w - 2
-	lines := []string{ansi.Truncate(sTitle.Render(p.title), inner, "…")}
+	lines := []string{trunc(sTitle.Render(p.title), inner)}
 	body := h - 3
 	if len(p.rows) == 0 {
 		lines = append(lines, sDim.Render(p.empty))
@@ -604,12 +628,12 @@ func box(p panel, w, h, sel, off int, focused bool) string {
 	for i := off; i < len(p.rows) && len(lines) <= body; i++ {
 		text := p.rows[i].line()
 		if i == sel {
-			text = sCursor.Render(ansi.Truncate(ansi.Strip(text), inner, "…"))
+			text = sCursor.Render(trunc(ansi.Strip(text), inner))
 		}
 		if len(lines) == body && i < len(p.rows)-1 { // last visible line: say how much is hidden
 			text = sDim.Render(fmt.Sprintf("… +%d more", len(p.rows)-i))
 		}
-		lines = append(lines, ansi.Truncate(text, inner, "…"))
+		lines = append(lines, trunc(text, inner))
 	}
 	for len(lines) < h-2 {
 		lines = append(lines, "")
@@ -670,7 +694,8 @@ func makeLayout(ps []panel, width int) layout {
 		return out
 	}
 	if width < 110 {
-		return layout{cols: [][]int{pick("found", "ready", "active", "review", "closed", "scopes", "boundary", "critical", "blocked", "epics", "warnings", "activity")}}
+		return layout{cols: [][]int{pick("found", "ready", "active", "review", "closed", "scopes", "boundary", "critical",
+			"blocked", "epics", "warnings", "activity")}}
 	}
 	return layout{
 		cols:   [][]int{pick("found", "ready", "active", "review", "closed"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},

@@ -9,8 +9,13 @@ made. gtix is written in Go (1.24 or newer) and runs on Linux and macOS with git
 
 ```
 gtix/main.go        entry point (the command is named after its directory)
-internal/ticket     model, file format, analysis (ready, next, blocked, critical path, epics)
-internal/store      files, locking, log, git worktree, sync and conflict resolution
+internal/ticket     model, file format, workflow, analysis (ready, next, blocked, critical path, epics)
+internal/store      the store: where it is (store.go, where.go), init (init.go), ticket files and
+                    logs (tickets.go), changes, locking and recovery (mutate.go), loading
+                    (loader.go), commits (commit.go), sync and conflict resolution (sync.go)
+internal/coderepo   the code repository around the working directory: actor, branch, scopes
+internal/digest     what a sync brought in, as changes and lines
+internal/safepath   writes into a repository: never out of it through a link, always whole
 internal/render     terminal text shared by the CLI and the monitor
 internal/monitor    Bubble Tea dashboard and --once snapshot
 internal/cli        cobra commands

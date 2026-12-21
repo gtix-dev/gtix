@@ -1,4 +1,4 @@
-package store
+package coderepo
 
 import (
 	"errors"
@@ -25,15 +25,24 @@ const scopeKey = "gtixScope"
 type ScopeInfo struct {
 	Name   string `json:"scope"`
 	Branch string `json:"branch,omitempty"`
-	// How: "GTIX_SCOPE", "bound", "inherited" (just now, from From), "none" (bound to no
-	// scope), "unbound", "detached" or "no git".
-	How  string `json:"how"`
-	From string `json:"from,omitempty"`
+	How    string `json:"how"` // one of the How constants, or "--scope"
+	From   string `json:"from,omitempty"`
 }
+
+// Where the scope in effect comes from: ScopeInfo.How.
+const (
+	HowEnv       = "GTIX_SCOPE" // the variable names it
+	HowBound     = "bound"      // the branch is bound to it
+	HowInherited = "inherited"  // just now, from the branch From
+	HowNone      = "none"       // the branch is bound to no scope
+	HowUnbound   = "unbound"
+	HowDetached  = "detached"
+	HowNoGit     = "no git"
+)
 
 // branchScope reads the binding of a branch: the scope and whether one is set at all.
 func branchScope(branch string) (string, bool) {
-	out, err := codeCmd("config", "--get", "branch."+branch+"."+scopeKey)
+	out, err := Git("config", "--get", "branch."+branch+"."+scopeKey)
 	return out, err == nil
 }
 
@@ -44,29 +53,29 @@ func CurrentScope() (ScopeInfo, error) {
 		if err := ticket.ValidateScope(s); err != nil && s != ticket.NoScope {
 			return ScopeInfo{}, fmt.Errorf("GTIX_SCOPE: %w", err)
 		}
-		return ScopeInfo{Name: s, How: "GTIX_SCOPE"}, nil
+		return ScopeInfo{Name: s, How: HowEnv}, nil
 	}
-	if _, err := codeCmd("rev-parse", "--git-dir"); err != nil {
-		return ScopeInfo{How: "no git"}, nil
+	if _, err := Git("rev-parse", "--git-dir"); err != nil {
+		return ScopeInfo{How: HowNoGit}, nil
 	}
-	branch, err := codeCmd("symbolic-ref", "--short", "-q", "HEAD")
+	branch, err := Git("symbolic-ref", "--short", "-q", "HEAD")
 	if err != nil || branch == "" {
-		return ScopeInfo{How: "detached"}, nil
+		return ScopeInfo{How: HowDetached}, nil
 	}
 	if name, ok := branchScope(branch); ok {
 		if name == "" {
-			return ScopeInfo{Branch: branch, How: "none"}, nil
+			return ScopeInfo{Branch: branch, How: HowNone}, nil
 		}
-		return ScopeInfo{Name: name, Branch: branch, How: "bound"}, nil
+		return ScopeInfo{Name: name, Branch: branch, How: HowBound}, nil
 	}
 	name, from, ok := inheritScope(branch, map[string]bool{branch: true})
 	if !ok {
-		return ScopeInfo{Branch: branch, How: "unbound"}, nil
+		return ScopeInfo{Branch: branch, How: HowUnbound}, nil
 	}
 	if err := BindScope(branch, name); err != nil {
 		return ScopeInfo{}, err
 	}
-	return ScopeInfo{Name: name, Branch: branch, How: "inherited", From: from}, nil
+	return ScopeInfo{Name: name, Branch: branch, How: HowInherited, From: from}, nil
 }
 
 // inheritScope finds the scope an unbound branch gets from the branches it may have been
@@ -111,7 +120,7 @@ func BindScope(branch, name string) error {
 			return err
 		}
 	}
-	if _, err := codeCmd("config", "branch."+branch+"."+scopeKey, name); err != nil {
+	if _, err := Git("config", "branch."+branch+"."+scopeKey, name); err != nil {
 		return fmt.Errorf("bind %s to scope %q: %w", branch, name, err)
 	}
 	return nil
@@ -162,7 +171,7 @@ func (e reflogEntry) checkout() (from, to string, ok bool) {
 // Every worktree's HEAD log is read, so a branch created in another worktree is found too.
 // Two of these within the same second can be mistaken for each other.
 func createdFrom(branch string) []string {
-	common, err := codeCmd("rev-parse", "--path-format=absolute", "--git-common-dir")
+	common, err := Git("rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {
 		return nil
 	}
@@ -252,7 +261,7 @@ func onlyIf(b string) []string {
 // localBranch returns name if it is a local branch.
 func localBranch(name string) string {
 	name = strings.TrimPrefix(name, "refs/heads/")
-	if _, err := codeCmd("show-ref", "--verify", "-q", "refs/heads/"+name); err != nil {
+	if _, err := Git("show-ref", "--verify", "-q", "refs/heads/"+name); err != nil {
 		return ""
 	}
 	return name
@@ -261,7 +270,7 @@ func localBranch(name string) string {
 // ScopeBranches lists the local branches bound to each scope in this clone, sorted; branches
 // bound to no scope are under "".
 func ScopeBranches() map[string][]string {
-	out, err := codeCmd("config", "--get-regexp", `^branch\..*\.`+strings.ToLower(scopeKey)+`$`)
+	out, err := Git("config", "--get-regexp", `^branch\..*\.`+strings.ToLower(scopeKey)+`$`)
 	if err != nil || out == "" {
 		return nil
 	}
@@ -282,7 +291,7 @@ func ResolveCommit(ref string) (string, error) {
 	if strings.HasPrefix(ref, "-") {
 		return "", fmt.Errorf("%q is not a commit", ref)
 	}
-	out, err := codeCmd("rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	out, err := Git("rev-parse", "--verify", "--quiet", ref+"^{commit}")
 	if err != nil || out == "" {
 		return "", fmt.Errorf("%q is not a commit of this repository", ref)
 	}
@@ -291,18 +300,18 @@ func ResolveCommit(ref string) (string, error) {
 
 // OnCurrentBranch reports whether a commit of the code repository is contained in HEAD.
 func OnCurrentBranch(sha string) bool {
-	_, err := codeCmd("merge-base", "--is-ancestor", sha, "HEAD")
+	_, err := Git("merge-base", "--is-ancestor", sha, "HEAD")
 	return err == nil
 }
 
 // HeadCommit is the commit checked out in the code repository and how many files differ
 // from it (uncommitted changes); "" when there is none.
 func HeadCommit() (string, int) {
-	sha, err := codeCmd("rev-parse", "--verify", "--quiet", "HEAD")
+	sha, err := Git("rev-parse", "--verify", "--quiet", "HEAD")
 	if err != nil {
 		return "", 0
 	}
-	out, _ := codeCmd("status", "--porcelain", "--untracked-files=normal")
+	out, _ := Git("status", "--porcelain", "--untracked-files=normal")
 	n := 0
 	for l := range strings.SplitSeq(out, "\n") {
 		if strings.TrimSpace(l) != "" {
@@ -317,7 +326,7 @@ func CommitsSince(sha string) int {
 	if !OnCurrentBranch(sha) { // another branch: a count would mix in unrelated work
 		return -1
 	}
-	out, err := codeCmd("rev-list", "--count", sha+"..HEAD")
+	out, err := Git("rev-list", "--count", sha+"..HEAD")
 	if err != nil {
 		return -1
 	}

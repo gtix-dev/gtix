@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/render"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
@@ -33,7 +34,7 @@ warns when a linked commit is not on the current branch yet.
 			var refs []string
 			for _, r := range args[1:] {
 				r = strings.TrimSpace(r)
-				sha, err := store.ResolveCommit(r)
+				sha, err := coderepo.ResolveCommit(r)
 				switch {
 				case strings.HasPrefix(r, "#") || strings.HasPrefix(r, "!") || strings.Contains(r, "#"):
 					if !prRef.MatchString(r) {
@@ -76,8 +77,8 @@ func warnUnmerged(s *store.Store, id string) {
 		return
 	}
 	for _, l := range render.Links(log) {
-		if shaRef.MatchString(l) && !store.OnCurrentBranch(l) {
-			fmt.Fprintf(os.Stderr, "gtix: note: %s: linked commit %s is not on the current branch (%s)\n", id, l[:12], store.CodeBranch())
+		if shaRef.MatchString(l) && !coderepo.OnCurrentBranch(l) {
+			fmt.Fprintf(os.Stderr, "gtix: note: %s: linked commit %s is not on the current branch (%s)\n", id, l[:12], coderepo.Branch())
 		}
 	}
 }

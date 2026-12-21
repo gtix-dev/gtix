@@ -11,9 +11,9 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/harness"
 	"gtix.dev/internal/safepath"
-	"gtix.dev/internal/store"
 )
 
 // The block "gtix agents --write" keeps in AGENTS.md and CLAUDE.md. Bump the version when the
@@ -101,7 +101,7 @@ An entry gtix finds already is left as it is. A harness is one file in internal/
 			files := args
 			if len(files) == 0 { // the repository's own files, wherever in it this runs
 				root := "."
-				if r, err := store.CodeRoot(); err == nil {
+				if r, err := coderepo.Root(); err == nil {
 					root = r
 				}
 				files = defaultAgentFiles(root)
@@ -118,7 +118,7 @@ An entry gtix finds already is left as it is. A harness is one file in internal/
 
 // writeAgents puts the gtix block into a file and says what it did.
 func writeAgents(path string) (string, error) {
-	if top, err := store.CodeRoot(); err == nil { // in a repository somebody else wrote, AGENTS.md may point anywhere
+	if top, err := coderepo.Root(); err == nil { // in a repository somebody else wrote, AGENTS.md may point anywhere
 		abs, err := filepath.Abs(path)
 		if err != nil {
 			return "", err
@@ -177,7 +177,7 @@ func installHarnesses(c *cobra.Command, list, via string, user bool) error {
 	if !slices.Contains([]string{harness.ViaMCP, harness.ViaSkill, harness.ViaBoth}, via) {
 		return fmt.Errorf("--via %q: mcp, skill or both", via)
 	}
-	top, err := store.CodeRoot()
+	top, err := coderepo.Root()
 	if err != nil {
 		if !user {
 			return errors.New("not in a git repository: --user installs for every project instead")

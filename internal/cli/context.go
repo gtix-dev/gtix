@@ -8,8 +8,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/render"
-	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
 
@@ -35,138 +35,158 @@ review you can approve, the next ready tickets, and how many issues check report
 run it before ending a session, and write the handoff it asks for.`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
-			s, err := open()
+			sc, err := gatherContext()
 			if err != nil {
 				return err
 			}
-			v, info, err := currentView()
-			if err != nil {
-				return err
-			}
-			sn, err := load(s)
-			if err != nil {
-				return err
-			}
-			// the stale window of check, whose issues this counts
-			full := ticket.Analyze(sn.Tickets, sn.LastActivity(), 72*time.Hour, time.Now())
-			a := full.In(v)
-			me := store.Actor()
-
-			var work []mine
-			for _, t := range full.Active {
-				if t.Assignee != me {
-					continue
-				}
-				m := mine{JSON: t.JSON(), Commits: -1}
-				log := sn.Logs[t.ID]
-				m.LastHandoff = render.LastHandoff(log)
-				if e := ticket.Started(log); e != nil && e.Commit != "" {
-					m.StartedAt, m.Commits = e.Commit, store.CommitsSince(e.Commit)
-				}
-				m.HandoffDue = handoffDue(log, me)
-				work = append(work, m)
-			}
-			ready, _ := a.Approvable()
-			var review []*ticket.Ticket
-			for _, t := range ready {
-				if t.Assignee != me {
-					review = append(review, t)
-				}
-			}
-			next := a.Ready[:min(3, len(a.Ready))]
-			due := 0
-			for _, w := range work {
-				if w.HandoffDue {
-					due++
-				}
-			}
-
-			if jsonOut {
-				if work == nil {
-					work = []mine{}
-				}
-				js := func(ts []*ticket.Ticket) []ticket.JSON {
-					out := []ticket.JSON{}
-					for _, t := range ts {
-						out = append(out, t.JSON())
-					}
-					return out
-				}
-				if err := printJSON(struct {
-					Actor  string        `json:"actor"`
-					Branch string        `json:"branch"`
-					Scope  string        `json:"scope"`
-					Work   []mine        `json:"in_progress"`
-					Review []ticket.JSON `json:"to_review"`
-					Next   []ticket.JSON `json:"next"`
-					Issues int           `json:"issues"`
-				}{me, store.CodeBranch(), info.Name, work, js(review), js(next), len(a.Issues) + len(sn.Errors)}); err != nil {
+			switch {
+			case jsonOut:
+				if err := printJSON(sc); err != nil {
 					return err
 				}
-			} else if !checkHandoff {
-				scope := "no scope"
-				if info.Name != "" {
-					scope = "scope " + info.Name
-				}
-				fmt.Printf("you are %s on %s (%s)\n", me, store.CodeBranch(), scope)
-				fmt.Printf("\nYour work in progress (%d):\n", len(work))
-				if len(work) == 0 {
-					fmt.Println("  none: take the next ticket with gtix claim <id>")
-				}
-				for _, w := range work {
-					t := full.ByID[w.ID]
-					fmt.Println("  " + render.Line(t))
-					var notes []string
-					if w.StartedAt != "" {
-						n := w.StartedAt[:12]
-						if w.Commits >= 0 {
-							n += fmt.Sprintf(", %d commit(s) since", w.Commits)
-						}
-						notes = append(notes, "started at "+n)
-					}
-					if h := w.LastHandoff; h != nil {
-						notes = append(notes, fmt.Sprintf("last handoff %s ago (%d remaining)", ticket.Age(time.Since(h.TS)), len(h.Handoff.Remaining)))
-					} else {
-						notes = append(notes, "no handoff yet")
-					}
-					if w.HandoffDue {
-						notes = append(notes, "handoff due")
-					}
-					fmt.Printf("    %s · gtix show %s\n", strings.Join(notes, " · "), t.ID)
-				}
-				fmt.Printf("\nIn review, ready for you to approve (%d):\n", len(review))
-				for _, t := range review {
-					fmt.Println("  " + render.Line(t))
-				}
-				fmt.Printf("\nNext (%d ready):\n", len(a.Ready))
-				for _, t := range next {
-					fmt.Println("  " + render.Line(t))
-				}
-				if n := len(a.Issues) + len(sn.Errors); n > 0 {
-					fmt.Printf("\n%d issue(s) to look at: gtix check\n", n)
-				}
+			case !checkHandoff:
+				sc.print()
 			}
 			if checkHandoff {
-				if due == 0 {
-					if !jsonOut {
-						fmt.Println("no handoff due")
-					}
-					return nil
-				}
-				if !jsonOut {
-					for _, w := range work {
-						if w.HandoffDue {
-							fmt.Printf("handoff due: %s %s\n  gtix handoff %s --done ... --remaining ...\n", w.ID, w.Title, w.ID)
-						}
-					}
-				}
-				return errFound
+				return sc.checkHandoff()
 			}
 			return nil
 		},
 	}
 	c.Flags().BoolVar(&checkHandoff, "check-handoff", false, "exit 1 when a ticket of yours was worked on since its last handoff")
 	return c
+}
+
+// sessionContext is what gtix context reports; the JSON is what --json prints.
+type sessionContext struct {
+	Actor  string        `json:"actor"`
+	Branch string        `json:"branch"`
+	Scope  string        `json:"scope"`
+	Work   []mine        `json:"in_progress"`
+	Review []ticket.JSON `json:"to_review"`
+	Next   []ticket.JSON `json:"next"`
+	Issues int           `json:"issues"`
+
+	byID         map[string]*ticket.Ticket
+	review, next []*ticket.Ticket
+	ready        int // ready tickets in the scope, of which next are the first
+}
+
+func gatherContext() (*sessionContext, error) {
+	s, err := open()
+	if err != nil {
+		return nil, err
+	}
+	v, info, err := currentView()
+	if err != nil {
+		return nil, err
+	}
+	sn, err := load(s)
+	if err != nil {
+		return nil, err
+	}
+	// the stale window of check, whose issues this counts
+	full := ticket.Analyze(sn.Tickets, sn.LastActivity(), 72*time.Hour, time.Now())
+	a := full.In(v)
+	me := coderepo.Actor()
+	sc := &sessionContext{Actor: me, Branch: coderepo.Branch(), Scope: info.Name, Work: []mine{},
+		Issues: len(a.Issues) + len(sn.Errors), byID: full.ByID, ready: len(a.Ready)}
+	for _, t := range full.Active {
+		if t.Assignee != me {
+			continue
+		}
+		m := mine{JSON: t.JSON(), Commits: -1}
+		log := sn.Logs[t.ID]
+		m.LastHandoff = render.LastHandoff(log)
+		if e := ticket.Started(log); e != nil && e.Commit != "" {
+			m.StartedAt, m.Commits = e.Commit, coderepo.CommitsSince(e.Commit)
+		}
+		m.HandoffDue = handoffDue(log, me)
+		sc.Work = append(sc.Work, m)
+	}
+	approvable, _ := a.Approvable()
+	for _, t := range approvable {
+		if t.Assignee != me {
+			sc.review = append(sc.review, t)
+		}
+	}
+	sc.next = a.Ready[:min(3, len(a.Ready))]
+	sc.Review, sc.Next = jsonOf(sc.review), jsonOf(sc.next)
+	return sc, nil
+}
+
+// jsonOf is ts as JSON, an empty list for none.
+func jsonOf(ts []*ticket.Ticket) []ticket.JSON {
+	out := []ticket.JSON{}
+	for _, t := range ts {
+		out = append(out, t.JSON())
+	}
+	return out
+}
+
+func (sc *sessionContext) print() {
+	scope := "no scope"
+	if sc.Scope != "" {
+		scope = "scope " + sc.Scope
+	}
+	fmt.Printf("you are %s on %s (%s)\n", sc.Actor, sc.Branch, scope)
+	fmt.Printf("\nYour work in progress (%d):\n", len(sc.Work))
+	if len(sc.Work) == 0 {
+		fmt.Println("  none: take the next ticket with gtix claim <id>")
+	}
+	for _, w := range sc.Work {
+		t := sc.byID[w.ID]
+		fmt.Println("  " + render.Line(t))
+		var notes []string
+		if w.StartedAt != "" {
+			n := w.StartedAt[:12]
+			if w.Commits >= 0 {
+				n += fmt.Sprintf(", %d commit(s) since", w.Commits)
+			}
+			notes = append(notes, "started at "+n)
+		}
+		if h := w.LastHandoff; h != nil {
+			notes = append(notes, fmt.Sprintf("last handoff %s ago (%d remaining)", ticket.Age(time.Since(h.TS)), len(h.Handoff.Remaining)))
+		} else {
+			notes = append(notes, "no handoff yet")
+		}
+		if w.HandoffDue {
+			notes = append(notes, "handoff due")
+		}
+		fmt.Printf("    %s · gtix show %s\n", strings.Join(notes, " · "), t.ID)
+	}
+	fmt.Printf("\nIn review, ready for you to approve (%d):\n", len(sc.review))
+	for _, t := range sc.review {
+		fmt.Println("  " + render.Line(t))
+	}
+	fmt.Printf("\nNext (%d ready):\n", sc.ready)
+	for _, t := range sc.next {
+		fmt.Println("  " + render.Line(t))
+	}
+	if sc.Issues > 0 {
+		fmt.Printf("\n%d issue(s) to look at: gtix check\n", sc.Issues)
+	}
+}
+
+// checkHandoff is --check-handoff: errFound when a ticket of mine needs a handoff, after
+// saying which (not with --json, which has handoff_due).
+func (sc *sessionContext) checkHandoff() error {
+	due := 0
+	for _, w := range sc.Work {
+		if w.HandoffDue {
+			due++
+			if !jsonOut {
+				fmt.Printf("handoff due: %s %s\n  gtix handoff %s --done ... --remaining ...\n", w.ID, w.Title, w.ID)
+			}
+		}
+	}
+	if due == 0 {
+		if !jsonOut {
+			fmt.Println("no handoff due")
+		}
+		return nil
+	}
+	return errFound
 }
 
 // handoffDue reports whether actor worked on a ticket after its last handoff: any entry of

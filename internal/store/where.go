@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/safepath"
 	"gtix.dev/internal/ticket"
 )
@@ -87,7 +88,7 @@ func ValidateBranch(b string) error {
 	if strings.HasPrefix(b, "-") {
 		return fmt.Errorf("branch %q: may not start with -", b)
 	}
-	if _, err := codeCmd("check-ref-format", "--branch", b); err != nil {
+	if _, err := coderepo.Git("check-ref-format", "--branch", b); err != nil {
 		return fmt.Errorf("branch %q is not a valid branch name", b)
 	}
 	return nil
@@ -334,7 +335,7 @@ func (s *Store) writable() error {
 var MinGit = [2]int{2, 42}
 
 var gitVersion = sync.OnceValues(func() ([3]int, error) {
-	out, err := codeCmd("version")
+	out, err := coderepo.Git("version")
 	if err != nil {
 		return [3]int{}, fmt.Errorf("git is not installed or not on PATH: %w", err)
 	}

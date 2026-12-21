@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/render"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
@@ -250,7 +251,7 @@ func createCmd() *cobra.Command {
 			}
 			ts := now()
 			t := &ticket.Ticket{ID: id, Title: args[0], Status: ticket.Open, Type: ticket.TypeTask, Priority: 2,
-				Branch: store.CodeBranch(), Created: ts, Updated: ts}
+				Branch: coderepo.Branch(), Created: ts, Updated: ts}
 			if _, err := f.apply(s, c, t); err != nil {
 				return err
 			}
@@ -272,7 +273,7 @@ func createCmd() *cobra.Command {
 				}
 				t.Deps = append(t.Deps, did)
 			}
-			err = s.Mutate(fmt.Sprintf("gtix: create %s by %s", id, store.Actor()), func() error {
+			err = s.Mutate(fmt.Sprintf("gtix: create %s by %s", id, coderepo.Actor()), func() error {
 				if err := s.Put(t); err != nil {
 					return err
 				}
@@ -335,9 +336,7 @@ one commit; if it fails for any of them, none is changed. --log adds the same lo
 			if err != nil {
 				return err
 			}
-			for _, t := range ts {
-				fmt.Println(render.Line(t))
-			}
+			printLines(ts)
 			return nil
 		},
 	}
@@ -514,7 +513,7 @@ sync renames a local ticket on its own when its id was taken upstream meanwhile.
 			if err != nil {
 				return err
 			}
-			err = s.Mutate(fmt.Sprintf("gtix: rename %s to %s by %s", id, args[1], store.Actor()), func() error {
+			err = s.Mutate(fmt.Sprintf("gtix: rename %s to %s by %s", id, args[1], coderepo.Actor()), func() error {
 				if err := s.RenameTicket(id, args[1]); err != nil {
 					return err
 				}
@@ -558,7 +557,7 @@ it out. undefer takes it up again. A note in the log alone does not put work off
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			return relabel(args, "undefer", func(t *ticket.Ticket) []ticket.Entry {
-				t.Labels = slices.DeleteFunc(t.Labels, func(l string) bool { return ticket.IsLater(&ticket.Ticket{Labels: []string{l}}) })
+				t.Labels = slices.DeleteFunc(t.Labels, ticket.IsLaterLabel)
 				return []ticket.Entry{entry(t.ID, ticket.KindDecision, strings.TrimSpace("taken up again: "+why))}
 			})
 		},
@@ -580,8 +579,13 @@ func relabel(ids []string, verb string, fn func(t *ticket.Ticket) []ticket.Entry
 	if err != nil {
 		return err
 	}
+	printLines(ts)
+	return nil
+}
+
+// printLines prints each ticket on a line of its own.
+func printLines(ts []*ticket.Ticket) {
 	for _, t := range ts {
 		fmt.Println(render.Line(t))
 	}
-	return nil
 }

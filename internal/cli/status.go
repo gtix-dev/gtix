@@ -9,6 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
+	"gtix.dev/internal/digest"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
@@ -27,7 +29,7 @@ func printSync(res store.SyncResult) error {
 			}
 		}
 		if res.Changes == nil {
-			res.Changes = []store.Change{}
+			res.Changes = []digest.Change{}
 		}
 		return printJSON(res)
 	}
@@ -45,7 +47,7 @@ func printDigest(res store.SyncResult, w io.Writer) {
 	if err != nil {
 		v = ticket.View{}
 	}
-	for _, l := range store.DigestLines(store.InViewFirst(res.ForMe(), v), store.InViewFirst(res.Others(), v), digestMax) {
+	for _, l := range digest.Lines(digest.InViewFirst(res.ForMe(), v), digest.InViewFirst(res.Others(), v), digestMax) {
 		fmt.Fprintln(w, l)
 	}
 }
@@ -67,7 +69,7 @@ type statusJSON struct {
 	Dirty    bool                  `json:"dirty"`
 	Pending  []string              `json:"pending"`
 	LastSync *time.Time            `json:"last_sync"`
-	Scope    store.ScopeInfo       `json:"scope"`
+	Scope    coderepo.ScopeInfo    `json:"scope"`
 	Counts   map[ticket.Status]int `json:"counts"`
 	InScope  map[ticket.Status]int `json:"in_scope,omitempty"`
 }
@@ -162,14 +164,14 @@ func printStatus(o statusJSON, v ticket.View) {
 		if o.LastSync == nil {
 			row("synced", "never from this clone")
 		} else {
-			row("synced", fmt.Sprintf("%s ago (%s)", ticket.Age(time.Since(*o.LastSync)), o.LastSync.Local().Format("2006-01-02 15:04")))
+			row("synced", fmt.Sprintf("%s ago (%s)", ticket.Age(time.Since(*o.LastSync)), o.LastSync.Local().Format(ticket.TimeLayout)))
 		}
 	}
 	scope := "none: every ticket"
 	if o.Scope.Name != "" {
 		scope = ticket.ScopeTitle(o.Scope.Name)
 		switch {
-		case o.Scope.How == "inherited":
+		case o.Scope.How == coderepo.HowInherited:
 			scope += " (inherited from " + o.Scope.From + ")"
 		case o.Scope.Branch != "":
 			scope += " (" + o.Scope.How + ", branch " + o.Scope.Branch + ")"

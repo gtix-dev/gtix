@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/monitor"
 	"gtix.dev/internal/store"
 )
@@ -50,7 +51,7 @@ func monCmd() *cobra.Command {
 				if scopeFlag != "" {
 					return scopeFlag, "--scope"
 				}
-				info, err := store.CurrentScope()
+				info, err := coderepo.CurrentScope()
 				if err != nil {
 					return "", err.Error()
 				}
@@ -89,6 +90,7 @@ func monCmd() *cobra.Command {
 	c.Flags().IntVar(&width, "width", 0, "snapshot width (default: terminal width or 120)")
 	c.Flags().IntVar(&rows, "rows", 8, "snapshot rows per panel")
 	c.Flags().IntVar(&height, "height", 0, "with --once: render one interactive screen of this height (small sizes use tabs)")
-	c.Flags().StringVar(&focus, "focus", "", "with --height: panel (active, review, ready, more, boundary, blocked, critical, epics, activity, warnings), insights, or a ticket id")
+	c.Flags().StringVar(&focus, "focus", "",
+		"with --height: panel (active, review, ready, more, boundary, blocked, critical, epics, activity, warnings), insights, or a ticket id")
 	return c
 }

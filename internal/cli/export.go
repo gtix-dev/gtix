@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/export"
-	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
 
@@ -75,7 +75,7 @@ the counts, the critical path and the epic progress always come from the whole p
 // projectName names the project after the code repository's directory, or the current
 // directory when there is none (a plain GTIX_DIR store outside git).
 func projectName() string {
-	if root, err := store.CodeRoot(); err == nil && root != "" {
+	if root, err := coderepo.Root(); err == nil && root != "" {
 		return filepath.Base(root)
 	}
 	if wd, err := os.Getwd(); err == nil {

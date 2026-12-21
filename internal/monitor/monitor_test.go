@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
@@ -644,7 +645,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}
 	t.Chdir(repo)
 	o := Options{Interval: time.Hour, Scope: func() (string, string) {
-		info, _ := store.CurrentScope()
+		info, _ := coderepo.CurrentScope()
 		return info.Name, info.How
 	}}
 	m := newModel(s, o)
@@ -672,7 +673,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	if m.d.a.View.Scope != "f2" || !strings.Contains(view, "◇ f2 · 2 of 8 · viewing, branch ◇f1") || !strings.Contains(view, "↩ branch scope") {
 		t.Fatalf("enter must view f2 for the session:\n%s", view)
 	}
-	if info, _ := store.CurrentScope(); info.Name != "f1" {
+	if info, _ := coderepo.CurrentScope(); info.Name != "f1" {
 		t.Fatalf("viewing must not change the binding: %+v", info)
 	}
 	// the cursor stays on f2 although a row was added above it; b binds the branch to it
@@ -680,7 +681,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 		t.Fatalf("cursor moved off the viewed scope to %q", sc.rows[m.sel["scopes"]].scope)
 	}
 	key("b")
-	if info, _ := store.CurrentScope(); info.Name != "f2" || m.o.pick != nil || !strings.Contains(ansi.Strip(m.View()), "⎇ f1-base → ◇f2") {
+	if info, _ := coderepo.CurrentScope(); info.Name != "f2" || m.o.pick != nil || !strings.Contains(ansi.Strip(m.View()), "⎇ f1-base → ◇f2") {
 		t.Fatalf("b must bind the branch: %+v pick=%v\n%s", info, m.o.pick, ansi.Strip(m.View()))
 	}
 
