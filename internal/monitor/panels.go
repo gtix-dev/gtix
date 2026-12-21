@@ -89,6 +89,7 @@ type data struct {
 	syncMsg     string
 	now         time.Time
 	ins         *ticket.Insights // computed on first use
+	recent      []ticket.Entry   // the newest log entries, sorted on first use: every redraw needs them
 	showClosed  bool
 }
 
@@ -252,7 +253,10 @@ func (d *data) panels(filter string) []panel {
 	}
 
 	activity := panel{key: "activity", short: "Activity", n: -1, title: "Activity", empty: "no log entries"}
-	for _, e := range d.sn.Recent(400) {
+	if d.recent == nil {
+		d.recent = d.sn.Recent(400)
+	}
+	for _, e := range d.recent {
 		if f != "" && !strings.Contains(strings.ToLower(e.Ticket+" "+e.Actor+" "+e.Msg), f) {
 			continue
 		}
