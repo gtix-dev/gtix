@@ -129,7 +129,7 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 // panelMouse focuses the panel under the pointer and scrolls it, or opens the row a tap hits.
 func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 	for r := range zonesAt(m.chrome.rects, e.X, e.Y) {
-		ps := m.d.panels(m.board.filter) // as built now, as the keys see them, after a reload too
+		ps := m.d.panels(m.board.filter, m.prefs) // as built now, as the keys see them, after a reload too
 		var p *panel
 		if i := ps.index(r.key); i >= 0 {
 			p = &ps[i]

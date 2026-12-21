@@ -26,7 +26,7 @@ func loaded(t *testing.T, s *store.Store, o Options, w, h int) *model {
 	}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
@@ -368,14 +368,14 @@ func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
 	gitIn(t, repo, "checkout", "-q", "--detach")
 	m.Update(runeKey('S'))
 	for range 10 { // a scope row: one that b binds
-		if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].act.bind {
+		if sc, _ := m.d.scopes(m.prefs.scopeFind); sc.rows[m.list("scopes").sel].act.bind {
 			break
 		}
 		m.Update(runeKey('j'))
@@ -609,12 +609,12 @@ func TestTextInputsEditByCharacter(t *testing.T) {
 			if m.Update(runeKey('/')); !m.board.scopeTyping {
 				t.Fatal("/ in Scopes does not search the scopes")
 			}
-		}, func(m *model) string { return m.o.scopeFind }},
+		}, func(m *model) string { return m.prefs.scopeFind }},
 		{"reason", func(m *model) { m.Update(runeKey('C')) }, func(m *model) string { return m.act.ask.input }},
 	} {
 		m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
 		var err error
-		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 			t.Fatal(err)
 		}
 		m.w, m.h = 140, 40
@@ -670,7 +670,7 @@ func TestPromptOrderPerCaller(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.board.filtering = true

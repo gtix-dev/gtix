@@ -133,7 +133,7 @@ func (m *model) hasTab(key panelID) bool {
 	if !m.tabbed() {
 		return true
 	}
-	return slices.Contains(m.tabLayout(m.d.panels(m.board.filter)).keys, key)
+	return slices.Contains(m.tabLayout(m.d.panels(m.board.filter, m.prefs)).keys, key)
 }
 
 // barWidth is the width of labels drawn as buttons: "[label] " each.

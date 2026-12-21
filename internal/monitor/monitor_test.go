@@ -95,7 +95,7 @@ func TestModelNavigatesFiltersAndOpensDetail(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	send := func(msgs ...tea.Msg) {
@@ -156,7 +156,7 @@ func TestTouchSelectsOpensAndUsesButtons(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.board.layout = 2 // the dashboard, in its one-column form
@@ -191,7 +191,7 @@ func TestPhoneLayoutUsesTabsCardsAndMenu(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
@@ -272,7 +272,7 @@ func TestSwipeScrollsContentAndCanBeInverted(t *testing.T) {
 		invert := tc.invert
 		m := newModel(s, Options{Interval: time.Hour, InvertScroll: invert})
 		var err error
-		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: 48, Height: tc.height})
@@ -322,7 +322,7 @@ func TestKeyboardNavigationConventions(t *testing.T) {
 	for _, size := range []tea.WindowSizeMsg{{Width: 160, Height: 40}, {Width: 48, Height: 30}} {
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(size)
@@ -379,7 +379,7 @@ func TestDetailEndKeyGoesToBottom(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 8})
@@ -410,7 +410,7 @@ func TestDetailOrderIsStableAcrossRefreshes(t *testing.T) {
 	for i := range 20 { // map order differs between loads; the view must not
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: 60, Height: 80})
@@ -431,7 +431,7 @@ func TestInsightsPageFitsAndIsReachable(t *testing.T) {
 	for _, size := range [][2]int{{48, 45}, {100, 30}, {202, 54}} {
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -496,7 +496,7 @@ func TestInsightsHandleEmptyStoresTinyScreensTouchAndHelp(t *testing.T) {
 		}
 	}
 	m := newModel(fixture(t), Options{Interval: time.Hour})
-	if m.d, err = load(m.s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(m.s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
@@ -608,7 +608,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 
 	m := newModel(s, o)
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
@@ -627,7 +627,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	m = newModel(s, Options{Interval: time.Hour, Scope: func() Origin {
 		return Origin{Name: "", How: coderepo.HowUnbound, Text: "branch main is not bound: gtix scope <name>"}
 	}})
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -658,7 +658,7 @@ func TestForecastFitsLongIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := load(s, &store.Loader{S: s}, Options{}, nil)
+	d, err := load(s, &store.Loader{S: s}, Options{}, prefs{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -693,7 +693,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -706,7 +706,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
 	key("S")
 	for range 10 { // move the cursor to f2
-		if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].scope == "f2" {
+		if sc, _ := m.d.scopes(m.prefs.scopeFind); sc.rows[m.list("scopes").sel].scope == "f2" {
 			break
 		}
 		key("j")
@@ -725,7 +725,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}
 	// S finds the cursor still on f2 although a row was added above it; b binds the branch to it
 	key("S")
-	if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].scope != "f2" {
+	if sc, _ := m.d.scopes(m.prefs.scopeFind); sc.rows[m.list("scopes").sel].scope != "f2" {
 		t.Fatalf("cursor moved off the viewed scope to %q", sc.rows[m.list("scopes").sel].scope)
 	}
 	key("/") // found by name, then b: the search is done with
@@ -733,8 +733,8 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	key("2")
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	key("b")
-	if m.o.scopeFind != "" {
-		t.Fatalf("binding left the scope search %q", m.o.scopeFind)
+	if m.prefs.scopeFind != "" {
+		t.Fatalf("binding left the scope search %q", m.prefs.scopeFind)
 	}
 	if m.board.focus != "ready" {
 		t.Fatalf("after binding: focus %q", m.board.focus)
@@ -742,7 +742,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	// b on a row: All tickets clears the default, (unscoped) makes the unscoped tickets it
 	bindRow := func(match func(row) bool) {
 		key("S")
-		sc, _ := m.d.scopes()
+		sc, _ := m.d.scopes(m.prefs.scopeFind)
 		for i, r := range sc.rows {
 			if match(r) {
 				m.list("scopes").sel = i
@@ -760,15 +760,15 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	if info, _ := coderepo.CurrentScope(); info.Name != ticket.NoScope || m.d.a.View.Scope != ticket.NoScope {
 		t.Fatalf("b on (unscoped): %+v view %q", info, m.d.a.View.Scope)
 	}
-	if sc, _ := m.d.scopes(); !slices.ContainsFunc(sc.rows, func(r row) bool {
+	if sc, _ := m.d.scopes(m.prefs.scopeFind); !slices.ContainsFunc(sc.rows, func(r row) bool {
 		return r.scope == ticket.NoScope && strings.Contains(ansi.Strip(r.title), "⎇ f1-base")
 	}) {
 		t.Fatalf("the (unscoped) row does not show the branch bound to it:\n%s", ansi.Strip(m.View()))
 	}
 	m.reload()
 	bindRow(func(r row) bool { return r.scope == "f2" }) // back to f2 for what follows
-	if info, _ := coderepo.CurrentScope(); info.Name != "f2" || m.o.pick != nil || !strings.Contains(ansi.Strip(m.View()), "◇f2 is now the default on ⎇f1-base (gtix scope)") {
-		t.Fatalf("b must bind the branch: %+v pick=%v\n%s", info, m.o.pick, ansi.Strip(m.View()))
+	if info, _ := coderepo.CurrentScope(); info.Name != "f2" || m.prefs.pick != nil || !strings.Contains(ansi.Strip(m.View()), "◇f2 is now the default on ⎇f1-base (gtix scope)") {
+		t.Fatalf("b must bind the branch: %+v pick=%v\n%s", info, m.prefs.pick, ansi.Strip(m.View()))
 	}
 
 	// on a phone the panel is in the More menu, and tapping a scope views it
@@ -833,14 +833,14 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
 	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
 	special := func(k tea.KeyType) { m.Update(tea.KeyMsg{Type: k}) }
 	rows := func() []string {
-		sc, _ := m.d.scopes()
+		sc, _ := m.d.scopes(m.prefs.scopeFind)
 		var names []string
 		for _, r := range sc.rows {
 			names = append(names, r.scope)
@@ -863,18 +863,18 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	}
 	special(tea.KeyBackspace)
 	special(tea.KeyEnter) // keeps the search, the keys move again
-	if m.board.scopeTyping || m.o.scopeFind != "F2" {
-		t.Fatalf("enter: typing %v find %q", m.board.scopeTyping, m.o.scopeFind)
+	if m.board.scopeTyping || m.prefs.scopeFind != "F2" {
+		t.Fatalf("enter: typing %v find %q", m.board.scopeTyping, m.prefs.scopeFind)
 	}
 	m.reload() // the search outlives a reload
 	if got := rows(); len(got) != 1 {
 		t.Fatalf("after a reload: %v", got)
 	}
 	special(tea.KeyEnter) // views f2 and clears the search
-	if m.d.a.View.Scope != "f2" || m.o.scopeFind != "" || m.board.focus != "ready" {
-		t.Fatalf("enter on f2: scope %q find %q focus %q", m.d.a.View.Scope, m.o.scopeFind, m.board.focus)
+	if m.d.a.View.Scope != "f2" || m.prefs.scopeFind != "" || m.board.focus != "ready" {
+		t.Fatalf("enter on f2: scope %q find %q focus %q", m.d.a.View.Scope, m.prefs.scopeFind, m.board.focus)
 	}
-	if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].scope != "f2" { // S finds the cursor on it
+	if sc, _ := m.d.scopes(m.prefs.scopeFind); sc.rows[m.list("scopes").sel].scope != "f2" { // S finds the cursor on it
 		t.Fatalf("after choosing from a search the cursor is on %q", sc.rows[m.list("scopes").sel].scope)
 	}
 	// a tap ends typing the search (it stays); the [✕ filter] chip clears the ticket search,
@@ -888,15 +888,15 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	}
 	x, y := at(t, m.View(), "Ready")
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if m.board.scopeTyping || m.o.scopeFind != "f" {
-		t.Fatalf("a tap while typing: typing %v find %q", m.board.scopeTyping, m.o.scopeFind)
+	if m.board.scopeTyping || m.prefs.scopeFind != "f" {
+		t.Fatalf("a tap while typing: typing %v find %q", m.board.scopeTyping, m.prefs.scopeFind)
 	}
 	m.board.filter = "zz"
 	m.board.focus = "scopes"
 	x, y = at(t, m.View(), "✕ zz")
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if m.board.filter != "" || m.o.scopeFind != "f" {
-		t.Fatalf("the filter chip: filter %q scope find %q", m.board.filter, m.o.scopeFind)
+	if m.board.filter != "" || m.prefs.scopeFind != "f" {
+		t.Fatalf("the filter chip: filter %q scope find %q", m.board.filter, m.prefs.scopeFind)
 	}
 	m.board.focus = "scopes"
 	special(tea.KeyEsc)
@@ -906,14 +906,14 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	key("/")
 	key("f")
 	special(tea.KeyEsc)
-	if m.board.scopeTyping || m.o.scopeFind != "" || m.board.focus != "scopes" {
-		t.Fatalf("esc while typing: typing %v find %q focus %q", m.board.scopeTyping, m.o.scopeFind, m.board.focus)
+	if m.board.scopeTyping || m.prefs.scopeFind != "" || m.board.focus != "scopes" {
+		t.Fatalf("esc while typing: typing %v find %q focus %q", m.board.scopeTyping, m.prefs.scopeFind, m.board.focus)
 	}
 	key("/")
 	key("f")
 	special(tea.KeyEnter)
-	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd != nil || m.o.scopeFind != "" || m.quitting() {
-		t.Fatalf("esc with a scope search: find %q quitting %v", m.o.scopeFind, m.quitting())
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd != nil || m.prefs.scopeFind != "" || m.quitting() {
+		t.Fatalf("esc with a scope search: find %q quitting %v", m.prefs.scopeFind, m.quitting())
 	}
 	// on a phone the footer is the search line too; / on another panel searches tickets
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 40})
@@ -934,7 +934,7 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	o := Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "", How: coderepo.HowUnbound, Text: "branch main is not bound"} }}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 400, Height: 40}) // the header names the temp dir: long on macOS
@@ -967,7 +967,7 @@ func TestInsightsTapsOpenTicketsAndFilterTheBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := newModel(s, Options{Interval: time.Hour})
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 120})
@@ -1014,7 +1014,7 @@ func TestSearchFindsTicketsInEveryPanel(t *testing.T) {
 	for _, size := range [][2]int{{160, 40}, {60, 30}} {
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -1052,7 +1052,7 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	key := func(k tea.KeyMsg) { m.Update(k); m.View() }
@@ -1178,7 +1178,7 @@ func TestMonitorActions(t *testing.T) {
 	}}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
@@ -1280,7 +1280,7 @@ func TestMonitorCreatesTickets(t *testing.T) {
 		return "gtix: a joins scope x\na\n", nil // an id the fixture has
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
@@ -1314,7 +1314,7 @@ func TestMonitorActionFailurePopup(t *testing.T) {
 		return out, errors.New("exit status 1")
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
@@ -1374,7 +1374,7 @@ func TestMonitorOneActionAtATime(t *testing.T) {
 		return "", nil
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
@@ -1396,7 +1396,7 @@ func TestMonitorPopupOnPhone(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 30})
@@ -1461,7 +1461,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 50, Height: 40})
@@ -1480,7 +1480,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 		if r.w != 50 {
 			t.Errorf("%s is %d wide, want the full 50", r.key, r.w)
 		}
-		if p := m.d.panels(""); r.h > want(p[slices.IndexFunc(p, func(q panel) bool { return q.key == r.key })]) {
+		if p := m.d.panels("", m.prefs); r.h > want(p[slices.IndexFunc(p, func(q panel) bool { return q.key == r.key })]) {
 			t.Errorf("%s is %d tall, more than its rows need", r.key, r.h)
 		}
 	}
@@ -1496,7 +1496,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	// tab walks the panels with a tab, then the More menu, which shows one panel
 	m.board.focus = "active"
-	for _, want := range append(m.tabLayout(m.d.panels("")).keys[1:], "more") {
+	for _, want := range append(m.tabLayout(m.d.panels("", m.prefs)).keys[1:], "more") {
 		m.Update(tea.KeyMsg{Type: tea.KeyTab})
 		m.View()
 		if m.board.focus != want {
@@ -1550,7 +1550,7 @@ func TestRemainingKeys(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -1738,7 +1738,7 @@ func TestBoardExpandsChildren(t *testing.T) {
 	m.board.focus = "epics"
 	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
 	epics := func() panel {
-		for _, p := range m.d.panels(m.board.filter) {
+		for _, p := range m.d.panels(m.board.filter, m.prefs) {
 			if p.key == "epics" {
 				return p
 			}
@@ -1958,8 +1958,8 @@ func TestTreeEdges(t *testing.T) {
 	m.back()
 	m.board.focus, m.list("epics").sel = "epics", 99
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
-	if len(m.o.expanded) != 0 {
-		t.Fatalf("+ without a row expanded %v", m.o.expanded)
+	if len(m.prefs.expanded) != 0 {
+		t.Fatalf("+ without a row expanded %v", m.prefs.expanded)
 	}
 	x := &ticket.Ticket{ID: "x2", Priority: 2, Status: ticket.Open}
 	y := &ticket.Ticket{ID: "x1", Priority: 2, Status: ticket.Open}
@@ -2057,7 +2057,7 @@ func TestTabsMenuAndOrderAgreeAtEveryWidth(t *testing.T) {
 		if !m.tabbed() {
 			continue
 		}
-		ps := m.d.panels(m.board.filter)
+		ps := m.d.panels(m.board.filter, m.prefs)
 		bar := m.tabLayout(ps)
 		m.focusPanel(bar.keys[0])
 		var walked []panelID
@@ -2184,14 +2184,14 @@ func TestSecondaryTabsAreBoardPanels(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := loaded(t, s, Options{}, 100, 30)
-	if !slices.Contains(m.tabLayout(m.d.panels("")).keys, "epics") {
+	if !slices.Contains(m.tabLayout(m.d.panels("", m.prefs)).keys, "epics") {
 		t.Fatal("no Epics tab at 100 wide")
 	}
 	m.focusPanel("epics")
 	v := m.View()
 	x, y := at(t, v, "▸")
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if !m.o.expanded["ep"] {
+	if !m.prefs.expanded["ep"] {
 		t.Fatalf("a tap on ▸ in the Epics tab did not expand:\n%s", ansi.Strip(v))
 	}
 	m.Update(tea.MouseMsg{X: 10, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
@@ -2223,8 +2223,8 @@ func TestSecondaryTabsAreBoardPanels(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 260, Height: 25}) // wide and short: Scopes has a tab
-	if !slices.Contains(m.tabLayout(m.d.panels("")).keys, "scopes") {
-		t.Fatalf("no Scopes tab at 220x25: %v", m.tabLayout(m.d.panels("")).keys)
+	if !slices.Contains(m.tabLayout(m.d.panels("", m.prefs)).keys, "scopes") {
+		t.Fatalf("no Scopes tab at 220x25: %v", m.tabLayout(m.d.panels("", m.prefs)).keys)
 	}
 	m.focusPanel("scopes")
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
@@ -2335,12 +2335,12 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })]
 	}
 	m.fold(bl(), foldAll)
-	if !m.o.expanded["p1"] || !m.o.expanded["q1"] || !slices.ContainsFunc(bl().rows, func(r row) bool { return r.id == "q2" }) {
-		t.Fatalf("* did not open every level: %v", m.o.expanded)
+	if !m.prefs.expanded["p1"] || !m.prefs.expanded["q1"] || !slices.ContainsFunc(bl().rows, func(r row) bool { return r.id == "q2" }) {
+		t.Fatalf("* did not open every level: %v", m.prefs.expanded)
 	}
 	m.fold(bl(), foldAll)
-	if len(m.o.expanded) != 0 {
-		t.Fatalf("* left levels open: %v", m.o.expanded)
+	if len(m.prefs.expanded) != 0 {
+		t.Fatalf("* left levels open: %v", m.prefs.expanded)
 	}
 	// no children in Ready (its rows are leaves here): * does nothing, the cursor stays
 	m.board.focus = "ready"
@@ -2351,11 +2351,11 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 	}
 	m.list("ready").sel = 1
 	m.fold(rp, foldAll)
-	if len(m.o.expanded) != 0 || m.list("ready").sel != 1 {
-		t.Fatalf("* without children: %v, cursor %d", m.o.expanded, m.list("ready").sel)
+	if len(m.prefs.expanded) != 0 || m.list("ready").sel != 1 {
+		t.Fatalf("* without children: %v, cursor %d", m.prefs.expanded, m.list("ready").sel)
 	}
 	// a search filters the children
-	m.o.expanded["ep"] = true
+	m.prefs.expanded["ep"] = true
 	m.board.filter = "Big" // the epic matches, its children do not
 	m.board.focus = "epics"
 	var ids []string
@@ -2371,8 +2371,7 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 		t.Fatalf("children that do not match are shown: %v", ids)
 	}
 	m.board.filter = "step" // the epic does not match; its children that do are the ones * would open
-	m.d.panels(m.board.filter)
-	if ks := m.d.visibleChildren("ep"); len(ks) != 3 {
+	if ks := m.d.visibleChildren("ep", m.board.filter); len(ks) != 3 {
 		t.Fatalf("the children matching step: %d", len(ks))
 	}
 	m.board.filter = ""
@@ -2411,14 +2410,14 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 	// the tab bar keeps no more room than More needs: every panel has a tab from exactly the
 	// width of that bar on, More ▾ last, not from a wider one
 	all := 0
-	for _, p := range m.d.panels("") {
+	for _, p := range m.d.panels("", m.prefs) {
 		if slices.Contains(tabbedKeys, p.key) || slices.Contains(secondaryTabs, p.key) {
 			all++
 		}
 	}
 	for w := 40; w <= 400; w++ {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
-		if bar := m.tabLayout(m.d.panels("")); len(bar.keys) == all {
+		if bar := m.tabLayout(m.d.panels("", m.prefs)); len(bar.keys) == all {
 			if need := barWidth(append(bar.labels, "More ▾")); need != w {
 				t.Fatalf("every panel has a tab from %d wide, its bar is %d", w, need)
 			}
@@ -2449,8 +2448,8 @@ func TestStarOnACycleEnds(t *testing.T) {
 	m := loaded(t, s, Options{}, 120, 40)
 	ps, _ := m.screen()
 	m.fold(ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })], foldAll)
-	if !m.o.expanded["y1"] || !m.o.expanded["y2"] {
-		t.Fatalf("* on a cycle: %v", m.o.expanded)
+	if !m.prefs.expanded["y1"] || !m.prefs.expanded["y2"] {
+		t.Fatalf("* on a cycle: %v", m.prefs.expanded)
 	}
 }
 
@@ -2459,7 +2458,7 @@ func TestStarOnACycleEnds(t *testing.T) {
 // opened from the More menu is drawn in a box like the tabs.
 func TestRowsUseTheWidth(t *testing.T) {
 	m := loaded(t, scoped(t), Options{}, 100, 20)
-	sp, ok := m.d.scopes()
+	sp, ok := m.d.scopes(m.prefs.scopeFind)
 	if !ok {
 		t.Fatal("no scopes")
 	}
@@ -2497,16 +2496,16 @@ func TestRowsUseTheWidth(t *testing.T) {
 		}
 	}
 
-	ep := slices.IndexFunc(m.d.panels(""), func(q panel) bool { return q.key == "epics" })
+	ep := slices.IndexFunc(m.d.panels("", m.prefs), func(q panel) bool { return q.key == "epics" })
 	for _, w := range []int{60, 200} {
-		r := m.d.panels("")[ep].rows[0].fitted(w)
+		r := m.d.panels("", m.prefs)[ep].rows[0].fitted(w)
 		if n := strings.Count(ansi.Strip(r.lead), "█") + strings.Count(ansi.Strip(r.lead), "░"); n != max(10, min(20, w/8)) {
 			t.Fatalf("%d wide: the epic's bar is %d", w, n)
 		}
 	}
 
 	// from the More menu: a box, the frame and the title in it
-	bar := m.tabLayout(m.d.panels(""))
+	bar := m.tabLayout(m.d.panels("", m.prefs))
 	if slices.Contains(bar.keys, "scopes") {
 		t.Fatalf("scopes has a tab at 100x20: %v", bar.keys)
 	}
@@ -2594,8 +2593,7 @@ func TestReviewRoundTwo(t *testing.T) {
 	put(&ticket.Ticket{ID: "y1", Title: "One", Status: ticket.Open, Priority: 2, Parent: "y2", Deps: []string{"b"}})
 	put(&ticket.Ticket{ID: "y2", Title: "Two", Status: ticket.Closed, Priority: 2, Parent: "y1"})
 	m.reload()
-	m.o.expanded = map[string]bool{"y1": true, "y2": true}
-	m.d.expanded = m.o.expanded
+	m.prefs.expanded = map[string]bool{"y1": true, "y2": true}
 	ps, _ := m.screen()
 	var ids []string
 	for _, r := range ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })].rows {
@@ -2616,7 +2614,7 @@ func TestAskOnTheSmallBoardAndADashTitle(t *testing.T) {
 		return "a\n", nil
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
@@ -2801,8 +2799,7 @@ func TestReviewRoundFour(t *testing.T) {
 		t.Fatalf("* moved the cursor from the second copy of %s to row %d", rows[second].id, got)
 	}
 	// bk in Blocked on its own, and under b once b opens above it: the cursor stays on its own row
-	m.o.expanded = map[string]bool{}
-	m.d.expanded = m.o.expanded
+	m.prefs.expanded = map[string]bool{}
 	m.board.focus = "blocked"
 	bl := func() panel {
 		ps, _ := m.screen()
@@ -2845,8 +2842,7 @@ func TestReviewRoundFive(t *testing.T) {
 
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
 	m.board.focus = "epics"
-	m.o.expanded = map[string]bool{"X": true}
-	m.d.expanded = m.o.expanded
+	m.prefs.expanded = map[string]bool{"X": true}
 	ep := func() panel {
 		ps, _ := m.screen()
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "epics" })]
@@ -3030,7 +3026,7 @@ func TestReviewRoundEight(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
-	ps := m.d.panels("")
+	ps := m.d.panels("", m.prefs)
 	bar := m.tabLayout(ps)
 	var only panelID
 	for _, p := range ps { // a panel without a tab: alone, at full height
@@ -3051,15 +3047,14 @@ func TestReviewRoundNine(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 48, 6)
 	for h := 1; h <= 6; h++ {
 		m.Update(tea.WindowSizeMsg{Width: 48, Height: h})
-		for _, p := range m.d.panels("") {
+		for _, p := range m.d.panels("", m.prefs) {
 			m.focusPanel(p.key)
 			m.View() // no panic
 		}
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	m.o.expanded = map[string]bool{"c": true} // as if c had children open elsewhere
-	m.d.expanded = m.o.expanded
+	m.prefs.expanded = map[string]bool{"c": true} // as if c had children open elsewhere
 	m.board.focus = "activity"
 	ps, _ := m.screen()
 	act := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "activity" })]
@@ -3069,13 +3064,13 @@ func TestReviewRoundNine(t *testing.T) {
 	}
 	m.list("activity").sel = i
 	m.fold(act, foldClose)
-	if !m.o.expanded["c"] {
+	if !m.prefs.expanded["c"] {
 		t.Fatal("- in Activity folded c's tree")
 	}
 
 	for w := 30; w <= 109; w++ {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
-		ps := m.d.panels("")
+		ps := m.d.panels("", m.prefs)
 		bar := m.tabLayout(ps)
 		if barWidth(append(slices.Clone(bar.labels), "!More ▾")) > w {
 			continue // too narrow for More next to the primary tabs at all (an older limit)
@@ -3098,7 +3093,7 @@ func TestReviewRoundTen(t *testing.T) {
 	for _, w := range []int{48, 140} {
 		for h := 1; h <= 9; h++ {
 			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
-			for _, p := range append(m.d.panels(""), panel{key: "more"}) {
+			for _, p := range append(m.d.panels("", m.prefs), panel{key: "more"}) {
 				m.focusPanel(p.key)
 				if n := strings.Count(m.View(), "\n") + 1; n > h {
 					t.Fatalf("%dx%d, %s: %d lines", w, h, p.key, n)
@@ -3192,7 +3187,7 @@ func TestReviewRoundEleven(t *testing.T) {
 // after the screen shrank.
 func TestReviewRoundTwelve(t *testing.T) {
 	m := loaded(t, scoped(t), Options{}, 48, 45)
-	sp, _ := m.d.scopes()
+	sp, _ := m.d.scopes(m.prefs.scopeFind)
 	for _, r := range sp.rows {
 		if l := ansi.Strip(trunc(r.fitted(46).line(), 46)); strings.ContainsAny(l, "█░") {
 			t.Fatalf("46 wide, a bar where the rest has no room: %q", l)
@@ -3354,11 +3349,11 @@ func TestReviewRoundSixteen(t *testing.T) {
 
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 24})
 	long := strings.Repeat("x", 60) + "END"
-	m.board.scopeTyping, m.o.scopeFind = true, long
+	m.board.scopeTyping, m.prefs.scopeFind = true, long
 	if v := ansi.Strip(m.View()); !strings.HasSuffix(v, "END█") {
 		t.Fatalf("the scope search hides its end:\n%s", v[strings.LastIndex(v, "\n")+1:])
 	}
-	m.board.scopeTyping, m.o.scopeFind = false, ""
+	m.board.scopeTyping, m.prefs.scopeFind = false, ""
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
 	if m.act.ask == nil {
 		t.Fatal("n did not ask")

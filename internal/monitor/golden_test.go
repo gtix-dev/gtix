@@ -80,15 +80,15 @@ func golden(t *testing.T, name, got string) {
 }
 
 // goldenFrames draws every screen of a store at one size, each under a heading.
-func goldenFrames(t *testing.T, s *store.Store, o Options, w, h int) string {
+func goldenFrames(t *testing.T, s *store.Store, o Options, p prefs, w, h int) string {
 	t.Helper()
-	d, err := load(s, &store.Loader{S: s}, o, nil)
+	d, err := load(s, &store.Loader{S: s}, o, p, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	focus := []string{}
-	for _, p := range d.panels("") {
-		focus = append(focus, string(p.key))
+	for _, q := range d.panels("", p) {
+		focus = append(focus, string(q.key))
 	}
 	if w < 110 || h < 30 { // the More menu is the tabbed layout's
 		focus = append(focus, "more")
@@ -96,7 +96,7 @@ func goldenFrames(t *testing.T, s *store.Store, o Options, w, h int) string {
 	focus = append(focus, "insights", "ep", "c")
 	var b strings.Builder
 	for _, f := range focus {
-		v, err := Frame(s, o, w, h, f)
+		v, err := frame(s, o, p, w, h, f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -124,16 +124,14 @@ func TestGoldenFrames(t *testing.T) {
 		o.Scope = st.scope
 		for _, sz := range goldenSizes {
 			lipgloss.SetColorProfile(termenv.Ascii)
-			golden(t, fmt.Sprintf("%s-%dx%d.txt", st.name, sz[0], sz[1]), goldenFrames(t, st.s, o, sz[0], sz[1]))
+			golden(t, fmt.Sprintf("%s-%dx%d.txt", st.name, sz[0], sz[1]), goldenFrames(t, st.s, o, prefs{}, sz[0], sz[1]))
 		}
 		lipgloss.SetColorProfile(termenv.ANSI) // the cursors and marks, drawn in colour
-		golden(t, st.name+"-100x28-ansi.txt", goldenFrames(t, st.s, o, 100, 28))
+		golden(t, st.name+"-100x28-ansi.txt", goldenFrames(t, st.s, o, prefs{}, 100, 28))
 		lipgloss.SetColorProfile(termenv.Ascii)
-		o.closed = true // the recently closed panel ("c")
-		for _, sz := range goldenSizes {
-			golden(t, fmt.Sprintf("%s-closed-%dx%d.txt", st.name, sz[0], sz[1]), goldenFrames(t, st.s, o, sz[0], sz[1]))
+		for _, sz := range goldenSizes { // the recently closed panel ("c")
+			golden(t, fmt.Sprintf("%s-closed-%dx%d.txt", st.name, sz[0], sz[1]), goldenFrames(t, st.s, o, prefs{closed: true}, sz[0], sz[1]))
 		}
-		o.closed = false
 		for _, w := range []int{140, 80} {
 			v, err := Snapshot(st.s, o, w, 5)
 			if err != nil {

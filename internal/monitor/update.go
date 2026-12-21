@@ -63,7 +63,7 @@ func (m *model) reload() {
 	if ns := m.notes.take(); len(ns) > 0 {
 		m.flash(sWarn.Render(strings.Join(ns, " · ")))
 	}
-	d, err := load(m.s, m.l, m.o, m.d)
+	d, err := load(m.s, m.l, m.o, m.prefs, m.d)
 	m.err = err
 	if err == nil {
 		m.d = d
@@ -172,7 +172,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		return m.insightsKey(key)
 	}
 	switch {
-	case isBack(key) && m.board.focus == pScopes && m.o.scopeFind != "": // back: the scope search first
+	case isBack(key) && m.board.focus == pScopes && m.prefs.scopeFind != "": // back: the scope search first
 		m.findScope("")
 		return nil
 	case isBack(key) && m.board.filter == "" && m.hasTab(m.board.focus): // on the board itself

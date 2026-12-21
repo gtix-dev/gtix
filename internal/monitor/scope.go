@@ -72,7 +72,7 @@ func (m *model) pickScope(name *string) {
 	if name != nil && *name == m.d.branchScope {
 		name = nil // the branch's own scope: back to following the branch
 	}
-	m.o.pick, m.o.All = name, false
+	m.prefs.pick, m.o.All = name, false
 	m.resetLists(pScopes)
 	m.reload()
 	m.cursorOnScope(m.d.a.View.Scope)
@@ -80,7 +80,7 @@ func (m *model) pickScope(name *string) {
 
 // cursorOnScope keeps the scopes panel's cursor on a scope when rows come and go above it.
 func (m *model) cursorOnScope(key string) {
-	if sc, ok := m.d.scopes(); ok {
+	if sc, ok := m.d.scopes(m.prefs.scopeFind); ok {
 		for i, r := range sc.rows {
 			if r.scope == key && key != "" {
 				m.list(pScopes).sel = i
@@ -112,20 +112,20 @@ func (m *model) bindScope(name string) bool {
 
 // scopeFindLine is the footer while the scope search is typed.
 func (m *model) scopeFindLine() string {
-	return typing(sTitle.Render("find scope: "), m.o.scopeFind, "  enter ok · esc clear", m.w)
+	return typing(sTitle.Render("find scope: "), m.prefs.scopeFind, "  enter ok · esc clear", m.w)
 }
 
 // findScope narrows the scopes panel to the scopes whose name contains text, from its top;
 // cleared, the cursor stays on the scope it was on.
 func (m *model) findScope(text string) {
-	if text == m.o.scopeFind {
+	if text == m.prefs.scopeFind {
 		return // nothing changes: the cursor stays
 	}
 	on := ""
-	if sc, ok := m.d.scopes(); ok && m.list(pScopes).sel < len(sc.rows) {
+	if sc, ok := m.d.scopes(m.prefs.scopeFind); ok && m.list(pScopes).sel < len(sc.rows) {
 		on = sc.rows[m.list(pScopes).sel].scope
 	}
-	m.o.scopeFind, m.d.scopeFind = text, text
+	m.prefs.scopeFind = text
 	m.list(pScopes).sel, m.list(pScopes).off = 0, 0
 	if text == "" {
 		m.cursorOnScope(on)
@@ -142,7 +142,7 @@ func (m *model) scopeFindKey(k tea.KeyMsg) {
 		m.board.scopeTyping = false
 		m.findScope("")
 	default:
-		if text, ok := editText(m.o.scopeFind, k); ok {
+		if text, ok := editText(m.prefs.scopeFind, k); ok {
 			m.findScope(text)
 		}
 	}

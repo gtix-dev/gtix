@@ -37,7 +37,11 @@ type Options struct {
 	Edit    func(id string) *exec.Cmd
 
 	clock func() time.Time // the time now; nil is time.Now (tests pin it)
+}
 
+// prefs is what the user chose in this session, kept across reloads: the board shows it.
+// Snapshot and Frame show none of it.
+type prefs struct {
 	closed bool    // the recently closed panel is shown ("c")
 	pick   *string // scope chosen in the scopes panel for this session; nil follows the branch
 	// scopeFind narrows the scopes panel to the scopes whose name contains it ("/" there)
@@ -53,7 +57,7 @@ func (o Options) now() time.Time {
 	return time.Now()
 }
 
-func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error) {
+func load(s *store.Store, l *store.Loader, o Options, p prefs, prev *data) (*data, error) {
 	sn, err := l.Load()
 	if err != nil {
 		return nil, err
@@ -69,11 +73,11 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 		bound, branch = coderepo.ScopeBranches(), coderepo.Branch()
 	}
 	branchScope := v.Scope
-	if o.pick != nil {
-		v.Scope, how = *o.pick, Origin{Name: *o.pick, How: howPicked, Text: string(howPicked)}
+	if p.pick != nil {
+		v.Scope, how = *p.pick, Origin{Name: *p.pick, How: howPicked, Text: string(howPicked)}
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{showClosed: o.closed, scopeFind: o.scopeFind, expanded: o.expanded, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
+	d := &data{closed: p.closed, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
 		last: last, sync: s.Status(), now: now}
 	if prev != nil {
 		d.syncedAt, d.syncMsg = prev.syncedAt, prev.syncMsg
@@ -83,11 +87,11 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 
 // Snapshot renders the dashboard once, without interaction, rows per panel at most.
 func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
-	d, err := load(s, &store.Loader{S: s}, o, nil)
+	d, err := load(s, &store.Loader{S: s}, o, prefs{}, nil)
 	if err != nil {
 		return "", err
 	}
-	ps := d.panels("")
+	ps := d.panels("", prefs{})
 	lay := makeLayout(ps, width)
 	height := func(p panel) int { return min(want(p), rows+3) }
 	var b strings.Builder
@@ -112,9 +116,15 @@ func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
 // Frame renders one screen of the interactive monitor at the given size, as the TUI would
 // show it, with the given panel focused ("" for the first).
 func Frame(s *store.Store, o Options, width, height int, focus string) (string, error) {
+	return frame(s, o, prefs{}, width, height, focus)
+}
+
+// frame is Frame with the session's choices p (the tests show the Closed panel).
+func frame(s *store.Store, o Options, p prefs, width, height int, focus string) (string, error) {
 	m := newModel(s, o)
+	m.prefs = p
 	m.w, m.h, m.board.focus = width, height, panelID(focus)
-	d, err := load(s, m.l, o, nil)
+	d, err := load(s, m.l, o, p, nil)
 	if err != nil {
 		return "", err
 	}
@@ -154,7 +164,7 @@ func Run(s *store.Store, o Options) error {
 	}()
 	m := newModel(s, o)
 	m.notes = notes
-	d, err := load(s, m.l, o, nil)
+	d, err := load(s, m.l, o, prefs{}, nil)
 	if err != nil {
 		return err
 	}
@@ -168,6 +178,7 @@ type model struct {
 	s     *store.Store
 	l     *store.Loader
 	o     Options
+	prefs prefs // the session's choices: closed, picked scope, scope search, expanded rows
 	d     *data
 	w, h  int
 	err   error
@@ -259,7 +270,7 @@ func (m *model) tabbed() bool {
 // screen returns the panels and their focus order for the current layout. The tabbed
 // layout adds the "more" menu after the primary panels.
 func (m *model) screen() (panelList, []int) {
-	ps := m.d.panels(m.board.filter)
+	ps := m.d.panels(m.board.filter, m.prefs)
 	if !m.tabbed() {
 		return ps, makeLayout(ps, m.w).order()
 	}
@@ -327,7 +338,7 @@ func (m *model) screenView() string {
 	if m.tabbed() {
 		return m.tabbedView()
 	}
-	ps := m.d.panels(m.board.filter)
+	ps := m.d.panels(m.board.filter, m.prefs)
 	lay := makeLayout(ps, m.w)
 	order := lay.order()
 	m.focusIndex(ps, order)

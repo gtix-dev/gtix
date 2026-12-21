@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -11,9 +12,8 @@ import (
 // parent and selects it; * expands every row of the panel that has children, or collapses
 // them all when each is open.
 func (m *model) fold(p panel, op foldOp) {
-	if m.o.expanded == nil {
-		m.o.expanded = map[string]bool{}
-		m.d.expanded = m.o.expanded
+	if m.prefs.expanded == nil {
+		m.prefs.expanded = map[string]bool{}
 	}
 	i := m.list(p.key).sel
 	if i >= len(p.rows) {
@@ -41,19 +41,19 @@ func (m *model) fold(p panel, op foldOp) {
 	}()
 	if op == foldToggle { // a tap on the marker: the other way
 		op = foldOpen
-		if m.o.expanded[r.id] {
+		if m.prefs.expanded[r.id] {
 			op = foldClose
 		}
 	}
 	switch {
 	case op == foldOpen && r.kids:
-		m.o.expanded[r.id] = true
+		m.prefs.expanded[r.id] = true
 	case op == foldOpen && r.id != "": // say why nothing opens
 		m.flash(sDim.Render(r.id + " has no children to show (▸ marks the rows that have)"))
-	case op == foldClose && r.kids && m.o.expanded[r.id]: // a tree row (not Activity's) that is open
-		delete(m.o.expanded, r.id)
+	case op == foldClose && r.kids && m.prefs.expanded[r.id]: // a tree row (not Activity's) that is open
+		delete(m.prefs.expanded, r.id)
 	case op == foldClose && r.under != "":
-		delete(m.o.expanded, r.under)
+		delete(m.prefs.expanded, r.under)
 		for j := i - 1; j >= 0; j-- { // the parent's row, above
 			if p.rows[j].id == r.under {
 				keep[p.key] = placeOf(p.rows, j)
@@ -63,7 +63,7 @@ func (m *model) fold(p panel, op foldOp) {
 	case op == foldAll && slices.ContainsFunc(p.rows, func(q row) bool { return q.kids }):
 		open := true // every level shown: * hides them all, else shows them all
 		for _, q := range p.rows {
-			open = open && (!q.kids || m.o.expanded[q.id])
+			open = open && (!q.kids || m.prefs.expanded[q.id])
 		}
 		var all func(id string, seen map[string]bool)
 		all = func(id string, seen map[string]bool) { // id and its descendants with children
@@ -71,11 +71,11 @@ func (m *model) fold(p panel, op foldOp) {
 				return
 			}
 			seen[id] = true
-			if ks := m.d.visibleChildren(id); len(ks) > 0 {
+			if ks := m.d.visibleChildren(id, strings.ToLower(m.board.filter)); len(ks) > 0 {
 				if open {
-					delete(m.o.expanded, id)
+					delete(m.prefs.expanded, id)
 				} else {
-					m.o.expanded[id] = true
+					m.prefs.expanded[id] = true
 				}
 				for _, k := range ks {
 					all(k.ID, seen)
@@ -235,9 +235,9 @@ func (m *model) boardKey(key string) tea.Cmd {
 	case "A":
 		m.toggleAll()
 	case "c":
-		m.o.closed = !m.o.closed
+		m.prefs.closed = !m.prefs.closed
 		m.reload()
-		if m.o.closed {
+		if m.prefs.closed {
 			m.board.focus = pClosed
 		} else if m.board.focus == pClosed {
 			m.board.focus = pActive

@@ -105,13 +105,12 @@ type data struct {
 	syncedAt    time.Time
 	syncMsg     string
 	now         time.Time
-	ins         *ticket.Insights // computed on first use
-	recent      []ticket.Entry   // the newest log entries, sorted on first use: every redraw needs them
-	showClosed  bool
-	scopeFind   string                      // the scopes panel lists only scopes whose name contains it
-	expanded    map[string]bool             // tickets whose children the board shows under them
+	ins         *ticket.Insights            // computed on first use
+	recent      []ticket.Entry              // the newest log entries, sorted on first use: every redraw needs them
 	kids        map[string][]*ticket.Ticket // children by parent, open first: built on first use
-	filter      string                      // the search the board is drawn for: what tree shows of the children
+	// closed is prefs.closed when this was loaded: c shows the Closed panel once a reload
+	// with it succeeds, not over data that failed to reload
+	closed bool
 }
 
 func statusMark(st ticket.Status) string {
@@ -173,7 +172,9 @@ func (d *data) ref(t *ticket.Ticket) string {
 // the id, title, labels, assignee, branch or type.
 func match(t *ticket.Ticket, f string) bool { return f == "" || ticket.Match(t, f) }
 
-func (d *data) panels(filter string) panelList {
+// panels are the board's panels for the search filter and the session's choices p (but for
+// the Closed panel: d.closed).
+func (d *data) panels(filter string, p prefs) panelList {
 	f := strings.ToLower(filter)
 	a := d.a
 
@@ -290,13 +291,13 @@ func (d *data) panels(filter string) panelList {
 	}
 
 	ps := []panel{active, review, ready, blocked, crit, epics, activity}
-	if d.showClosed {
+	if d.closed {
 		ps = append(ps, d.closedPanel(f))
 	}
 	if f != "" {
 		ps = append([]panel{d.found(f)}, ps...)
 	}
-	if sc, ok := d.scopes(); ok {
+	if sc, ok := d.scopes(p.scopeFind); ok {
 		ps = append(ps, sc)
 	}
 	if a.View.Active() {
@@ -311,7 +312,7 @@ func (d *data) panels(filter string) panelList {
 	}
 	for i := range ps {
 		if !panelSpecs[ps[i].key].flat {
-			ps[i].rows = d.tree(ps[i].rows, f)
+			ps[i].rows = d.tree(ps[i].rows, f, p.expanded)
 		}
 	}
 	return ps
@@ -333,16 +334,16 @@ func (d *data) children(id string) []*ticket.Ticket {
 	return d.kids[id]
 }
 
-// visibleChildren are the children the board shows of id: those that match the search being
-// made, all without one. Children in other scopes are shown, marked with their scope, as in
+// visibleChildren are the children the board shows of id: those that match the search f
+// (lower case), all without one. Children in other scopes are shown, marked with their scope, as in
 // a ticket.
-func (d *data) visibleChildren(id string) []*ticket.Ticket {
-	if d.filter == "" {
+func (d *data) visibleChildren(id, f string) []*ticket.Ticket {
+	if f == "" {
 		return d.children(id)
 	}
 	var ks []*ticket.Ticket
 	for _, k := range d.children(id) {
-		if match(k, d.filter) {
+		if match(k, f) {
 			ks = append(ks, k)
 		}
 	}
@@ -365,25 +366,24 @@ func sortChildren(ts []*ticket.Ticket) {
 // tree marks the rows whose ticket has children (▸, ▾ when expanded) and puts the children
 // of expanded ones under them, indented; they expand in turn. A panel without such rows is
 // left as it is.
-func (d *data) tree(rows []row, f string) []row {
-	d.filter = f
-	if !slices.ContainsFunc(rows, func(r row) bool { return r.id != "" && len(d.visibleChildren(r.id)) > 0 }) {
+func (d *data) tree(rows []row, f string, expanded map[string]bool) []row {
+	if !slices.ContainsFunc(rows, func(r row) bool { return r.id != "" && len(d.visibleChildren(r.id, f)) > 0 }) {
 		return rows
 	}
 	var out []row
 	var add func(r row, depth int, seen map[string]bool)
 	add = func(r row, depth int, seen map[string]bool) {
-		ks := d.visibleChildren(r.id)
+		ks := d.visibleChildren(r.id, f)
 		mark := "  "
 		if r.id != "" && len(ks) > 0 {
 			r.kids, mark = true, sTitle.Render("▸ ")
-			if d.expanded[r.id] {
+			if expanded[r.id] {
 				mark = sTitle.Render("▾ ")
 			}
 		}
 		r.pre, r.depth = strings.Repeat("  ", depth)+mark, depth
 		out = append(out, r)
-		if !r.kids || !d.expanded[r.id] || seen[r.id] {
+		if !r.kids || !expanded[r.id] || seen[r.id] {
 			return
 		}
 		seen[r.id] = true
@@ -466,7 +466,7 @@ func (d *data) found(f string) panel {
 // the local branches bound to it. Enter views a scope, b makes it the default of the branch
 // (binds the branch to it). It is shown
 // once any ticket has a scope or a scope is set.
-func (d *data) scopes() (panel, bool) {
+func (d *data) scopes(find string) (panel, bool) {
 	v := d.a.View
 	cur := ""
 	if v.Active() {
@@ -481,14 +481,14 @@ func (d *data) scopes() (panel, bool) {
 		on = "⎇" + d.branch
 	}
 	p := panel{key: pScopes, short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b default for %s · / find", len(stats), on)}
-	if f := strings.ToLower(d.scopeFind); f != "" { // only the matching scopes, nothing above them
+	if f := strings.ToLower(find); f != "" { // only the matching scopes, nothing above them
 		var hit []ticket.ScopeStat
 		for _, s := range stats {
 			if strings.Contains(strings.ToLower(ticket.ScopeTitle(s.Name)), f) {
 				hit = append(hit, s)
 			}
 		}
-		p.n, p.title, p.empty = len(hit), fmt.Sprintf("Scopes (%d of %d) · /%s · esc clear", len(hit), len(stats), d.scopeFind), "no scope name contains "+d.scopeFind
+		p.n, p.title, p.empty = len(hit), fmt.Sprintf("Scopes (%d of %d) · /%s · esc clear", len(hit), len(stats), find), "no scope name contains "+find
 		stats = hit
 	} else if d.how.How == howPicked {
 		name := d.branchScope
@@ -496,7 +496,7 @@ func (d *data) scopes() (panel, bool) {
 			title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
 			act:   intent{kind: doBranchScope}})
 	}
-	if v.Scope != "" && d.scopeFind == "" {
+	if v.Scope != "" && find == "" {
 		label, hint := "All tickets", fmt.Sprintf("%d tickets, every scope", d.full.Total)
 		if v.All {
 			label, hint = "Scope "+ticket.ScopeTitle(v.Scope), "back from all tickets"

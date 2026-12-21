@@ -165,20 +165,20 @@ func (m *model) dump(acts []string) string {
 		return strings.Join(ks, " ")
 	}
 	var exp []string
-	for k, v := range m.o.expanded {
+	for k, v := range m.prefs.expanded {
 		if v {
 			exp = append(exp, k)
 		}
 	}
 	sort.Strings(exp)
 	fmt.Fprintf(&b, "focus=%q layout=%d tabbed=%v help=%v insights=%v filter=%q filtering=%v scopeTyping=%v scopeFind=%q\n",
-		m.board.focus, m.board.layout, m.tabbed(), m.chrome.help, m.ins.on, m.board.filter, m.board.filtering, m.board.scopeTyping, m.o.scopeFind)
+		m.board.focus, m.board.layout, m.tabbed(), m.chrome.help, m.ins.on, m.board.filter, m.board.filtering, m.board.scopeTyping, m.prefs.scopeFind)
 	fmt.Fprintf(&b, "sel: %s\noff: %s\nspan: %s\n", keys(func(l *listState) int { return l.sel }),
 		keys(func(l *listState) int { return l.off }), keys(func(l *listState) int { return l.span }))
 	fmt.Fprintf(&b, "detail=%q off=%d sel=%d at=%q line=%d sec=%d head=%v secOff=%d secLine=%d back=%v stack=%v\n",
 		m.ticket.id, m.ticket.off, m.ticket.sel, m.ticket.at, m.ticket.line, m.ticket.sec, m.ticket.head, m.ticket.secOff, m.ticket.secLine, m.ticket.back, m.ticket.stack)
 	fmt.Fprintf(&b, "insSel=%d insOff=%d expanded=%v quitting=%v pick=%v all=%v closed=%v\n",
-		m.ins.sel, m.ins.off, exp, m.quitting(), m.o.pick != nil && *m.o.pick != "", m.o.All, m.o.closed)
+		m.ins.sel, m.ins.off, exp, m.quitting(), m.prefs.pick != nil && *m.prefs.pick != "", m.o.All, m.prefs.closed)
 	if m.act.ask != nil {
 		fmt.Fprintf(&b, "ask: %s %q create=%v input=%q\n", m.act.ask.a.Name, m.act.ask.id, m.act.ask.create, m.act.ask.input)
 	}
@@ -269,6 +269,7 @@ func TestKeyScripts(t *testing.T) {
 		{"scope-find", scp, true, 140, 40, cat(keys("S", "/"), []event{typed("f")}, keys("enter", "j", "enter", "S", "b", "A", "A"))},
 		{"fold", fix, false, 140, 40, cat(keys("6", "+", "j", "j", "-", "+", "*", "*", "-", "+", "k"))},
 		{"fold-tabbed", fix, false, 60, 30, cat(keys("3", "+", "j", "-", "*", "*"))},
+		{"fold-filtered", fix, false, 140, 40, cat(keys("/"), []event{typed("STEP")}, keys("enter", "4", "*", "j", "*", "6", "*"))},
 		{"ticket", fix, false, 100, 20, cat(keys("3", "enter", "tab", "tab", "shift+tab", "2", "1", "j", "j", "j", "enter", "k", "enter", "esc", "esc", "esc"))},
 		{"ticket-scroll", fix, false, 60, 10, cat(keys("3", "enter", "pgdown", "tab", "space", "j"), []event{wheel("", true), wheel("", true), wheel("", false)}, keys("y", "esc"))},
 		{"insights", fix, false, 140, 40, cat(keys("i", "tab", "tab", "shift+tab", "j", "enter", "esc", "esc", "i", "i"))},
