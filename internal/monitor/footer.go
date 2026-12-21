@@ -138,13 +138,12 @@ func (m *model) bar(y int, labels []string, tail string, active []int, act func(
 }
 
 func (m *model) footer(y int) string {
-	if m.board.filtering {
+	switch m.prompt(searchFirst) {
+	case promptFilter:
 		return typing(sTitle.Render("filter: "), m.board.filter, "  enter apply · esc clear", m.w)
-	}
-	if m.board.scopeTyping {
+	case promptScope:
 		return m.scopeFindLine()
-	}
-	if m.act.ask != nil {
+	case promptAsk:
 		return trunc(m.askLine(), m.w)
 	}
 	bs := m.screenButtons(false, "i insights", lastQuit)

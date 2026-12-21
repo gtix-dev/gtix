@@ -331,13 +331,12 @@ func (m *model) stackedView(head, tabs string, band []panel, tabKeys []panelID) 
 // compactFooter is the tabbed layout's last line: its buttons, the filter being typed, or an
 // error.
 func (m *model) compactFooter(y int, tabs []panelID) string {
-	if m.act.ask != nil { // an action waiting for its confirmation or reason, as on the dashboard: before an error
+	switch m.prompt(askFirst) { // what is being typed, before an error: as on the dashboard
+	case promptAsk:
 		return trunc(m.askLine(), m.w)
-	}
-	if m.board.scopeTyping { // what is being typed, before an error: as on the dashboard
+	case promptScope:
 		return m.scopeFindLine()
-	}
-	if m.board.filtering {
+	case promptFilter:
 		return typing(sTitle.Render("find: "), m.board.filter, "  enter ok · esc clear", m.w)
 	}
 	if m.err != nil {

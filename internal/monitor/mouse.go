@@ -70,9 +70,9 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		}
 	}
 	switch {
-	case m.ins.on && m.ticket.id == "":
+	case m.mode() == modeInsights:
 		m.insightsMouse(e, wheel)
-	case m.ticket.id != "":
+	case m.mode() == modeTicket:
 		m.detailMouse(e, wheel)
 	case m.tabbed() && m.chrome.rects == nil: // one panel at a time; stacked panels have rectangles
 		m.tabbedMouse(e, wheel)

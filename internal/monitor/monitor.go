@@ -318,10 +318,10 @@ func (m *model) screenView() string {
 	if m.chrome.help {
 		return m.helpPage()
 	}
-	if m.ticket.id != "" {
+	switch m.mode() {
+	case modeTicket:
 		return m.detailView()
-	}
-	if m.ins.on {
+	case modeInsights:
 		return m.insightsView()
 	}
 	if m.tabbed() {

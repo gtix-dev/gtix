@@ -663,3 +663,28 @@ func TestZoneEdges(t *testing.T) {
 		}
 	}
 }
+
+// With a search and an action's prompt both on (no key leads there today), the keys and the
+// dashboard's footer go to the search, the small board's footer shows the action's prompt.
+func TestPromptOrderPerCaller(t *testing.T) {
+	s := fixture(t)
+	m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.board.filtering = true
+	m.act.ask = &ask{a: actions[3], id: "c"}
+	m.w, m.h = 140, 40
+	if f := ansi.Strip(m.footer(39)); !strings.HasPrefix(f, "filter: ") {
+		t.Fatalf("dashboard footer: %q", f)
+	}
+	m.w, m.h = 60, 20
+	if f := ansi.Strip(m.compactFooter(19, nil)); !strings.HasPrefix(f, "close c") {
+		t.Fatalf("small board footer: %q", f)
+	}
+	m.Update(runeKey('z'))
+	if m.board.filter != "z" || m.act.ask.input != "" {
+		t.Fatalf("the key went to %q / %q", m.board.filter, m.act.ask.input)
+	}
+}

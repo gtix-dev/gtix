@@ -280,6 +280,12 @@ func TestKeyScripts(t *testing.T) {
 		{"mouse-tabbed", fix, false, 48, 12, []event{tapButton("Review"), tapButton("More"), tapMore(), wheel("", false), wheel("", false), wheel("", true), tapButton("Now"), tapRow("active", 0)}},
 		{"no-view", fix, false, 140, 40, cat(noView(keys("j", "j", "j", "tab", "j")...), keys("j"), noView(resize(60, 20)), noView(keys("j", "j", "right", "j")...), keys("j"))},
 		{"help-and-layout", fix, false, 140, 40, cat(keys("?", "j", "?", "?", "esc", "v", "v", "v", "c", "c"))},
+		// what wins when two screens or prompts are on at once (pinned for mode())
+		{"mode-ticket-over-insights", fix, false, 140, 40, cat(keys("i", "3", "enter", "?", "j", "j", "tab", "y", "esc", "?", "esc", "esc"))},
+		{"mode-insights-help", fix, false, 60, 20, cat(keys("i", "?", "x", "/"), []event{typed("st")}, keys("enter", "esc"))},
+		{"mode-tap-while-filtering", fix, false, 140, 40, cat(keys("/"), []event{typed("s"), tapRow("active", 0)}, keys("j", "esc", "esc", "esc"))},
+		{"mode-scope-typing-tap", scp, true, 140, 40, cat(keys("S", "/"), []event{typed("f"), tapRow("scopes", 0)}, keys("j", "esc"))},
+		{"mode-ask-tabbed", fix, false, 60, 20, cat(keys("C"), []event{typed("w")}, keys("?", "backspace", "esc", "/"), []event{typed("x")}, keys("esc"))},
 	}
 	for _, sc := range scripts {
 		t.Run(sc.name, func(t *testing.T) {

@@ -67,10 +67,10 @@ type actDoneMsg struct {
 
 // selected is the ticket an action applies to: the open one, else the focused row's.
 func (m *model) selected() *ticket.Ticket {
-	if m.ticket.id != "" {
+	switch m.mode() {
+	case modeTicket:
 		return m.d.full.ByID[m.ticket.id]
-	}
-	if m.ins.on {
+	case modeInsights:
 		return nil
 	}
 	ps, order := m.screen()

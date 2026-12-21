@@ -80,10 +80,10 @@ This ticket
 // helpPage is the help of the screen under it.
 func (m *model) helpPage() string {
 	page := helpBoard
-	switch {
-	case m.ticket.id != "":
+	switch m.mode() {
+	case modeTicket:
 		page = helpTicket
-	case m.ins.on:
+	case modeInsights:
 		page = helpInsights
 	}
 	return strings.Replace(page, "gtix monitor", strings.TrimSpace("gtix monitor "+m.o.Version), 1)

@@ -151,22 +151,27 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		m.chrome.pop = nil
 		return nil
 	}
-	switch { // the modes, innermost first
-	case m.board.filtering:
+	switch m.prompt(searchFirst) { // what is typed, then help, then the screen
+	case promptFilter:
 		m.filterKey(k)
 		return nil
-	case m.board.scopeTyping:
+	case promptScope:
 		m.scopeFindKey(k)
 		return nil
-	case m.act.ask != nil:
+	case promptAsk:
 		return m.askKey(k)
-	case m.chrome.help:
+	}
+	if m.chrome.help {
 		m.chrome.help = false
 		return nil
-	case m.ticket.id != "":
+	}
+	switch m.mode() {
+	case modeTicket:
 		return m.detailModeKey(key)
-	case m.ins.on:
+	case modeInsights:
 		return m.insightsKey(key)
+	}
+	switch {
 	case isBack(key) && m.board.focus == pScopes && m.o.scopeFind != "": // back: the scope search first
 		m.findScope("")
 		return nil

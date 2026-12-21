@@ -1,0 +1,223 @@
+### start 60x20
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
+╭─(1)──────────────────────────────────────────────────────╮
+│In progress (1)                                           │
+│P2 ● c Third step 3h                                      │
+╰──────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────╮
+│In review (1)                                             │
+│P0 ◎ r Awaiting review 3h                                 │
+╰──────────────────────────────────────────────────────────╯
+╭─(3)──────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                        │
+│▶ P1 ○ a First step long title long title long title long…│
+╰──────────────────────────────────────────────────────────╯
+╭─(4)──────────────────────────────────────────────────────╮
+│Epics (1)                                                 │
+│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                   │
+╰──────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
+### key i (cmd=false settled=false)
+focus="active" layout=0 tabbed=true help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0
+· rejected 0 (30d) · WIP 2
+╭─(1)──────────────────────────────────────────────────────╮
+│Burn-down · remaining work per day                        │
+│5┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│0┤                                                       █│
+│  01-18                     02-15                    today│
+│5 remaining · 14d 6 created 1 closed · backlog grows 0.4/…│
+╰──────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────╮
+│Critical path · forecast · tap a ticket                   │
+[/ find] [s sync] [◀ board] [? help] tap: open · swipe: scr…
+### key ? (cmd=false settled=false)
+focus="active" layout=0 tabbed=true help=true insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix monitor · Insights
+
+Move
+  tab ⇧tab ← → [ ]  box
+  1..9              box N
+  j k ↑ ↓           item
+  d u  f b  g G     half page, page, top / end
+  swipe, wheel      scroll
+  esc ⌫ q, i        back to the board
+
+Items
+  enter, tap        open a ticket, or filter
+                    the board by a person,
+                    type or label
+  /                 search the board
+
+View
+  A  scope / all scopes
+  s  sync           r  reload
+### key x (cmd=false settled=false)
+focus="active" layout=0 tabbed=true help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0
+· rejected 0 (30d) · WIP 2
+╭─(1)──────────────────────────────────────────────────────╮
+│Burn-down · remaining work per day                        │
+│5┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│ ┤                                                       █│
+│0┤                                                       █│
+│  01-18                     02-15                    today│
+│5 remaining · 14d 6 created 1 closed · backlog grows 0.4/…│
+╰──────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────╮
+│Critical path · forecast · tap a ticket                   │
+[/ find] [s sync] [◀ board] [? help] tap: open · swipe: scr…
+### key / (cmd=false settled=false)
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=true scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
+╭─(1)──────────────────────────────────────────────────────╮
+│In progress (1)                                           │
+│P2 ● c Third step 3h                                      │
+╰──────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────╮
+│In review (1)                                             │
+│P0 ◎ r Awaiting review 3h                                 │
+╰──────────────────────────────────────────────────────────╯
+╭─(3)──────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                        │
+│▶ P1 ○ a First step long title long title long title long…│
+╰──────────────────────────────────────────────────────────╯
+╭─(4)──────────────────────────────────────────────────────╮
+│Epics (1)                                                 │
+│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                   │
+╰──────────────────────────────────────────────────────────╯
+find: █  enter ok · esc clear
+### type st (cmd=false settled=false)
+focus="found" layout=0 tabbed=true help=false insights=false filter="st" filtering=true scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 found=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Found 3] [Epics 1] [More ▾]
+╭─(1)──────────────────────────────────────────────────────╮
+│In progress (1)                                           │
+│P2 ● c Third step 3h                                      │
+╰──────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────╮
+│In review (1)                                             │
+│nothing awaits review                                     │
+╰──────────────────────────────────────────────────────────╯
+╭─(3)──────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                        │
+│▶ P1 ○ a First step long title long title long title long…│
+╰──────────────────────────────────────────────────────────╯
+╭─(4)──────────────────────────────────────────────────────╮
+│Found (3) · every status and scope · esc clears           │
+│P2 ● c Third step blocked                                 │
+╰──────────────────────────────────────────────────────────╯
+find: st█  enter ok · esc clear
+### key enter (cmd=false settled=false)
+focus="found" layout=0 tabbed=true help=false insights=false filter="st" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 found=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Found 3] [Epics 1] [More ▾]
+╭─(1)──────────────────────────────────────────────────────╮
+│In progress (1)                                           │
+│P2 ● c Third step 3h                                      │
+╰──────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────╮
+│In review (1)                                             │
+│nothing awaits review                                     │
+╰──────────────────────────────────────────────────────────╯
+╭─(3)──────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                        │
+│▶ P1 ○ a First step long title long title long title long…│
+╰──────────────────────────────────────────────────────────╯
+╭─(4)──────────────────────────────────────────────────────╮
+│Found (3) · every status and scope · esc clears           │
+│P2 ● c Third step blocked                                 │
+╰──────────────────────────────────────────────────────────╯
+[✕ st] [/ find] [s sync] [i stats] [? help] [◀ back] tap: o…
+### key esc (cmd=false settled=false)
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 found=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
+╭─(1)──────────────────────────────────────────────────────╮
+│In progress (1)                                           │
+│P2 ● c Third step 3h                                      │
+╰──────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────╮
+│In review (1)                                             │
+│P0 ◎ r Awaiting review 3h                                 │
+╰──────────────────────────────────────────────────────────╯
+╭─(3)──────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                        │
+│▶ P1 ○ a First step long title long title long title long…│
+╰──────────────────────────────────────────────────────────╯
+╭─(4)──────────────────────────────────────────────────────╮
+│Epics (1)                                                 │
+│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                   │
+╰──────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
