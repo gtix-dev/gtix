@@ -1587,18 +1587,16 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		return nil
 	}
 	if wheel == 0 {
-		for _, b := range m.buttons {
-			if e.Y == b.y && e.X >= b.x0 && e.X < b.x1 {
-				switch {
-				case b.do != nil:
-					b.do(m)
-					return nil
-				case b.focus != "":
-					m.focusPanel(b.focus)
-					return nil
-				}
-				return m.key(b.key)
+		for b := range zonesAt(m.buttons, e.X, e.Y) {
+			switch {
+			case b.do != nil:
+				b.do(m)
+				return nil
+			case b.focus != "":
+				m.focusPanel(b.focus)
+				return nil
 			}
+			return m.key(b.key)
 		}
 	}
 	switch {
@@ -1630,14 +1628,12 @@ func (m *model) detailMouse(e tea.MouseMsg, wheel int) {
 		m.detailOff, m.detailHead, m.detailSecOff = max(0, m.detailOff+wheelLines*wheel), false, -1 // scrolled: tab goes on from the top
 		return
 	}
-	for _, l := range m.links {
-		if e.Y == l.line { // selected, as with j and k, so that back returns to it
-			if i := slices.IndexFunc(m.related(), func(r link) bool { return r.line == l.line+m.detailOff }); i >= 0 {
-				m.detailSel, m.detailAt, m.detailLine = i, l.id, l.line+m.detailOff
-			}
-			m.show(l.id)
-			return
+	for l := range zonesAt(m.links, e.X, e.Y) { // selected, as with j and k, so that back returns to it
+		if i := slices.IndexFunc(m.related(), func(r link) bool { return r.line == l.line+m.detailOff }); i >= 0 {
+			m.detailSel, m.detailAt, m.detailLine = i, l.id, l.line+m.detailOff
 		}
+		m.show(l.id)
+		return
 	}
 }
 
@@ -1649,8 +1645,8 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 		m.scroll(p, wheel*wheelCards)
 		return
 	}
-	for _, h := range m.hits {
-		if e.Y >= h.y0 && e.Y < h.y1 && h.idx < len(p.rows) {
+	for h := range zonesAt(m.hits, e.X, e.Y) {
+		if h.idx < len(p.rows) {
 			m.list(p.key).sel = h.idx // cards are the More menu's entries only: no tree to fold
 			if !h.more {
 				m.open(p.rows[h.idx])
@@ -1662,11 +1658,8 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 
 // panelMouse focuses the panel under the pointer and scrolls it, or opens the row a tap hits.
 func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
-	for _, r := range m.rects {
-		if e.X < r.x || e.X >= r.x+r.w || e.Y < r.y || e.Y >= r.y+r.h {
-			continue
-		}
-		ps := m.d.panels(m.filter)
+	for r := range zonesAt(m.rects, e.X, e.Y) {
+		ps := m.d.panels(m.filter) // as built now, as the keys see them, after a reload too
 		var p *panel
 		if i := ps.index(r.key); i >= 0 {
 			p = &ps[i]

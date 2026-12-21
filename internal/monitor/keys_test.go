@@ -635,3 +635,31 @@ func TestTextInputsEditByCharacter(t *testing.T) {
 		}
 	}
 }
+
+// A tap hits a zone from its first column and line up to, not including, its end; cards and
+// related tickets take the whole line.
+func TestZoneEdges(t *testing.T) {
+	type at struct{ x, y int }
+	for _, c := range []struct {
+		name    string
+		z       zone
+		in, out []at
+	}{
+		{"rect", rect{x: 10, y: 5, w: 4, h: 3}, []at{{10, 5}, {13, 7}}, []at{{9, 5}, {14, 5}, {10, 4}, {10, 8}}},
+		{"button", button{x0: 3, x1: 9, y: 20}, []at{{3, 20}, {8, 20}}, []at{{2, 20}, {9, 20}, {3, 19}, {3, 21}}},
+		{"card", hit{y0: 4, y1: 7}, []at{{0, 4}, {500, 6}}, []at{{0, 3}, {0, 7}}},
+		{"link", link{line: 12}, []at{{0, 12}, {500, 12}}, []at{{0, 11}, {0, 13}}},
+		{"insights item", itarget{line: 8, x0: 2, x1: 30}, []at{{2, 8}, {29, 8}}, []at{{1, 8}, {30, 8}, {2, 7}, {2, 9}}},
+	} {
+		for _, p := range c.in {
+			if !c.z.area().has(p.x, p.y) {
+				t.Errorf("%s: %v misses", c.name, p)
+			}
+		}
+		for _, p := range c.out {
+			if c.z.area().has(p.x, p.y) {
+				t.Errorf("%s: %v hits", c.name, p)
+			}
+		}
+	}
+}

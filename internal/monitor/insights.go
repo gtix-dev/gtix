@@ -487,15 +487,13 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 // insightsTap acts on a tap at screen position x, y of the Insights page; a box's title
 // selects the box.
 func (m *model) insightsTap(x, y int) {
-	for _, t := range m.insTargets {
-		if y == t.line && x >= t.x0 && x < t.x1 {
-			if t.act.none() {
-				m.insSel = slices.IndexFunc(m.insAll, func(a itarget) bool { return a.box == t.box })
-				return
-			}
-			m.perform(t.act)
+	for t := range zonesAt(m.insTargets, x, y) {
+		if t.act.none() {
+			m.insSel = slices.IndexFunc(m.insAll, func(a itarget) bool { return a.box == t.box })
 			return
 		}
+		m.perform(t.act)
+		return
 	}
 }
 
