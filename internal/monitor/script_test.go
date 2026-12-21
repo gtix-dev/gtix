@@ -270,7 +270,7 @@ func TestKeyScripts(t *testing.T) {
 		{"ticket-scroll", fix, false, 60, 10, cat(keys("3", "enter", "pgdown", "tab", "space", "j"), []event{wheel("", true), wheel("", true), wheel("", false)}, keys("y", "esc"))},
 		{"insights", fix, false, 140, 40, cat(keys("i", "tab", "tab", "shift+tab", "j", "enter", "esc", "esc", "i", "i"))},
 		{"quit", fix, false, 140, 40, cat(keys("q", "x"), keys("q", "q"))},
-		{"actions", fix, false, 140, 40, cat(keys("2", "x", "esc", "1"), keys("C"), []event{typed("why"), settled("enter")}, keys("n"), []event{typed("New work"), settled("enter")}, keys("esc", "3", "enter", "x"), []event{typed("not yet"), settled("enter")}, keys("esc"))},
+		{"actions", fix, false, 140, 40, cat(keys("1", "x", "esc", "3"), keys("C"), []event{typed("why"), settled("enter")}, keys("n"), []event{typed("New work"), settled("enter")}, keys("esc", "2", "enter", "x"), []event{typed("not yet"), settled("enter")}, keys("esc"))},
 		{"resize", fix, false, 140, 40, cat(keys("j"), []event{resize(60, 20)}, keys("j", "right"), []event{resize(40, 14)}, keys("tab"), []event{resize(140, 40)}, keys("tab"))},
 		{"mouse-dashboard", fix, false, 140, 40, []event{tapRow("ready", 0), keyNamed2("esc"), tapMark("epics", 0), tapMark("epics", 0), tapButton("? help"), keyNamed2("esc"), tapRow("epics", 0)}},
 		{"mouse-dashboard-scroll", fix, false, 110, 30, []event{tapMark("epics", 0), wheel("epics", true), wheel("epics", true), wheel("epics", false), tapRow("epics", 3), keyNamed2("esc"), tapRow("epics", 4)}},

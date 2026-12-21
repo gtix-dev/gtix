@@ -115,11 +115,10 @@ func TestModelNavigatesFiltersAndOpensDetail(t *testing.T) {
 	if h := strings.Count(view, "\n") + 1; h > 40 {
 		t.Errorf("view is %d lines high in a 40-line terminal", h)
 	}
-	if m.focus != "ready" {
+	if m.focus != "active" { // Now, Review, Next on every screen: In progress first
 		t.Fatalf("initial focus = %q", m.focus)
 	}
 
-	send(tea.KeyMsg{Type: tea.KeyTab}) // ready -> active
 	send(tea.KeyMsg{Type: tea.KeyEnter})
 	if m.detail != "c" || !strings.Contains(ansi.Strip(m.View()), "halfway") {
 		t.Fatalf("enter on In progress should open c, got %q", m.detail)
@@ -1505,11 +1504,11 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	if m.rects != nil {
 		t.Fatalf("the More menu is stacked: %v", m.rects)
 	}
-	// searching adds the Found panel on top; the footer shows the search, while typing too,
-	// and an error in its place
+	// searching adds the Found panel after Now, Review and Next (1, 2, 3 stay); the footer
+	// shows the search, while typing too, and an error in its place
 	m.focus, m.filter = "active", "step"
 	view = ansi.Strip(m.View())
-	if len(m.rects) < 4 || m.rects[0].key != "found" || !strings.Contains(view, "✕ step") {
+	if len(m.rects) < 4 || m.rects[3].key != "found" || !strings.Contains(view, "✕ step") {
 		t.Fatalf("search: %v\n%s", m.rects, view)
 	}
 	m.filtering = true
@@ -1589,7 +1588,7 @@ func TestRemainingKeys(t *testing.T) {
 		t.Fatalf("c: focus %q", m.focus)
 	}
 	key("c")
-	if m.focus != "ready" {
+	if m.focus != "active" { // the first panel
 		t.Fatalf("c twice: focus %q", m.focus)
 	}
 	before := m.layout
@@ -3427,5 +3426,44 @@ func TestReviewRoundEighteen(t *testing.T) {
 		if lw := lipgloss.Width(l); lw > w || !strings.HasSuffix(ansi.Strip(l), "界█") {
 			t.Fatalf("%d wide: %q (%d)", w, ansi.Strip(l), lw)
 		}
+	}
+}
+
+// Now, Review and Next are 1, 2 and 3 on every screen, the focus starts on Now, and each
+// frame shows the digit that jumps to it; a box too narrow for the digit keeps its border.
+func TestSameNumbersOnEveryScreen(t *testing.T) {
+	for _, c := range []struct {
+		sz     [2]int
+		filter string
+	}{{[2]int{140, 40}, ""}, {[2]int{110, 30}, ""}, {[2]int{100, 28}, ""}, {[2]int{60, 20}, ""}, {[2]int{40, 14}, ""},
+		{[2]int{140, 40}, "step"}, {[2]int{60, 20}, "step"}, {[2]int{60, 40}, "step"}} {
+		sz := c.sz
+		m := loaded(t, fixture(t), Options{}, sz[0], sz[1])
+		if m.focus != "active" {
+			t.Fatalf("%v: the focus starts on %q", sz, m.focus)
+		}
+		m.filter = c.filter // searching: the results come after Now, Review and Next
+		for d, want := range []string{"active", "review", "ready"} {
+			m.Update(keyNamed(string(rune('1' + d))))
+			if m.focus != want {
+				t.Fatalf("%v: %d focuses %q, want %q", sz, d+1, m.focus, want)
+			}
+		}
+		v := ansi.Strip(m.View())
+		for key, n := range m.nums { // the digit drawn on a frame is the one that focuses it
+			if !strings.Contains(v, fmt.Sprintf("╭─(%d)", n)) {
+				if slices.ContainsFunc(m.rects, func(r rect) bool { return r.key == key }) {
+					t.Fatalf("%v: %s is drawn without its digit %d", sz, key, n)
+				}
+				continue
+			}
+			m.Update(keyNamed(fmt.Sprint(n)))
+			if m.focus != key {
+				t.Fatalf("%v: %d focuses %q, its frame says %s", sz, n, m.focus, key)
+			}
+		}
+	}
+	if b := numbered("╭───╮", 3); b != "╭───╮" {
+		t.Fatalf("a narrow box: %q", b)
 	}
 }

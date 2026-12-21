@@ -244,6 +244,7 @@ type model struct {
 	insOff     int            // its scroll offset
 	links      []link         // tappable lines of the open ticket, relative to the screen
 	span       map[string]int // rows of each panel visible in the last frame
+	nums       map[string]int // the digit that focuses each panel, drawn in its frame (1..9)
 	stack      []opened       // tickets opened before the current one, for back
 }
 
@@ -273,7 +274,7 @@ func (m *model) followFilter() {
 	case m.filter != "":
 		m.focus = "found"
 	case m.focus == "found":
-		m.focus = "ready"
+		m.focus = "active" // the first panel, as when the monitor starts
 	}
 }
 
@@ -1197,7 +1198,7 @@ func (m *model) boardKey(key string) tea.Cmd {
 		if m.o.closed {
 			m.focus = "closed"
 		} else if m.focus == "closed" {
-			m.focus = "ready"
+			m.focus = "active"
 		}
 	case "S":
 		m.focus = "scopes"
@@ -1382,6 +1383,7 @@ func (m *model) screenView() string {
 	lay := makeLayout(ps, m.w)
 	order := lay.order()
 	m.focusIndex(ps, order)
+	m.numbers(ps, order)
 
 	head := m.d.header(m.w)
 	headH := lipgloss.Height(head)
@@ -1687,5 +1689,24 @@ func (m *model) box(p panel, w, h int) string {
 	if !focused {
 		sel = -1
 	}
-	return box(p, w, h, sel, off, focused)
+	return numbered(box(p, w, h, sel, off, focused), m.nums[p.key])
+}
+
+// numbers notes the digit that focuses each panel of the screen: 1..9 in the focus order.
+func (m *model) numbers(ps []panel, order []int) {
+	m.nums = map[string]int{}
+	for i, k := range order {
+		if i < 9 {
+			m.nums[ps[k].key] = i + 1
+		}
+	}
+}
+
+// numbered writes the digit n into a box's top border, after its corner: ╭─(1)───╮. Zero, or
+// a box too narrow for it, stays as it is.
+func numbered(box string, n int) string {
+	if n < 1 || n > 9 {
+		return box
+	}
+	return strings.Replace(box, "╭─────", fmt.Sprintf("╭─(%d)─", n), 1)
 }

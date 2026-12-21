@@ -192,7 +192,7 @@ func TestMonitorNeverPromptsOnItsTerminal(t *testing.T) {
 	tm.wait(0, "In review", 15*time.Second)
 
 	mark := len(tm.screen())
-	tm.send("3") // the In review panel, its first row is a ticket to approve
+	tm.send("2") // the In review panel, its first row is a ticket to approve
 	time.Sleep(300 * time.Millisecond)
 	tm.send("a")
 	tm.wait(mark, "approved ", 10*time.Second)

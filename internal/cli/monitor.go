@@ -22,7 +22,7 @@ func monCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "mon",
 		Aliases: []string{"monitor", "watch"},
-		Short:   "Live dashboard: ready/next, in progress, review, critical path, blocked, epics, activity",
+		Short:   "Live dashboard: in progress, review, ready/next, critical path, blocked, epics, activity",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()

@@ -180,7 +180,7 @@ var primary = []string{"active", "review", "ready"}
 
 // tabbedKeys are the panels with a tab of their own: the search results while filtering,
 // then the primary panels.
-var tabbedKeys = append([]string{"found"}, primary...)
+var tabbedKeys = append(slices.Clone(primary), "found") // the search results after Now, Review and Next: 1, 2, 3 stay
 
 func (d *data) panels(filter string) []panel {
 	f := strings.ToLower(filter)
@@ -901,12 +901,14 @@ func makeLayout(ps []panel, width int) layout {
 		}
 		return out
 	}
+	// Now, Review and Next first, as on the small board: 1, 2 and 3 are the same on every
+	// screen, the search results too
 	if width < 110 {
-		return layout{cols: [][]int{pick("found", "ready", "active", "review", "closed", "scopes", "boundary", "critical",
+		return layout{cols: [][]int{pick("active", "review", "ready", "found", "closed", "scopes", "boundary", "critical",
 			"blocked", "epics", "warnings", "activity")}}
 	}
 	return layout{
-		cols:   [][]int{pick("found", "ready", "active", "review", "closed"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
+		cols:   [][]int{pick("active", "review", "ready", "found", "closed"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
 		bottom: pick("activity"),
 	}
 }

@@ -1,5 +1,5 @@
 ### start 110x30
-focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=3 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -8,25 +8,25 @@ insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ████░░░░░░░░░░░░░░░░░░░░░ 16% 
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                   ││Critical path (3)                                    │
-│▶ P1 ○ a First step long title long title long title…││ 1. P1 ○ a First step long title long title long tit…│
+╭─(1)─────────────────────────────────────────────────╮╭─(4)─────────────────────────────────────────────────╮
+│In progress (1)                                      ││Critical path (3)                                    │
+│P2 ● c Third step 3h                                 ││ 1. P1 ○ a First step long title long title long tit…│
 ╰─────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                               │
-╭─────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
-│In progress (1)                                      ││most unblocking:                                     │
-│P2 ● c Third step 3h                                 ││P1 ○ a First step long title long title long title l…│
+╭─(2)─────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
+│In review (1)                                        ││most unblocking:                                     │
+│P0 ◎ r Awaiting review 3h                            ││P1 ○ a First step long title long title long title l…│
 ╰─────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                        │
-╭─────────────────────────────────────────────────────╮╰─────────────────────────────────────────────────────╯
-│In review (1)                                        │╭─────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                            ││Blocked (2)                                          │
+╭─(3)─────────────────────────────────────────────────╮╰─────────────────────────────────────────────────────╯
+│Ready (1) · ▶ next                                   │╭─(5)─────────────────────────────────────────────────╮
+│▶ P1 ○ a First step long title long title long title…││Blocked (2)                                          │
 ╰─────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                               │
                                                        │P2 ● c Third step ⟵ b                                │
                                                        ╰─────────────────────────────────────────────────────╯
-                                                       ╭─────────────────────────────────────────────────────╮
+                                                       ╭─(6)─────────────────────────────────────────────────╮
                                                        │Epics (1)                                            │
                                                        │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic              │
                                                        ╰─────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                    │
 │  3h c @agent-1 progress halfway                                                                            │
 │                                                                                                            │
@@ -43,20 +43,20 @@ insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=fals
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ████░░░░░░░░░░░░░░░░░░░░░ 16% 
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                   ││Critical path (3)                                    │
-│▶ P1 ○ a First step long title long title long title…││ 1. P1 ○ a First step long title long title long tit…│
+╭─(1)─────────────────────────────────────────────────╮╭─(4)─────────────────────────────────────────────────╮
+│In progress (1)                                      ││Critical path (3)                                    │
+│P2 ● c Third step 3h                                 ││ 1. P1 ○ a First step long title long title long tit…│
 ╰─────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                               │
-╭─────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
-│In progress (1)                                      ││most unblocking:                                     │
-│P2 ● c Third step 3h                                 ││… +2 more                                            │
+╭─(2)─────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
+│In review (1)                                        ││most unblocking:                                     │
+│P0 ◎ r Awaiting review 3h                            ││… +2 more                                            │
 ╰─────────────────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│In review (1)                                        ││Blocked (2)                                          │
-│P0 ◎ r Awaiting review 3h                            ││P2 ○ b Second step ⟵ a                               │
+╭─(3)─────────────────────────────────────────────────╮╭─(5)─────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                   ││Blocked (2)                                          │
+│▶ P1 ○ a First step long title long title long title…││P2 ○ b Second step ⟵ a                               │
 ╰─────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                │
                                                        ╰─────────────────────────────────────────────────────╯
-                                                       ╭─────────────────────────────────────────────────────╮
+                                                       ╭─(6)─────────────────────────────────────────────────╮
                                                        │Epics (1)                                            │
                                                        │▾ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic              │
                                                        │    P0 ◎ r Awaiting review                           │
@@ -64,7 +64,7 @@ gtix plain store store                                                          
                                                        │    P2 ○ b Second step                               │
                                                        │… +2 more                                            │
                                                        ╰─────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                    │
 │  3h c @agent-1 progress halfway                                                                            │
 │                                                                                                            │
@@ -81,20 +81,20 @@ insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=fals
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ████░░░░░░░░░░░░░░░░░░░░░ 16% 
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                   ││Critical path (3)                                    │
-│▶ P1 ○ a First step long title long title long title…││ 1. P1 ○ a First step long title long title long tit…│
+╭─(1)─────────────────────────────────────────────────╮╭─(4)─────────────────────────────────────────────────╮
+│In progress (1)                                      ││Critical path (3)                                    │
+│P2 ● c Third step 3h                                 ││ 1. P1 ○ a First step long title long title long tit…│
 ╰─────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                               │
-╭─────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
-│In progress (1)                                      ││most unblocking:                                     │
-│P2 ● c Third step 3h                                 ││… +2 more                                            │
+╭─(2)─────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
+│In review (1)                                        ││most unblocking:                                     │
+│P0 ◎ r Awaiting review 3h                            ││… +2 more                                            │
 ╰─────────────────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│In review (1)                                        ││Blocked (2)                                          │
-│P0 ◎ r Awaiting review 3h                            ││P2 ○ b Second step ⟵ a                               │
+╭─(3)─────────────────────────────────────────────────╮╭─(5)─────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                   ││Blocked (2)                                          │
+│▶ P1 ○ a First step long title long title long title…││P2 ○ b Second step ⟵ a                               │
 ╰─────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                │
                                                        ╰─────────────────────────────────────────────────────╯
-                                                       ╭─────────────────────────────────────────────────────╮
+                                                       ╭─(6)─────────────────────────────────────────────────╮
                                                        │Epics (1)                                            │
                                                        │    P1 ○ a First step long title long title long tit…│
                                                        │    P2 ○ b Second step                               │
@@ -102,7 +102,7 @@ gtix plain store store                                                          
                                                        │    P2 ✓ z Done                                      │
                                                        │                                                     │
                                                        ╰─────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                    │
 │  3h c @agent-1 progress halfway                                                                            │
 │                                                                                                            │
@@ -119,20 +119,20 @@ insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=fals
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ████░░░░░░░░░░░░░░░░░░░░░ 16% 
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                   ││Critical path (3)                                    │
-│▶ P1 ○ a First step long title long title long title…││ 1. P1 ○ a First step long title long title long tit…│
+╭─(1)─────────────────────────────────────────────────╮╭─(4)─────────────────────────────────────────────────╮
+│In progress (1)                                      ││Critical path (3)                                    │
+│P2 ● c Third step 3h                                 ││ 1. P1 ○ a First step long title long title long tit…│
 ╰─────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                               │
-╭─────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
-│In progress (1)                                      ││most unblocking:                                     │
-│P2 ● c Third step 3h                                 ││… +2 more                                            │
+╭─(2)─────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
+│In review (1)                                        ││most unblocking:                                     │
+│P0 ◎ r Awaiting review 3h                            ││… +2 more                                            │
 ╰─────────────────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│In review (1)                                        ││Blocked (2)                                          │
-│P0 ◎ r Awaiting review 3h                            ││P2 ○ b Second step ⟵ a                               │
+╭─(3)─────────────────────────────────────────────────╮╭─(5)─────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                   ││Blocked (2)                                          │
+│▶ P1 ○ a First step long title long title long title…││P2 ○ b Second step ⟵ a                               │
 ╰─────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                │
                                                        ╰─────────────────────────────────────────────────────╯
-                                                       ╭─────────────────────────────────────────────────────╮
+                                                       ╭─(6)─────────────────────────────────────────────────╮
                                                        │Epics (1)                                            │
                                                        │    P1 ○ a First step long title long title long tit…│
                                                        │    P2 ○ b Second step                               │
@@ -140,7 +140,7 @@ gtix plain store store                                                          
                                                        │    P2 ✓ z Done                                      │
                                                        │                                                     │
                                                        ╰─────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                    │
 │  3h c @agent-1 progress halfway                                                                            │
 │                                                                                                            │
@@ -157,20 +157,20 @@ insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=fals
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ████░░░░░░░░░░░░░░░░░░░░░ 16% 
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                   ││Critical path (3)                                    │
-│▶ P1 ○ a First step long title long title long title…││ 1. P1 ○ a First step long title long title long tit…│
+╭─(1)─────────────────────────────────────────────────╮╭─(4)─────────────────────────────────────────────────╮
+│In progress (1)                                      ││Critical path (3)                                    │
+│P2 ● c Third step 3h                                 ││ 1. P1 ○ a First step long title long title long tit…│
 ╰─────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                               │
-╭─────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
-│In progress (1)                                      ││most unblocking:                                     │
-│P2 ● c Third step 3h                                 ││… +2 more                                            │
+╭─(2)─────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
+│In review (1)                                        ││most unblocking:                                     │
+│P0 ◎ r Awaiting review 3h                            ││… +2 more                                            │
 ╰─────────────────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│In review (1)                                        ││Blocked (2)                                          │
-│P0 ◎ r Awaiting review 3h                            ││P2 ○ b Second step ⟵ a                               │
+╭─(3)─────────────────────────────────────────────────╮╭─(5)─────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                   ││Blocked (2)                                          │
+│▶ P1 ○ a First step long title long title long title…││P2 ○ b Second step ⟵ a                               │
 ╰─────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                │
                                                        ╰─────────────────────────────────────────────────────╯
-                                                       ╭─────────────────────────────────────────────────────╮
+                                                       ╭─(6)─────────────────────────────────────────────────╮
                                                        │Epics (1)                                            │
                                                        │▾ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic              │
                                                        │    P0 ◎ r Awaiting review                           │
@@ -178,7 +178,7 @@ gtix plain store store                                                          
                                                        │    P2 ○ b Second step                               │
                                                        │… +2 more                                            │
                                                        ╰─────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                    │
 │  3h c @agent-1 progress halfway                                                                            │
 │                                                                                                            │
@@ -233,20 +233,20 @@ insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=fals
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ████░░░░░░░░░░░░░░░░░░░░░ 16% 
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                   ││Critical path (3)                                    │
-│▶ P1 ○ a First step long title long title long title…││ 1. P1 ○ a First step long title long title long tit…│
+╭─(1)─────────────────────────────────────────────────╮╭─(4)─────────────────────────────────────────────────╮
+│In progress (1)                                      ││Critical path (3)                                    │
+│P2 ● c Third step 3h                                 ││ 1. P1 ○ a First step long title long title long tit…│
 ╰─────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                               │
-╭─────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
-│In progress (1)                                      ││most unblocking:                                     │
-│P2 ● c Third step 3h                                 ││… +2 more                                            │
+╭─(2)─────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                │
+│In review (1)                                        ││most unblocking:                                     │
+│P0 ◎ r Awaiting review 3h                            ││… +2 more                                            │
 ╰─────────────────────────────────────────────────────╯╰─────────────────────────────────────────────────────╯
-╭─────────────────────────────────────────────────────╮╭─────────────────────────────────────────────────────╮
-│In review (1)                                        ││Blocked (2)                                          │
-│P0 ◎ r Awaiting review 3h                            ││P2 ○ b Second step ⟵ a                               │
+╭─(3)─────────────────────────────────────────────────╮╭─(5)─────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                   ││Blocked (2)                                          │
+│▶ P1 ○ a First step long title long title long title…││P2 ○ b Second step ⟵ a                               │
 ╰─────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                │
                                                        ╰─────────────────────────────────────────────────────╯
-                                                       ╭─────────────────────────────────────────────────────╮
+                                                       ╭─(6)─────────────────────────────────────────────────╮
                                                        │Epics (1)                                            │
                                                        │    P0 ◎ r Awaiting review                           │
                                                        │    P1 ○ a First step long title long title long tit…│
@@ -254,7 +254,7 @@ gtix plain store store                                                          
                                                        │    P2 ● c Third step                                │
                                                        │    P2 ✓ z Done                                      │
                                                        ╰─────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                    │
 │  3h c @agent-1 progress halfway                                                                            │
 │                                                                                                            │

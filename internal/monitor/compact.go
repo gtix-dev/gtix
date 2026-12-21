@@ -155,6 +155,7 @@ func barWidth(labels []string) int {
 func (m *model) tabbedView() string {
 	ps, order := m.screen()
 	p := ps[order[m.focusIndex(ps, order)]]
+	m.numbers(ps, order)
 	w := m.w
 	head := m.d.compactHeader(w)
 
@@ -267,8 +268,8 @@ func (m *model) stacked(ps []panel, p panel) []panel {
 		}
 	}
 	room := m.h - 4 // the header, counts and tabs, the footer
-	if 4*len(band) > room && p.key != "found" && len(band) > 0 && band[0].key == "found" {
-		band = band[1:] // no room for the search results too: Now, Review and Next without them
+	if i := slices.IndexFunc(band, func(q panel) bool { return q.key == "found" }); 4*len(band) > room && p.key != "found" && i >= 0 {
+		band = slices.Delete(band, i, i+1) // no room for the search results too: Now, Review and Next without them
 	}
 	if 4*len(band) > room { // a border, title and row each
 		band = nil

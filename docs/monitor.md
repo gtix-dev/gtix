@@ -87,11 +87,15 @@ a related ticket that has children of its own shows how many of them are closed 
 (auto, tabs, dashboard). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
 exactly one such screen.
 
+Every screen shows In progress (Now), In review and Ready (Next) first, in that order, so
+`1`, `2` and `3` jump to the same panels everywhere (a search's Found panel comes after them);
+each panel's frame, and each box on Insights, shows the digit that jumps to it, as in `╭─(1)───`.
+
 | Panel         | Shows |
 |---------------|-------|
-| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority (raised to that of the work waiting on it), work of an epic in progress, an earlier milestone label (`m1`, `x-m2`), how many tickets finishing it unblocks, then age; put-off work ("later" labels such as `deferred`, `optional`, `*-later`) and work whose parent is closed come last |
 | In progress   | assignee, branch, time since the last activity; idle longer than `--stale` (72h) is warned |
 | In review     | tickets waiting for a reviewer |
+| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority (raised to that of the work waiting on it), work of an epic in progress, an earlier milestone label (`m1`, `x-m2`), how many tickets finishing it unblocks, then age; put-off work ("later" labels such as `deferred`, `optional`, `*-later`) and work whose parent is closed come last |
 | Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
 | Blocked       | each blocked ticket with the unresolved tickets it waits on |
 | Epics         | progress over all descendants of every open epic or parent ticket |

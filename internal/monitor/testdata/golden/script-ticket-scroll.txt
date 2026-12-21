@@ -9,7 +9,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
-╭──────────────────────────────────────────────────────────╮
+╭─(1)──────────────────────────────────────────────────────╮
 │In progress (1)                                           │
 │P2 ● c Third step 3h                                      │
 │                                                          │
@@ -27,7 +27,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
-╭──────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────╮
 │Ready (1) · ▶ next                                        │
 │▶ P1 ○ a First step long title long title long title long…│
 │                                                          │
@@ -207,7 +207,7 @@ note="copied the id of a" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
-╭──────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────╮
 │Ready (1) · ▶ next                                        │
 │▶ P1 ○ a First step long title long title long title long…│
 │                                                          │

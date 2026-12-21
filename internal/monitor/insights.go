@@ -457,7 +457,7 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 	if w < 120 {
 		for _, x := range []p{burn, gantt, aging, thru, times, cfd, mix} {
 			ls, acts := x.lines(w - 2)
-			lines := strings.Split(panelBox(x.title, ls, w, 0), "\n")
+			lines := strings.Split(numbered(panelBox(x.title, ls, w, 0), box+1), "\n") // the digit that jumps to it
 			mark(len(out), len(lines), 0, w, x.title, acts)
 			out = append(out, lines...)
 		}
@@ -467,7 +467,7 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 	for _, row := range [][]p{{burn, thru}, {gantt}, {cfd, times}, {aging, mix}} {
 		if len(row) == 1 {
 			ls, acts := row[0].lines(w - 2)
-			lines := strings.Split(panelBox(row[0].title, ls, w, 0), "\n")
+			lines := strings.Split(numbered(panelBox(row[0].title, ls, w, 0), box+1), "\n")
 			mark(len(out), len(lines), 0, w, row[0].title, acts)
 			out = append(out, lines...)
 			continue
@@ -475,7 +475,7 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 		la, aa := row[0].lines(left - 2)
 		lb, ab := row[1].lines(w - left - 2)
 		h := max(len(la), len(lb))
-		a, b := panelBox(row[0].title, la, left, h), panelBox(row[1].title, lb, w-left, h)
+		a, b := numbered(panelBox(row[0].title, la, left, h), box+1), numbered(panelBox(row[1].title, lb, w-left, h), box+2)
 		lines := strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, a, b), "\n")
 		mark(len(out), len(lines), 0, left, row[0].title, aa)
 		mark(len(out), len(lines), left, w, row[1].title, ab)

@@ -1,5 +1,5 @@
 ### start 140x40
-focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -8,25 +8,25 @@ insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
-│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                     ││Critical path (3)                                                   │
+│P2 ● c Third step 3h                                                ││ 1. P1 ○ a First step long title long title long title long title l…│
 ╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
-╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
-│In progress (1)                                                     ││most unblocking:                                                    │
-│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╭─(2)────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In review (1)                                                       ││most unblocking:                                                    │
+│P0 ◎ r Awaiting review 3h                                           ││P1 ○ a First step long title long title long title long title long …│
 ╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
-╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (1) · ▶ next                                                  │╭─(5)────────────────────────────────────────────────────────────────╮
+│▶ P1 ○ a First step long title long title long title long title lon…││Blocked (2)                                                         │
 ╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
                                                                       │P2 ● c Third step ⟵ b                                               │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
                                                                       │Epics (1)                                                           │
                                                                       │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
 │                                                                                                                                          │
@@ -37,7 +37,7 @@ gtix plain store store                                                          
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key i (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -47,7 +47,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(2)────────────────────────────────────────────────────────────────╮
 │Burn-down · remaining work per day                                  ││Throughput · per week                                               │
 │5┤                                                                 █││6┤                                                               █  │
 │ ┤                                                                 █││ ┤                                                               █  │
@@ -60,7 +60,7 @@ gtix plain store store                                                          
 │  01-08                          02-10                         today││  10-13                                                      this wk│
 │5 remaining · 14d 6 created 1 closed · backlog grows 0.4/day net    ││■ created  ■ closed · 4-week avg 1.5 created, 0.2 closed per week   │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Critical path · forecast · tap a ticket                                                                                                   │
 │● c Third step                        ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓███████████████████████████████████████████│
 │○ a First step long title long title…                                                          ███████████████████                        │
@@ -68,7 +68,7 @@ gtix plain store store                                                          
 │                                      03-14                                                   now                                    03-14│
 │█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time per type, no capacity limit             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(4)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
 │Cumulative flow                                                     ││Lead & cycle time                                                   │
 │6┤                                                                 █││lead  p50 –  p85 –  p95 –  n=1                                      │
 │ ┤                                                                 █││cycle no data yet                                                   │
@@ -85,7 +85,7 @@ gtix plain store store                                                          
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
 [◀ board] [/ filter] [s sync] [r reload] [? help] insights 1-37/50 · tab/←→: box · j/k: item · enter/tap: a ticket opens, a person, type or…
 ### key tab (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -95,7 +95,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(2)────────────────────────────────────────────────────────────────╮
 │Burn-down · remaining work per day                                  ││Throughput · per week                                               │
 │5┤                                                                 █││6┤                                                               █  │
 │ ┤                                                                 █││ ┤                                                               █  │
@@ -108,7 +108,7 @@ gtix plain store store                                                          
 │  01-08                          02-10                         today││  10-13                                                      this wk│
 │5 remaining · 14d 6 created 1 closed · backlog grows 0.4/day net    ││■ created  ■ closed · 4-week avg 1.5 created, 0.2 closed per week   │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Critical path · forecast · tap a ticket                                                                                                   │
 │● c Third step                        ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓███████████████████████████████████████████│
 │○ a First step long title long title…                                                          ███████████████████                        │
@@ -116,7 +116,7 @@ gtix plain store store                                                          
 │                                      03-14                                                   now                                    03-14│
 │█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time per type, no capacity limit             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(4)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
 │Cumulative flow                                                     ││Lead & cycle time                                                   │
 │6┤                                                                 █││lead  p50 –  p85 –  p95 –  n=1                                      │
 │ ┤                                                                 █││cycle no data yet                                                   │
@@ -133,7 +133,7 @@ gtix plain store store                                                          
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
 [◀ board] [/ filter] [s sync] [r reload] [? help] insights 1-37/50 · tab/←→: box · j/k: item · enter/tap: a ticket opens, a person, type or…
 ### key tab (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -143,7 +143,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(2)────────────────────────────────────────────────────────────────╮
 │Burn-down · remaining work per day                                  ││Throughput · per week                                               │
 │5┤                                                                 █││6┤                                                               █  │
 │ ┤                                                                 █││ ┤                                                               █  │
@@ -156,7 +156,7 @@ gtix plain store store                                                          
 │  01-08                          02-10                         today││  10-13                                                      this wk│
 │5 remaining · 14d 6 created 1 closed · backlog grows 0.4/day net    ││■ created  ■ closed · 4-week avg 1.5 created, 0.2 closed per week   │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Critical path · forecast · tap a ticket                                                                                                   │
 │● c Third step                        ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓███████████████████████████████████████████│
 │○ a First step long title long title…                                                          ███████████████████                        │
@@ -164,7 +164,7 @@ gtix plain store store                                                          
 │                                      03-14                                                   now                                    03-14│
 │█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time per type, no capacity limit             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(4)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
 │Cumulative flow                                                     ││Lead & cycle time                                                   │
 │6┤                                                                 █││lead  p50 –  p85 –  p95 –  n=1                                      │
 │ ┤                                                                 █││cycle no data yet                                                   │
@@ -181,7 +181,7 @@ gtix plain store store                                                          
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
 [◀ board] [/ filter] [s sync] [r reload] [? help] insights 1-37/50 · tab/←→: box · j/k: item · enter/tap: a ticket opens, a person, type or…
 ### key shift+tab (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -191,7 +191,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(2)────────────────────────────────────────────────────────────────╮
 │Burn-down · remaining work per day                                  ││Throughput · per week                                               │
 │5┤                                                                 █││6┤                                                               █  │
 │ ┤                                                                 █││ ┤                                                               █  │
@@ -204,7 +204,7 @@ gtix plain store store                                                          
 │  01-08                          02-10                         today││  10-13                                                      this wk│
 │5 remaining · 14d 6 created 1 closed · backlog grows 0.4/day net    ││■ created  ■ closed · 4-week avg 1.5 created, 0.2 closed per week   │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Critical path · forecast · tap a ticket                                                                                                   │
 │● c Third step                        ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓███████████████████████████████████████████│
 │○ a First step long title long title…                                                          ███████████████████                        │
@@ -212,7 +212,7 @@ gtix plain store store                                                          
 │                                      03-14                                                   now                                    03-14│
 │█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time per type, no capacity limit             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(4)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
 │Cumulative flow                                                     ││Lead & cycle time                                                   │
 │6┤                                                                 █││lead  p50 –  p85 –  p95 –  n=1                                      │
 │ ┤                                                                 █││cycle no data yet                                                   │
@@ -229,7 +229,7 @@ gtix plain store store                                                          
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
 [◀ board] [/ filter] [s sync] [r reload] [? help] insights 1-37/50 · tab/←→: box · j/k: item · enter/tap: a ticket opens, a person, type or…
 ### key j (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -239,7 +239,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(2)────────────────────────────────────────────────────────────────╮
 │Burn-down · remaining work per day                                  ││Throughput · per week                                               │
 │5┤                                                                 █││6┤                                                               █  │
 │ ┤                                                                 █││ ┤                                                               █  │
@@ -252,7 +252,7 @@ gtix plain store store                                                          
 │  01-08                          02-10                         today││  10-13                                                      this wk│
 │5 remaining · 14d 6 created 1 closed · backlog grows 0.4/day net    ││■ created  ■ closed · 4-week avg 1.5 created, 0.2 closed per week   │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Critical path · forecast · tap a ticket                                                                                                   │
 │● c Third step                        ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓███████████████████████████████████████████│
 │○ a First step long title long title…                                                          ███████████████████                        │
@@ -260,7 +260,7 @@ gtix plain store store                                                          
 │                                      03-14                                                   now                                    03-14│
 │█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time per type, no capacity limit             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(4)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
 │Cumulative flow                                                     ││Lead & cycle time                                                   │
 │6┤                                                                 █││lead  p50 –  p85 –  p95 –  n=1                                      │
 │ ┤                                                                 █││cycle no data yet                                                   │
@@ -277,7 +277,7 @@ gtix plain store store                                                          
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
 [◀ board] [/ filter] [s sync] [r reload] [? help] insights 1-37/50 · tab/←→: box · j/k: item · enter/tap: a ticket opens, a person, type or…
 ### key enter (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -325,7 +325,7 @@ waits on ○ b Second step
 
 [◀ back] [▲] [▼] [R review] [C close] [y copy id] 1-12/12 · ↑↓: related · tab: section · enter: open
 ### key esc (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -335,7 +335,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(2)────────────────────────────────────────────────────────────────╮
 │Burn-down · remaining work per day                                  ││Throughput · per week                                               │
 │5┤                                                                 █││6┤                                                               █  │
 │ ┤                                                                 █││ ┤                                                               █  │
@@ -348,7 +348,7 @@ gtix plain store store                                                          
 │  01-08                          02-10                         today││  10-13                                                      this wk│
 │5 remaining · 14d 6 created 1 closed · backlog grows 0.4/day net    ││■ created  ■ closed · 4-week avg 1.5 created, 0.2 closed per week   │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Critical path · forecast · tap a ticket                                                                                                   │
 │● c Third step                        ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓███████████████████████████████████████████│
 │○ a First step long title long title…                                                          ███████████████████                        │
@@ -356,7 +356,7 @@ gtix plain store store                                                          
 │                                      03-14                                                   now                                    03-14│
 │█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time per type, no capacity limit             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(4)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
 │Cumulative flow                                                     ││Lead & cycle time                                                   │
 │6┤                                                                 █││lead  p50 –  p85 –  p95 –  n=1                                      │
 │ ┤                                                                 █││cycle no data yet                                                   │
@@ -373,7 +373,7 @@ gtix plain store store                                                          
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
 [◀ board] [/ filter] [s sync] [r reload] [? help] insights 1-37/50 · tab/←→: box · j/k: item · enter/tap: a ticket opens, a person, type or…
 ### key esc (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -382,25 +382,25 @@ insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
-│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                     ││Critical path (3)                                                   │
+│P2 ● c Third step 3h                                                ││ 1. P1 ○ a First step long title long title long title long title l…│
 ╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
-╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
-│In progress (1)                                                     ││most unblocking:                                                    │
-│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╭─(2)────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In review (1)                                                       ││most unblocking:                                                    │
+│P0 ◎ r Awaiting review 3h                                           ││P1 ○ a First step long title long title long title long title long …│
 ╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
-╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (1) · ▶ next                                                  │╭─(5)────────────────────────────────────────────────────────────────╮
+│▶ P1 ○ a First step long title long title long title long title lon…││Blocked (2)                                                         │
 ╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
                                                                       │P2 ● c Third step ⟵ b                                               │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
                                                                       │Epics (1)                                                           │
                                                                       │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
 │                                                                                                                                          │
@@ -411,7 +411,7 @@ gtix plain store store                                                          
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key i (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -421,7 +421,7 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(2)────────────────────────────────────────────────────────────────╮
 │Burn-down · remaining work per day                                  ││Throughput · per week                                               │
 │5┤                                                                 █││6┤                                                               █  │
 │ ┤                                                                 █││ ┤                                                               █  │
@@ -434,7 +434,7 @@ gtix plain store store                                                          
 │  01-08                          02-10                         today││  10-13                                                      this wk│
 │5 remaining · 14d 6 created 1 closed · backlog grows 0.4/day net    ││■ created  ■ closed · 4-week avg 1.5 created, 0.2 closed per week   │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Critical path · forecast · tap a ticket                                                                                                   │
 │● c Third step                        ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓███████████████████████████████████████████│
 │○ a First step long title long title…                                                          ███████████████████                        │
@@ -442,7 +442,7 @@ gtix plain store store                                                          
 │                                      03-14                                                   now                                    03-14│
 │█ critical chain (sets the finish) · earliest finish 2026-03-14 (2h) · estimate: median lead time per type, no capacity limit             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+╭─(4)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
 │Cumulative flow                                                     ││Lead & cycle time                                                   │
 │6┤                                                                 █││lead  p50 –  p85 –  p95 –  n=1                                      │
 │ ┤                                                                 █││cycle no data yet                                                   │
@@ -459,7 +459,7 @@ gtix plain store store                                                          
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
 [◀ board] [/ filter] [s sync] [r reload] [? help] insights 1-37/50 · tab/←→: box · j/k: item · enter/tap: a ticket opens, a person, type or…
 ### key i (cmd=false settled=false)
-focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
@@ -468,25 +468,25 @@ insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
-╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
-│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
-│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                     ││Critical path (3)                                                   │
+│P2 ● c Third step 3h                                                ││ 1. P1 ○ a First step long title long title long title long title l…│
 ╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
-╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
-│In progress (1)                                                     ││most unblocking:                                                    │
-│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╭─(2)────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In review (1)                                                       ││most unblocking:                                                    │
+│P0 ◎ r Awaiting review 3h                                           ││P1 ○ a First step long title long title long title long title long …│
 ╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
-╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (1) · ▶ next                                                  │╭─(5)────────────────────────────────────────────────────────────────╮
+│▶ P1 ○ a First step long title long title long title long title lon…││Blocked (2)                                                         │
 ╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
                                                                       │P2 ● c Third step ⟵ b                                               │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
                                                                       │Epics (1)                                                           │
                                                                       │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(7)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
 │                                                                                                                                          │
