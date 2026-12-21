@@ -173,7 +173,7 @@ func (d *data) ref(t *ticket.Ticket) string {
 // the id, title, labels, assignee, branch or type.
 func match(t *ticket.Ticket, f string) bool { return f == "" || ticket.Match(t, f) }
 
-func (d *data) panels(filter string) []panel {
+func (d *data) panels(filter string) panelList {
 	f := strings.ToLower(filter)
 	a := d.a
 
@@ -870,15 +870,11 @@ type layout struct {
 	bottom []int   // full-width panels below the columns
 }
 
-func makeLayout(ps []panel, width int) layout {
-	idx := map[panelID]int{}
-	for i, p := range ps {
-		idx[p.key] = i
-	}
+func makeLayout(ps panelList, width int) layout {
 	pick := func(keys ...panelID) []int {
 		var out []int
 		for _, k := range keys {
-			if i, ok := idx[k]; ok {
+			if i := ps.index(k); i >= 0 {
 				out = append(out, i)
 			}
 		}

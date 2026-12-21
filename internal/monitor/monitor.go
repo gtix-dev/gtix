@@ -158,7 +158,7 @@ func colWidths(total, n int) []int {
 }
 
 func newModel(s *store.Store, o Options) *model {
-	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, detailSel: -1, sel: map[panelID]int{}, off: map[panelID]int{}, span: map[panelID]int{}}
+	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, detailSel: -1, lists: map[panelID]*listState{}}
 }
 
 // noteBox collects what the store repaired while the TUI owns the terminal (sync runs in a
@@ -223,8 +223,8 @@ type model struct {
 	d     *data
 	w, h  int
 
-	focus         panelID         // the focused panel
-	sel, off      map[panelID]int // cursor and scroll per panel
+	focus         panelID                // the focused panel
+	lists         map[panelID]*listState // cursor, scroll and rows shown per panel: list(k)
 	filter        string
 	filtering     bool
 	help          bool
@@ -268,7 +268,6 @@ type model struct {
 	insLines   int             // lines of the whole page
 	insOff     int             // its scroll offset
 	links      []link          // tappable lines of the open ticket, relative to the screen
-	span       map[panelID]int // rows of each panel visible in the last frame
 	nums       map[panelID]int // the digit that focuses each panel, drawn in its frame (1..9)
 	stack      []opened        // tickets opened before the current one, for back
 }
@@ -330,7 +329,7 @@ func (m *model) tabbed() bool {
 
 // screen returns the panels and their focus order for the current layout. The tabbed
 // layout adds the "more" menu after the primary panels.
-func (m *model) screen() ([]panel, []int) {
+func (m *model) screen() (panelList, []int) {
 	ps := m.d.panels(m.filter)
 	if !m.tabbed() {
 		return ps, makeLayout(ps, m.w).order()
@@ -364,10 +363,8 @@ func (m *model) screen() ([]panel, []int) {
 		}
 	}
 	for _, k := range keys {
-		for i, p := range ps {
-			if p.key == k {
-				order = append(order, i)
-			}
+		if i := ps.index(k); i >= 0 {
+			order = append(order, i)
 		}
 	}
 	return ps, order
@@ -454,14 +451,18 @@ func (m *model) toggleAll() {
 		return
 	}
 	m.o.All = !m.o.All
-	m.resetLists()
+	m.resetLists(pScopes)
 	m.reload()
 }
 
-// resetLists moves every list but the scopes panel back to the top, after the view changed.
-func (m *model) resetLists() {
-	sel, off := m.sel[pScopes], m.off[pScopes]
-	m.sel, m.off = map[panelID]int{pScopes: sel}, map[panelID]int{pScopes: off}
+// resetLists moves every list but those kept back to the top: after the view changed (the
+// scopes panel kept), after the filter changed (none). How many rows each showed stays.
+func (m *model) resetLists(keep ...panelID) {
+	for k, l := range m.lists {
+		if !slices.Contains(keep, k) {
+			l.sel, l.off = 0, 0
+		}
+	}
 }
 
 // backToBoard leaves a panel opened from the More menu, or the scopes panel after choosing a
@@ -489,7 +490,7 @@ func (m *model) pickScope(name *string) {
 		name = nil // the branch's own scope: back to following the branch
 	}
 	m.o.pick, m.o.All = name, false
-	m.resetLists()
+	m.resetLists(pScopes)
 	m.reload()
 	m.cursorOnScope(m.d.a.View.Scope)
 }
@@ -499,7 +500,7 @@ func (m *model) cursorOnScope(key string) {
 	if sc, ok := m.d.scopes(); ok {
 		for i, r := range sc.rows {
 			if r.scope == key && key != "" {
-				m.sel[pScopes] = i
+				m.list(pScopes).sel = i
 			}
 		}
 	}
@@ -710,7 +711,7 @@ func (m *model) fold(p panel, op foldOp) {
 		m.o.expanded = map[string]bool{}
 		m.d.expanded = m.o.expanded
 	}
-	i := m.sel[p.key]
+	i := m.list(p.key).sel
 	if i >= len(p.rows) {
 		return
 	}
@@ -720,7 +721,7 @@ func (m *model) fold(p panel, op foldOp) {
 	keep := map[panelID]place{}
 	before, _ := m.screen()
 	for _, q := range before {
-		if j := m.sel[q.key]; j < len(q.rows) {
+		if j := m.list(q.key).sel; j < len(q.rows) {
 			keep[q.key] = placeOf(q.rows, j)
 		}
 	}
@@ -729,7 +730,7 @@ func (m *model) fold(p panel, op foldOp) {
 		for _, q := range after {
 			if at, ok := keep[q.key]; ok {
 				if j := at.find(q.rows); j >= 0 {
-					m.sel[q.key] = j
+					m.list(q.key).sel = j
 				}
 			}
 		}
@@ -872,9 +873,9 @@ func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
 	}
 	dir := 0
 	switch n := navOf(key); {
-	case n == navDown && m.sel[p.key] >= len(p.rows)-1:
+	case n == navDown && m.list(p.key).sel >= len(p.rows)-1:
 		dir = 1
-	case n == navUp && m.sel[p.key] <= 0:
+	case n == navUp && m.list(p.key).sel <= 0:
 		dir = -1
 	default:
 		return false
@@ -883,9 +884,9 @@ func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
 		q := ps[order[i]]
 		m.focus = q.key
 		if dir > 0 {
-			m.sel[q.key] = 0
+			m.list(q.key).sel = 0
 		} else {
-			m.sel[q.key] = max(0, len(q.rows)-1)
+			m.list(q.key).sel = max(0, len(q.rows)-1)
 		}
 	}
 	return true // at an end, or at the More menu: stay
@@ -1008,11 +1009,11 @@ func (m *model) findScope(text string) {
 		return // nothing changes: the cursor stays
 	}
 	on := ""
-	if sc, ok := m.d.scopes(); ok && m.sel[pScopes] < len(sc.rows) {
-		on = sc.rows[m.sel[pScopes]].scope
+	if sc, ok := m.d.scopes(); ok && m.list(pScopes).sel < len(sc.rows) {
+		on = sc.rows[m.list(pScopes).sel].scope
 	}
 	m.o.scopeFind, m.d.scopeFind = text, text
-	m.sel[pScopes], m.off[pScopes] = 0, 0
+	m.list(pScopes).sel, m.list(pScopes).off = 0, 0
 	if text == "" {
 		m.cursorOnScope(on)
 	}
@@ -1044,7 +1045,7 @@ func (m *model) filterKey(k tea.KeyMsg) {
 	default:
 		m.filter, _ = editText(m.filter, k)
 	}
-	m.sel, m.off = map[panelID]int{}, map[panelID]int{}
+	m.resetLists()
 	m.followFilter()
 }
 
@@ -1180,7 +1181,7 @@ func (m *model) boardKey(key string) tea.Cmd {
 	ps, order := m.screen()
 	cur := m.focusIndex(ps, order)
 	p := ps[order[cur]]
-	if i := m.sel[p.key]; key == "b" && p.key == pScopes { // elsewhere b pages up
+	if i := m.list(p.key).sel; key == "b" && p.key == pScopes { // elsewhere b pages up
 		if i < len(p.rows) && p.rows[i].act.bind {
 			if m.bindScope(p.rows[i].act.text) { // a failure stays in the panel, with the error
 				m.findScope("")
@@ -1244,7 +1245,7 @@ func (m *model) boardKey(key string) tea.Cmd {
 	case "s":
 		return m.syncNow(true)
 	case "enter":
-		if i := m.sel[p.key]; i < len(p.rows) {
+		if i := m.list(p.key).sel; i < len(p.rows) {
 			m.open(p.rows[i])
 		}
 	default:
@@ -1650,7 +1651,7 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 	}
 	for _, h := range m.hits {
 		if e.Y >= h.y0 && e.Y < h.y1 && h.idx < len(p.rows) {
-			m.sel[p.key] = h.idx // cards are the More menu's entries only: no tree to fold
+			m.list(p.key).sel = h.idx // cards are the More menu's entries only: no tree to fold
 			if !h.more {
 				m.open(p.rows[h.idx])
 			}
@@ -1667,10 +1668,8 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 		}
 		ps := m.d.panels(m.filter)
 		var p *panel
-		for i := range ps {
-			if ps[i].key == r.key {
-				p = &ps[i]
-			}
+		if i := ps.index(r.key); i >= 0 {
+			p = &ps[i]
 		}
 		m.focus = r.key
 		if p == nil || len(p.rows) == 0 {
@@ -1681,12 +1680,12 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 			return
 		}
 		line := e.Y - r.y - 2 // below the border and the title
-		if idx := m.off[r.key] + line; line >= 0 && line < r.h-boxChrome && idx < len(p.rows) {
+		if idx := m.list(r.key).off + line; line >= 0 && line < r.h-boxChrome && idx < len(p.rows) {
 			if body := r.h - boxChrome; line == body-1 && body > 1 && idx < len(p.rows)-1 { // the "+N more" line scrolls
 				m.scroll(*p, body-1)
 				return
 			}
-			m.sel[r.key] = idx
+			m.list(r.key).sel = idx
 			if p.rows[idx].onMark(e.X - r.x - 1) { // the marker, inside the border: fold, not open
 				m.fold(*p, foldToggle)
 				return
@@ -1700,19 +1699,19 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 // box renders a panel, keeping its cursor visible.
 func (m *model) box(p panel, w, h int) string {
 	focused := p.key == m.focus
-	sel := min(m.sel[p.key], max(0, len(p.rows)-1))
-	m.sel[p.key] = sel // fewer rows since (a reload): the cursor is on the last, for the keys too
+	sel := min(m.list(p.key).sel, max(0, len(p.rows)-1))
+	m.list(p.key).sel = sel // fewer rows since (a reload): the cursor is on the last, for the keys too
 	visible := max(h-boxChrome, 1)
 	span := visible
 	if len(p.rows) > visible && visible > 1 {
 		span = visible - 1 // the last line says how much is hidden (one line: the row itself)
 	}
-	off := m.off[p.key]
+	off := m.list(p.key).off
 	if focused {
 		off = follow(off, sel, span, len(p.rows), m.margin(span))
 	}
 	off = max(0, min(off, len(p.rows)-span))
-	m.off[p.key], m.span[p.key] = off, span
+	m.list(p.key).off, m.list(p.key).span = off, span
 	if !focused {
 		sel = -1
 	}

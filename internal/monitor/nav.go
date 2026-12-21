@@ -36,29 +36,52 @@ func follow(off, sel, span, n, mg int) int {
 	return max(0, min(off, n-span))
 }
 
-// move moves the selection of a panel by d items, clamped.
-func (m *model) move(p panel, d int) {
-	m.sel[p.key] = max(0, min(m.sel[p.key]+d, len(p.rows)-1))
+// listState is a panel's list: its cursor, its scroll and how many rows its last frame
+// showed. A panel not seen yet reads as zeros.
+type listState struct{ sel, off, span int }
+
+// list is the state of panel k, made at its first use.
+func (m *model) list(k panelID) *listState {
+	l := m.lists[k]
+	if l == nil {
+		l = &listState{}
+		m.lists[k] = l
+	}
+	return l
 }
 
-// page is the number of items a full page moves.
-func (m *model) page(p panel) int { return max(1, m.span[p.key]) }
+// move moves the selection by d of n items, clamped.
+func (l *listState) move(d, n int) { l.sel = max(0, min(l.sel+d, n-1)) }
 
-// scroll moves a panel's viewport by d items and keeps the selection inside it, outside the
-// margin when possible, so the next keyboard move does not jump the view back.
-func (m *model) scroll(p panel, d int) {
-	span := max(m.span[p.key], 1)
-	off := max(0, min(m.off[p.key]+d, len(p.rows)-span))
-	mg := m.margin(span)
+// page is the number of items a full page moves.
+func (l *listState) page() int { return max(1, l.span) }
+
+// scroll moves the viewport by d of n items and keeps the selection inside it, outside the
+// margin mg when possible, so the next keyboard move does not jump the view back.
+func (l *listState) scroll(d, n, mg int) {
+	span := max(l.span, 1)
+	off := max(0, min(l.off+d, n-span))
 	lo, hi := off+mg, off+span-1-mg
 	if off == 0 {
 		lo = 0
 	}
-	if off+span >= len(p.rows) {
-		hi = len(p.rows) - 1
+	if off+span >= n {
+		hi = n - 1
 	}
-	m.off[p.key] = off
-	m.sel[p.key] = max(lo, min(m.sel[p.key], hi))
+	l.off = off
+	l.sel = max(lo, min(l.sel, hi))
+}
+
+// move moves the selection of a panel by d items, clamped.
+func (m *model) move(p panel, d int) { m.list(p.key).move(d, len(p.rows)) }
+
+// page is the number of items a full page of a panel moves.
+func (m *model) page(p panel) int { return m.list(p.key).page() }
+
+// scroll moves a panel's viewport by d items (listState.scroll), with the margin of its span.
+func (m *model) scroll(p panel, d int) {
+	l := m.list(p.key)
+	l.scroll(d, len(p.rows), m.margin(max(l.span, 1)))
 }
 
 // listKey handles the navigation keys of a list panel; it reports whether it used the key.
@@ -77,9 +100,9 @@ func (m *model) listKey(p panel, key string) bool {
 	case navPageUp:
 		m.move(p, -m.page(p))
 	case navTop:
-		m.sel[p.key] = 0
+		m.list(p.key).sel = 0
 	case navEnd:
-		m.sel[p.key] = max(0, len(p.rows)-1)
+		m.list(p.key).sel = max(0, len(p.rows)-1)
 	default:
 		return false
 	}

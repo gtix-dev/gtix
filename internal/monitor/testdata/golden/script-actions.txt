@@ -1,7 +1,7 @@
 ### start 140x40
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -38,8 +38,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key 1 (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -76,8 +76,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key x (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -114,8 +114,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] c is in progress: cannot reject it                                            
 ### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=true pick=false all=false closed=false
@@ -152,8 +152,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q again] again to quit (q, esc or ⌫)                                                  
 ### key 3 (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -190,8 +190,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] again to quit (q, esc or ⌫)                                                   
 ### key C (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -229,8 +229,8 @@ gtix plain store store                                                          
 close a · reason: █  enter close · esc cancel                                                                                               
 ### type why (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -268,8 +268,8 @@ gtix plain store store                                                          
 close a · reason: why█  enter close · esc cancel                                                                                            
 ### key enter (cmd=true settled=true)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -303,8 +303,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] closed a → closed · s commits and syncs                                       
 ### key n (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -339,8 +339,8 @@ gtix plain store store                                                          
 new ticket · title: █  enter create · esc cancel                                                                                            
 ### type New work (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -375,8 +375,8 @@ gtix plain store store                                                          
 new ticket · title: New work█  enter create · esc cancel                                                                                    
 ### key enter (cmd=true settled=true)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=1 review=1
 detail="new1" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -423,8 +423,8 @@ created 2026-03-14 · updated 0s ago
 [◀ back] [▲] [▼] [C close] [y copy id] created new1 · s commits and syncs · e edits it
 ### key esc (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=2 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -458,8 +458,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] created new1 · s commits and syncs · e edits it                               
 ### key 2 (cmd=false settled=false)
 focus="review" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=2 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -493,8 +493,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] created new1 · s commits and syncs · e edits it                               
 ### key enter (cmd=false settled=false)
 focus="review" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=2 review=1
 detail="r" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -541,8 +541,8 @@ parent   ○ ep ▸2/5 Big epic
 [◀ back] [▲] [▼] [a approve] [x reject] [C close] [y copy id] created new1 · s commits and syncs · e edits it
 ### key x (cmd=false settled=false)
 focus="review" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=2 review=1
 detail="r" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -590,8 +590,8 @@ parent   ○ ep ▸2/5 Big epic
 reject r · reason: █  enter reject · esc cancel
 ### type not yet (cmd=false settled=false)
 focus="review" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=2 review=1
 detail="r" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -639,8 +639,8 @@ parent   ○ ep ▸2/5 Big epic
 reject r · reason: not yet█  enter reject · esc cancel
 ### key enter (cmd=true settled=true)
 focus="review" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=4 epics=1 ready=2 review=1
 detail="r" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -687,8 +687,8 @@ parent   ○ ep ▸2/5 Big epic
 [◀ back] [▲] [▼] [R review] [C close] [y copy id] rejected r → in progress · s commits and syncs
 ### key esc (cmd=false settled=false)
 focus="review" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=2 activity=6 blocked=1 critical=4 epics=1 ready=2 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false

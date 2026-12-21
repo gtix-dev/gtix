@@ -1,7 +1,7 @@
 ### start 140x40
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -48,8 +48,8 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key S (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -96,8 +96,8 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key / (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=true scopeFind=""
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -144,8 +144,8 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 find scope: █  enter ok · esc clear                                                                                                         
 ### type f (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=true scopeFind="f"
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 boundary=4 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -192,8 +192,8 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 find scope: f█  enter ok · esc clear                                                                                                        
 ### key enter (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind="f"
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 boundary=4 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -240,8 +240,8 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [◀ back] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key j (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind="f"
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=1
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: scopes=1
+off: 
 span: active=1 activity=6 blocked=2 boundary=4 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -288,8 +288,8 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [◀ back] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key enter (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=3
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: scopes=3
+off: 
 span: active=1 activity=6 blocked=1 boundary=4 critical=2 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=true all=false closed=false
@@ -336,8 +336,8 @@ gtix plain store store  ◇ f2 · 2 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] now viewing ◇f2 · S to switch                                                 
 ### key S (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=3
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=2
+sel: scopes=3
+off: scopes=2
 span: active=1 activity=6 blocked=1 boundary=4 critical=2 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=true all=false closed=false
@@ -384,8 +384,8 @@ gtix plain store store  ◇ f2 · 2 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] now viewing ◇f2 · S to switch                                                 
 ### key b (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=2
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=2
+sel: scopes=2
+off: scopes=2
 span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -432,8 +432,8 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] ◇f2 is now the default on ⎇main (gtix scope)                                  
 ### key A (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0 scopes=2
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: scopes=2
+off: 
 span: active=1 activity=6 blocked=3 boundary=2 critical=6 epics=1 ready=2 review=1 scopes=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=true closed=false
@@ -480,8 +480,8 @@ gtix plain store store  ◇ all scopes · A: back to f1                         
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] ◇f2 is now the default on ⎇main (gtix scope)                                  
 ### key A (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=2
-off: active=0 activity=0 blocked=0 boundary=0 critical=0 epics=0 ready=0 review=0 scopes=0
+sel: scopes=2
+off: 
 span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false

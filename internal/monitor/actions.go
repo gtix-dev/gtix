@@ -75,7 +75,7 @@ func (m *model) selected() *ticket.Ticket {
 	}
 	ps, order := m.screen()
 	p := ps[order[m.focusIndex(ps, order)]]
-	if i := m.sel[p.key]; i < len(p.rows) {
+	if i := m.list(p.key).sel; i < len(p.rows) {
 		return m.d.full.ByID[p.rows[i].id]
 	}
 	return nil

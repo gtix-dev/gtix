@@ -1,7 +1,7 @@
 ### start 48x12
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0
-off: active=0
+sel: 
+off: 
 span: active=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -20,8 +20,8 @@ gtix plain store store                     12:33
 [/ find] [s sync] [i stats] [? help] [q] tap: o…
 ### tap button Review (cmd=false settled=false)
 focus="review" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 review=0
-off: active=0 review=0
+sel: 
+off: 
 span: active=5 review=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -40,8 +40,8 @@ gtix plain store store                     12:33
 [/ find] [s sync] [i stats] [? help] [q] tap: o…
 ### tap button More (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 more=0 review=0
-off: active=0 more=0 review=0
+sel: 
+off: 
 span: active=5 more=3 review=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -60,8 +60,8 @@ Epics  1
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### tap +N more (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 more=3 review=0
-off: active=0 more=2 review=0
+sel: more=3
+off: more=2
 span: active=5 more=3 review=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -80,8 +80,8 @@ Insights
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### wheel  down=false (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 more=2 review=0
-off: active=0 more=1 review=0
+sel: more=2
+off: more=1
 span: active=5 more=3 review=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -100,8 +100,8 @@ Activity
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### wheel  down=false (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 more=1 review=0
-off: active=0 more=0 review=0
+sel: more=1
+off: 
 span: active=5 more=3 review=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -120,8 +120,8 @@ Epics  1
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### wheel  down=true (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 more=2 review=0
-off: active=0 more=1 review=0
+sel: more=2
+off: more=1
 span: active=5 more=3 review=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -140,8 +140,8 @@ Activity
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### tap button Now (cmd=false settled=false)
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 more=2 review=0
-off: active=0 more=1 review=0
+sel: more=2
+off: more=1
 span: active=5 more=3 review=5
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -160,8 +160,8 @@ gtix plain store store                     12:33
 [/ find] [s sync] [i stats] [? help] [q] tap: o…
 ### tap active row 0 (cmd=false settled=false)
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 more=2 review=0
-off: active=0 more=1 review=0
+sel: more=2
+off: more=1
 span: active=5 more=3 review=5
 detail="c" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false

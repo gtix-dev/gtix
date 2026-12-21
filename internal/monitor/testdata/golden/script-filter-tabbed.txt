@@ -1,7 +1,7 @@
 ### start 60x20
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -28,8 +28,8 @@ gtix plain store store                                 12:33
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
 ### key / (cmd=false settled=false)
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -56,8 +56,8 @@ gtix plain store store                                 12:33
 find: █  enter ok · esc clear
 ### type step (cmd=false settled=false)
 focus="found" layout=0 tabbed=true help=false insights=false filter="step" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 found=0 ready=0 review=0
-off: active=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -84,8 +84,8 @@ gtix plain store store                                 12:33
 find: step█  enter ok · esc clear
 ### key enter (cmd=false settled=false)
 focus="found" layout=0 tabbed=true help=false insights=false filter="step" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 found=0 ready=0 review=0
-off: active=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -112,8 +112,8 @@ gtix plain store store                                 12:33
 [✕ step] [/ find] [s sync] [i stats] [? help] [◀ back] tap:…
 ### key j (cmd=false settled=false)
 focus="found" layout=0 tabbed=true help=false insights=false filter="step" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 found=1 ready=0 review=0
-off: active=0 found=1 ready=0 review=0
+sel: found=1
+off: found=1
 span: active=1 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -140,8 +140,8 @@ gtix plain store store                                 12:33
 [✕ step] [/ find] [s sync] [i stats] [? help] [◀ back] tap:…
 ### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 found=1 ready=0 review=0
-off: active=0 epics=0 found=1 ready=0 review=0
+sel: found=1
+off: found=1
 span: active=1 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false

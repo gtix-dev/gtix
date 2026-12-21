@@ -375,7 +375,7 @@ func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 	gitIn(t, repo, "checkout", "-q", "--detach")
 	m.Update(runeKey('S'))
 	for range 10 { // a scope row: one that b binds
-		if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].act.bind {
+		if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].act.bind {
 			break
 		}
 		m.Update(runeKey('j'))

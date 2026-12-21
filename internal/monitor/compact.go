@@ -75,31 +75,28 @@ type tabs struct {
 // when the bar fits), then the others in order while they fit, leaving room for More. The
 // tab bar, the More menu (the rest), the focus order, how a panel is drawn and where back
 // goes all follow it. It does not depend on the focus.
-func (m *model) tabLayout(ps []panel) tabs {
+func (m *model) tabLayout(ps panelList) tabs {
 	var t tabs
 	var long []string
 	for _, k := range tabbedKeys {
-		for _, q := range ps {
-			if q.key == k {
-				t.keys = append(t.keys, q.key)
-				t.labels = append(t.labels, fmt.Sprintf("%s %d", q.short, q.n))
-				long = append(long, fmt.Sprintf("%s %d", cmp.Or(panelSpecs[q.key].long, q.short), q.n))
-			}
+		if i := ps.index(k); i >= 0 {
+			q := ps[i]
+			t.keys = append(t.keys, q.key)
+			t.labels = append(t.labels, fmt.Sprintf("%s %d", q.short, q.n))
+			long = append(long, fmt.Sprintf("%s %d", cmp.Or(panelSpecs[q.key].long, q.short), q.n))
 		}
 	}
 	t.primary = len(t.keys)
 	warned := "" // More carries a "!" while Warnings have no tab
-	if slices.ContainsFunc(ps, func(q panel) bool { return q.key == pWarnings }) {
+	if ps.has(pWarnings) {
 		warned = "!"
 	}
 	if barWidth(append(slices.Clone(long), warned+"More panels ▾")) <= m.w {
 		t.labels, t.full = long, true
 	}
 	for j, k := range secondaryTabs {
-		for _, q := range ps {
-			if q.key != k {
-				continue
-			}
+		if i := ps.index(k); i >= 0 {
+			q := ps[i]
 			// the room More needs with this one a tab: named after a panel left to it when that
 			// one is shown, marked when Warnings are left to it
 			more, warn := "More ▾", ""
@@ -159,7 +156,7 @@ func (m *model) tabbedView() string {
 	bar := m.tabLayout(ps)
 	labels, panels := slices.Clone(bar.labels), slices.Clone(bar.keys)
 	more := "More ▾"
-	warn := slices.ContainsFunc(ps, func(q panel) bool { return q.key == pWarnings }) && !slices.Contains(panels, pWarnings)
+	warn := ps.has(pWarnings) && !slices.Contains(panels, pWarnings)
 	if !slices.Contains(panels, p.key) && p.key != pMore {
 		more = p.short + " ▾"
 	} else if bar.full && len(labels) == bar.primary {
@@ -196,15 +193,15 @@ func (m *model) tabbedView() string {
 	if p.key == pMore || w >= 90 {
 		titleLines = 1
 	}
-	sel := min(m.sel[p.key], max(0, len(p.rows)-1))
-	m.sel[p.key] = sel
+	sel := min(m.list(p.key).sel, max(0, len(p.rows)-1))
+	m.list(p.key).sel = sel
 	cards := make([][]string, len(p.rows))
 	for i, r := range p.rows {
 		cards[i] = card(r, w, titleLines, i == sel)
 	}
 	// Keep the selected card and one card of context visible, leaving a line for "+N more".
-	mg := m.margin(max(m.span[p.key], 3))
-	off := min(m.off[p.key], max(0, sel-mg))
+	mg := m.margin(max(m.list(p.key).span, 3))
+	off := min(m.list(p.key).off, max(0, sel-mg))
 	need := min(sel+mg, len(cards)-1)
 	for off < sel {
 		used := 0
@@ -219,9 +216,9 @@ func (m *model) tabbedView() string {
 		}
 		off++
 	}
-	m.off[p.key] = off
+	m.list(p.key).off = off
 	shown := 0
-	defer func() { m.span[p.key] = max(shown, 1) }()
+	defer func() { m.list(p.key).span = max(shown, 1) }()
 	var body []string
 	if len(p.rows) == 0 {
 		body = append(body, sDim.Render(p.empty))
@@ -254,17 +251,15 @@ func (m *model) tabbedView() string {
 // has room for each with a row, then, in the room they leave, the other panels with a tab in
 // the bar's order, each in full or, the last one, with a few rows at least. Any other panel is
 // drawn alone, in a box all the same; nil for the More menu, whose entries are cards.
-func (m *model) stacked(ps []panel, p panel) []panel {
-	var band []panel
+func (m *model) stacked(ps panelList, p panel) []panel {
+	var band panelList
 	for _, k := range tabbedKeys {
-		for _, q := range ps {
-			if q.key == k {
-				band = append(band, q)
-			}
+		if i := ps.index(k); i >= 0 {
+			band = append(band, ps[i])
 		}
 	}
 	room := m.h - 4 // the header, counts and tabs, the footer
-	if i := slices.IndexFunc(band, func(q panel) bool { return q.key == pFound }); 4*len(band) > room && p.key != pFound && i >= 0 {
+	if i := band.index(pFound); 4*len(band) > room && p.key != pFound && i >= 0 {
 		band = slices.Delete(band, i, i+1) // no room for the search results too: Now, Review and Next without them
 	}
 	if 4*len(band) > room { // a border, title and row each
@@ -279,7 +274,7 @@ func (m *model) stacked(ps []panel, p panel) []panel {
 			if slices.Contains(tabbedKeys, k) {
 				continue // a primary panel: stacked above, or left out for want of room
 			}
-			i := slices.IndexFunc(ps, func(q panel) bool { return q.key == k }) // there: the bar is made of ps
+			i := ps.index(k) // there: the bar is made of ps
 			if need := want(ps[i]); used+need <= room {
 				band, used = append(band, ps[i]), used+need
 				continue
@@ -291,7 +286,7 @@ func (m *model) stacked(ps []panel, p panel) []panel {
 		}
 	}
 	switch {
-	case slices.ContainsFunc(band, func(q panel) bool { return q.key == p.key }):
+	case band.has(p.key):
 		return band
 	case p.key != pMore:
 		return []panel{p} // any other panel, from a tab or the More menu: a box of its own

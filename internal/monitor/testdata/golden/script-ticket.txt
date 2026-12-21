@@ -1,7 +1,7 @@
 ### start 100x20
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -28,8 +28,8 @@ gtix plain store store                                                          
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
 ### key 3 (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -56,8 +56,8 @@ gtix plain store store                                                          
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
 ### key enter (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -84,8 +84,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key tab (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=8 sec=1 head=true secOff=0 secLine=7 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -112,8 +112,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key tab (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=0 at="ep" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -140,8 +140,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key shift+tab (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=8 sec=1 head=true secOff=0 secLine=7 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -168,8 +168,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key 2 (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=8 sec=1 head=true secOff=0 secLine=7 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -196,8 +196,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key 1 (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=0 at="ep" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -224,8 +224,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key j (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=8 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -252,8 +252,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key j (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=2 at="b" line=9 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -280,8 +280,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key j (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=2 at="b" line=9 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -308,8 +308,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key enter (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="b" off=0 sel=-1 at="b" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[{a 0 2 b 9}]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -336,8 +336,8 @@ blocks   ● c Third step
 [◀ a] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
 ### key k (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="b" off=0 sel=3 at="c" line=8 sec=0 head=false secOff=-1 secLine=0 back=false stack=[{a 0 2 b 9}]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -364,8 +364,8 @@ blocks   ● c Third step
 [◀ a] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
 ### key enter (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="c" off=0 sel=-1 at="c" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[{a 0 2 b 9} {b 0 3 c 8}]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -392,8 +392,8 @@ waits on ○ b Second step
 [◀ b] [▲] [▼] [R review] [C close] [y copy id] 1-12/12 · ↑↓: related · tab: section · enter: open
 ### key esc (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="b" off=0 sel=3 at="c" line=8 sec=0 head=false secOff=-1 secLine=0 back=false stack=[{a 0 2 b 9}]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -420,8 +420,8 @@ blocks   ● c Third step
 [◀ a] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
 ### key esc (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=2 at="b" line=9 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -448,8 +448,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
 ### key esc (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 epics=0 ready=0 review=0
-off: active=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="b" line=9 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false

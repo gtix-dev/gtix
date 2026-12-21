@@ -1,5 +1,7 @@
 package monitor
 
+import "slices"
+
 // panelID names a panel of the board: its focus, its cursor and scroll, its tab.
 type panelID string
 
@@ -59,3 +61,14 @@ var (
 	wideBottom  = []panelID{pActivity}
 	narrowOrder = []panelID{pActive, pReview, pReady, pFound, pClosed, pScopes, pBoundary, pCritical, pBlocked, pEpics, pWarnings, pActivity}
 )
+
+// panelList is the panels of a screen, each key at most once.
+type panelList []panel
+
+// index is the place of the panel k, or -1.
+func (ps panelList) index(k panelID) int {
+	return slices.IndexFunc(ps, func(q panel) bool { return q.key == k })
+}
+
+// has says the panel k is there.
+func (ps panelList) has(k panelID) bool { return ps.index(k) >= 0 }

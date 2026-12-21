@@ -67,7 +67,7 @@ func tapRow(key panelID, i int) event {
 	return event{name: fmt.Sprintf("tap %s row %d", key, i), msg: func(m *model) tea.Msg {
 		for _, r := range m.rects {
 			if r.key == key && visible(m, key, i) {
-				return mouse(r.x+3, r.y+2+i-m.off[key], tea.MouseButtonLeft)
+				return mouse(r.x+3, r.y+2+i-m.list(key).off, tea.MouseButtonLeft)
 			}
 		}
 		return nil // missed: the script fails
@@ -79,7 +79,7 @@ func visible(m *model, key panelID, i int) bool {
 	ps, _ := m.screen()
 	for _, p := range ps {
 		if p.key == key {
-			return i < len(p.rows) && i >= m.off[key] && i < m.off[key]+m.span[key]
+			return i < len(p.rows) && i >= m.list(key).off && i < m.list(key).off+m.list(key).span
 		}
 	}
 	return false
@@ -92,7 +92,7 @@ func tapMark(key panelID, i int) event {
 		for _, r := range m.rects {
 			for _, p := range ps {
 				if r.key == key && p.key == key && i < len(p.rows) && p.rows[i].kids && visible(m, key, i) {
-					return mouse(r.x+1+2*p.rows[i].depth, r.y+2+i-m.off[key], tea.MouseButtonLeft)
+					return mouse(r.x+1+2*p.rows[i].depth, r.y+2+i-m.list(key).off, tea.MouseButtonLeft)
 				}
 			}
 		}
@@ -154,10 +154,12 @@ func noView(es ...event) []event {
 // dump is the state that decides what the next event does, one field a line.
 func (m *model) dump(acts []string) string {
 	var b strings.Builder
-	keys := func(mp map[panelID]int) string {
+	keys := func(field func(*listState) int) string { // a panel absent and one at 0 are alike
 		var ks []string
-		for k, v := range mp {
-			ks = append(ks, fmt.Sprintf("%s=%d", k, v))
+		for k, l := range m.lists {
+			if v := field(l); v != 0 {
+				ks = append(ks, fmt.Sprintf("%s=%d", k, v))
+			}
 		}
 		sort.Strings(ks)
 		return strings.Join(ks, " ")
@@ -171,7 +173,8 @@ func (m *model) dump(acts []string) string {
 	sort.Strings(exp)
 	fmt.Fprintf(&b, "focus=%q layout=%d tabbed=%v help=%v insights=%v filter=%q filtering=%v scopeTyping=%v scopeFind=%q\n",
 		m.focus, m.layout, m.tabbed(), m.help, m.insights, m.filter, m.filtering, m.scopeTyping, m.o.scopeFind)
-	fmt.Fprintf(&b, "sel: %s\noff: %s\nspan: %s\n", keys(m.sel), keys(m.off), keys(m.span))
+	fmt.Fprintf(&b, "sel: %s\noff: %s\nspan: %s\n", keys(func(l *listState) int { return l.sel }),
+		keys(func(l *listState) int { return l.off }), keys(func(l *listState) int { return l.span }))
 	fmt.Fprintf(&b, "detail=%q off=%d sel=%d at=%q line=%d sec=%d head=%v secOff=%d secLine=%d back=%v stack=%v\n",
 		m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine, m.detailSec, m.detailHead, m.detailSecOff, m.detailSecLine, m.detailBack, m.stack)
 	fmt.Fprintf(&b, "insSel=%d insOff=%d expanded=%v quitting=%v pick=%v all=%v closed=%v\n",

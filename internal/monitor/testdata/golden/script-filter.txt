@@ -1,7 +1,7 @@
 ### start 140x40
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -38,8 +38,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key / (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -76,8 +76,8 @@ gtix plain store store                                                          
 filter: █  enter apply · esc clear                                                                                                          
 ### type step (cmd=false settled=false)
 focus="found" layout=0 tabbed=false help=false insights=false filter="step" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=3 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -114,8 +114,8 @@ gtix plain store store                                                          
 filter: step█  enter apply · esc clear                                                                                                      
 ### key backspace (cmd=false settled=false)
 focus="found" layout=0 tabbed=false help=false insights=false filter="ste" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=3 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -152,8 +152,8 @@ gtix plain store store                                                          
 filter: ste█  enter apply · esc clear                                                                                                       
 ### key enter (cmd=false settled=false)
 focus="found" layout=0 tabbed=false help=false insights=false filter="ste" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=3 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -190,8 +190,8 @@ gtix plain store store                                                          
 [✕ ste] [i insights] [/ filter] [s sync] [r reload] [? help] [◀ back] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C clo…
 ### key j (cmd=false settled=false)
 focus="found" layout=0 tabbed=false help=false insights=false filter="ste" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=1 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: found=1
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=3 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -228,8 +228,8 @@ gtix plain store store                                                          
 [✕ ste] [i insights] [/ filter] [s sync] [r reload] [? help] [◀ back] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C clo…
 ### key / (cmd=false settled=false)
 focus="found" layout=0 tabbed=false help=false insights=false filter="ste" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=1 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: found=1
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=3 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -266,8 +266,8 @@ gtix plain store store                                                          
 filter: ste█  enter apply · esc clear                                                                                                       
 ### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=3 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -304,8 +304,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key / (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=3 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -342,8 +342,8 @@ gtix plain store store                                                          
 filter: █  enter apply · esc clear                                                                                                          
 ### type zz (cmd=false settled=false)
 focus="found" layout=0 tabbed=false help=false insights=false filter="zz" filtering=true scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=6 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -379,8 +379,8 @@ gtix plain store store                                                          
 filter: zz█  enter apply · esc clear                                                                                                        
 ### key enter (cmd=false settled=false)
 focus="found" layout=0 tabbed=false help=false insights=false filter="zz" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=1 critical=6 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -416,8 +416,8 @@ gtix plain store store                                                          
 [✕ zz] [i insights] [/ filter] [s sync] [r reload] [? help] [◀ back] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C clos…
 ### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 found=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=6 blocked=2 critical=6 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false

@@ -1,7 +1,7 @@
 ### start 110x30
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=3 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -35,8 +35,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a …
 ### tap epics marker 0 (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: 
+off: 
 span: active=1 activity=3 blocked=2 critical=4 epics=4 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
@@ -73,8 +73,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a …
 ### wheel epics down=true (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=3 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=2 ready=0 review=0
+sel: epics=3
+off: epics=2
 span: active=1 activity=3 blocked=2 critical=4 epics=4 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
@@ -111,8 +111,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a …
 ### wheel epics down=true (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=3 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=2 ready=0 review=0
+sel: epics=3
+off: epics=2
 span: active=1 activity=3 blocked=2 critical=4 epics=4 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
@@ -149,8 +149,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a …
 ### wheel epics down=false (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=2 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: epics=2
+off: 
 span: active=1 activity=3 blocked=2 critical=4 epics=4 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
@@ -187,8 +187,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a …
 ### tap epics row 3 (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=3 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+sel: epics=3
+off: 
 span: active=1 activity=3 blocked=2 critical=4 epics=4 ready=1 review=1
 detail="b" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
@@ -225,8 +225,8 @@ blocks   ● c Third step
 [◀ back] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
 ### key esc (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=3 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=1 ready=0 review=0
+sel: epics=3
+off: epics=1
 span: active=1 activity=3 blocked=2 critical=4 epics=4 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
@@ -263,8 +263,8 @@ gtix plain store store                                                          
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a …
 ### tap epics row 4 (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 activity=0 blocked=0 critical=0 epics=4 ready=0 review=0
-off: active=0 activity=0 blocked=0 critical=0 epics=1 ready=0 review=0
+sel: epics=4
+off: epics=1
 span: active=1 activity=3 blocked=2 critical=4 epics=4 ready=1 review=1
 detail="c" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false

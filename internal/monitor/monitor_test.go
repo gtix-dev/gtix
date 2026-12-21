@@ -295,12 +295,12 @@ func TestSwipeScrollsContentAndCanBeInverted(t *testing.T) {
 			m.Update(swipe)
 			m.View()
 		}
-		down := m.off["ready"] > 0
+		down := m.list("ready").off > 0
 		if down == invert {
-			t.Errorf("invert=%v: wheel down moved the content the wrong way (off=%d)", invert, m.off["ready"])
+			t.Errorf("invert=%v: wheel down moved the content the wrong way (off=%d)", invert, m.list("ready").off)
 		}
-		if sel := m.sel["ready"]; sel < m.off["ready"] {
-			t.Errorf("invert=%v: selection %d left the viewport at %d", invert, sel, m.off["ready"])
+		if sel := m.list("ready").sel; sel < m.list("ready").off {
+			t.Errorf("invert=%v: selection %d left the viewport at %d", invert, sel, m.list("ready").off)
 		}
 	}
 }
@@ -337,31 +337,31 @@ func TestKeyboardNavigationConventions(t *testing.T) {
 		j := runeKey('j')
 		for range 15 {
 			press(j)
-			sel, off, span := m.sel["ready"], m.off["ready"], m.span["ready"]
+			sel, off, span := m.list("ready").sel, m.list("ready").off, m.list("ready").span
 			if mg := m.margin(span); sel > off+span-1-mg {
 				t.Fatalf("%dx%d: selection %d within %d of the viewport edge (off %d, span %d)", size.Width, size.Height, sel, mg, off, span)
 			}
 		}
-		before := m.sel["ready"]
+		before := m.list("ready").sel
 		press(tea.KeyMsg{Type: tea.KeyCtrlD})
-		if got := m.sel["ready"] - before; got != max(1, m.span["ready"]/2) {
-			t.Errorf("%dx%d: ctrl+d moved %d, want half a page (%d)", size.Width, size.Height, got, m.span["ready"]/2)
+		if got := m.list("ready").sel - before; got != max(1, m.list("ready").span/2) {
+			t.Errorf("%dx%d: ctrl+d moved %d, want half a page (%d)", size.Width, size.Height, got, m.list("ready").span/2)
 		}
 		press(runeKey('G'))
-		if m.sel["ready"] != 40 { // 41 ready rows: a plus the 40 fillers
-			t.Errorf("%dx%d: G selected %d", size.Width, size.Height, m.sel["ready"])
+		if m.list("ready").sel != 40 { // 41 ready rows: a plus the 40 fillers
+			t.Errorf("%dx%d: G selected %d", size.Width, size.Height, m.list("ready").sel)
 		}
 		press(runeKey('b'))
-		if m.sel["ready"] >= 40 {
-			t.Errorf("%dx%d: b must page up, selection stays at %d", size.Width, size.Height, m.sel["ready"])
+		if m.list("ready").sel >= 40 {
+			t.Errorf("%dx%d: b must page up, selection stays at %d", size.Width, size.Height, m.list("ready").sel)
 		}
 		press(runeKey('f'))
-		if m.sel["ready"] != 40 {
-			t.Errorf("%dx%d: f must page down to the end, selection %d", size.Width, size.Height, m.sel["ready"])
+		if m.list("ready").sel != 40 {
+			t.Errorf("%dx%d: f must page down to the end, selection %d", size.Width, size.Height, m.list("ready").sel)
 		}
 		press(runeKey('g'))
-		if m.sel["ready"] != 0 || m.off["ready"] != 0 {
-			t.Errorf("%dx%d: g must return to the top, sel %d off %d", size.Width, size.Height, m.sel["ready"], m.off["ready"])
+		if m.list("ready").sel != 0 || m.list("ready").off != 0 {
+			t.Errorf("%dx%d: g must return to the top, sel %d off %d", size.Width, size.Height, m.list("ready").sel, m.list("ready").off)
 		}
 		focus := m.focus
 		press(runeKey(']'))
@@ -706,7 +706,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
 	key("S")
 	for range 10 { // move the cursor to f2
-		if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].scope == "f2" {
+		if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].scope == "f2" {
 			break
 		}
 		key("j")
@@ -725,8 +725,8 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}
 	// S finds the cursor still on f2 although a row was added above it; b binds the branch to it
 	key("S")
-	if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].scope != "f2" {
-		t.Fatalf("cursor moved off the viewed scope to %q", sc.rows[m.sel["scopes"]].scope)
+	if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].scope != "f2" {
+		t.Fatalf("cursor moved off the viewed scope to %q", sc.rows[m.list("scopes").sel].scope)
 	}
 	key("/") // found by name, then b: the search is done with
 	key("f")
@@ -745,7 +745,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 		sc, _ := m.d.scopes()
 		for i, r := range sc.rows {
 			if match(r) {
-				m.sel["scopes"] = i
+				m.list("scopes").sel = i
 				key("b")
 				return
 			}
@@ -874,8 +874,8 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	if m.d.a.View.Scope != "f2" || m.o.scopeFind != "" || m.focus != "ready" {
 		t.Fatalf("enter on f2: scope %q find %q focus %q", m.d.a.View.Scope, m.o.scopeFind, m.focus)
 	}
-	if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].scope != "f2" { // S finds the cursor on it
-		t.Fatalf("after choosing from a search the cursor is on %q", sc.rows[m.sel["scopes"]].scope)
+	if sc, _ := m.d.scopes(); sc.rows[m.list("scopes").sel].scope != "f2" { // S finds the cursor on it
+		t.Fatalf("after choosing from a search the cursor is on %q", sc.rows[m.list("scopes").sel].scope)
 	}
 	// a tap ends typing the search (it stays); the [✕ filter] chip clears the ticket search,
 	// not the scope search
@@ -945,7 +945,7 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 		t.Fatalf("header: %s", header)
 	}
 	// back to the branch's view: every ticket, and the board says so
-	m.focus, m.sel["scopes"] = "scopes", 0
+	m.focus, m.list("scopes").sel = "scopes", 0
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // the first row: ↩ branch scope
 	if m.focus != "ready" || m.d.a.View.Active() || !strings.Contains(ansi.Strip(m.note), "now viewing all tickets") {
 		t.Fatalf("back to the branch: focus %q scope %q note %q", m.focus, m.d.a.View.Scope, ansi.Strip(m.note))
@@ -1539,8 +1539,8 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 		m.View()
 	}
-	if sel, off := m.sel["found"], m.off["found"]; sel != 2 || sel < off || sel >= off+m.span["found"] {
-		t.Fatalf("j j: sel %d off %d span %d", sel, off, m.span["found"])
+	if sel, off := m.list("found").sel, m.list("found").off; sel != 2 || sel < off || sel >= off+m.list("found").span {
+		t.Fatalf("j j: sel %d off %d span %d", sel, off, m.list("found").span)
 	}
 }
 
@@ -1770,8 +1770,8 @@ func TestBoardExpandsChildren(t *testing.T) {
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	key("-") // on a child: folds the parent, selects it
-	if len(epics().rows) != 1 || m.sel["epics"] != 0 {
-		t.Fatalf("- on a child: %d rows, sel %d", len(epics().rows), m.sel["epics"])
+	if len(epics().rows) != 1 || m.list("epics").sel != 0 {
+		t.Fatalf("- on a child: %d rows, sel %d", len(epics().rows), m.list("epics").sel)
 	}
 	key("-") // nothing to fold
 	m.focus = "ready"
@@ -1956,7 +1956,7 @@ func TestTreeEdges(t *testing.T) {
 		t.Fatal("a hint without related tickets")
 	}
 	m.back()
-	m.focus, m.sel["epics"] = "epics", 99
+	m.focus, m.list("epics").sel = "epics", 99
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
 	if len(m.o.expanded) != 0 {
 		t.Fatalf("+ without a row expanded %v", m.o.expanded)
@@ -1977,30 +1977,30 @@ func TestRowKeysCrossPanels(t *testing.T) {
 	rows := func(n int) []row { return make([]row, n) }
 	ps := []panel{{key: "p1", rows: rows(2)}, {key: "empty"}, {key: "more", rows: rows(3)}, {key: "p2", rows: rows(3)}}
 	order := []int{0, 1, 2, 3}
-	m.sel = map[panelID]int{"p1": 0}
+	m.lists = map[panelID]*listState{}
 	if m.crossKey(ps, order, 0, "j") || m.crossKey(ps, order, 0, "x") {
 		t.Fatal("j inside a panel, or another key, crossed")
 	}
-	m.sel["p1"] = 1
+	m.list("p1").sel = 1
 	if !m.crossKey(ps, order, 0, "j") || m.focus != "empty" {
 		t.Fatalf("j past the last row: %q", m.focus)
 	}
 	if !m.crossKey(ps, order, 1, "down") || m.focus != "empty" {
 		t.Fatalf("down into the More menu: %q", m.focus)
 	}
-	m.focus, m.sel["p2"] = "p2", 0
+	m.focus, m.list("p2").sel = "p2", 0
 	if !m.crossKey(ps, order, 3, "k") || m.focus != "p2" {
 		t.Fatalf("k back into the More menu: %q", m.focus)
 	}
 	m.focus = "empty"
-	if !m.crossKey(ps, order, 1, "up") || m.focus != "p1" || m.sel["p1"] != 1 {
-		t.Fatalf("up from an empty panel: %q sel %d", m.focus, m.sel["p1"])
+	if !m.crossKey(ps, order, 1, "up") || m.focus != "p1" || m.list("p1").sel != 1 {
+		t.Fatalf("up from an empty panel: %q sel %d", m.focus, m.list("p1").sel)
 	}
-	m.sel["p1"] = 0
+	m.list("p1").sel = 0
 	if !m.crossKey(ps, order, 0, "k") || m.focus != "p1" {
 		t.Fatalf("k at the first panel left it: %q", m.focus)
 	}
-	m.sel["p2"] = 2
+	m.list("p2").sel = 2
 	m.focus = "p2"
 	if !m.crossKey(ps, order, 3, "j") || m.focus != "p2" {
 		t.Fatalf("j at the last panel left it: %q", m.focus)
@@ -2216,7 +2216,7 @@ func TestSecondaryTabsAreBoardPanels(t *testing.T) {
 		t.Fatalf("no panel in the More menu to try: %v", bar.keys)
 	}
 	m.focusPanel(only)
-	m.sel[only] = 1 << 20
+	m.list(only).sel = 1 << 20
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 	if m.focus != only {
 		t.Fatalf("j past the last row of %s (More menu) moved to %s", only, m.focus)
@@ -2349,10 +2349,10 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 	if len(rp.rows) < 2 || slices.ContainsFunc(rp.rows, func(r row) bool { return r.kids }) {
 		t.Fatalf("Ready for the no-op: %d rows", len(rp.rows))
 	}
-	m.sel["ready"] = 1
+	m.list("ready").sel = 1
 	m.fold(rp, foldAll)
-	if len(m.o.expanded) != 0 || m.sel["ready"] != 1 {
-		t.Fatalf("* without children: %v, cursor %d", m.o.expanded, m.sel["ready"])
+	if len(m.o.expanded) != 0 || m.list("ready").sel != 1 {
+		t.Fatalf("* without children: %v, cursor %d", m.o.expanded, m.list("ready").sel)
 	}
 	// a search filters the children
 	m.o.expanded["ep"] = true
@@ -2668,14 +2668,14 @@ func TestReviewRoundThree(t *testing.T) {
 		ps, _ := m.screen()
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "epics" })]
 	}
-	m.sel["epics"] = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2" })
+	m.list("epics").sel = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2" })
 	m.fold(ep(), foldAll)
-	if r := ep().rows[m.sel["epics"]]; r.id != "e2" {
+	if r := ep().rows[m.list("epics").sel]; r.id != "e2" {
 		t.Fatalf("* moved the cursor to %s", r.id)
 	}
-	m.sel["epics"] = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2a" })
+	m.list("epics").sel = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2a" })
 	m.fold(ep(), foldAll) // folded away: its parent's row
-	if r := ep().rows[m.sel["epics"]]; r.id != "e2" {
+	if r := ep().rows[m.list("epics").sel]; r.id != "e2" {
 		t.Fatalf("* folding: the cursor is on %s", r.id)
 	}
 
@@ -2693,12 +2693,12 @@ func TestReviewRoundThree(t *testing.T) {
 	if len(rows) < 2 || rows[len(rows)-1].id != "zz" {
 		t.Fatalf("Ready: %d rows", len(rows))
 	}
-	m.sel["ready"] = len(rows) - 1
+	m.list("ready").sel = len(rows) - 1
 	put(&ticket.Ticket{ID: "zz", Title: "Last of Ready", Status: ticket.Closed, Priority: 4})
 	m.reload()
 	m.View()
-	if m.sel["ready"] != len(rows)-2 {
-		t.Fatalf("after its last row went: cursor %d of %d", m.sel["ready"], len(rows)-1)
+	if m.list("ready").sel != len(rows)-2 {
+		t.Fatalf("after its last row went: cursor %d of %d", m.list("ready").sel, len(rows)-1)
 	}
 
 	// a reload that moves the selected related ticket's line: scrolled to it
@@ -2778,9 +2778,9 @@ func TestReviewRoundFour(t *testing.T) {
 	if h < 0 || !slices.ContainsFunc(rows[:h], func(r row) bool { return r.kids }) {
 		t.Fatalf("Critical: no header below a row with children: %d", h)
 	}
-	m.sel["critical"] = h
+	m.list("critical").sel = h
 	m.fold(crit(), foldAll)
-	if r := crit().rows[m.sel["critical"]]; !strings.Contains(ansi.Strip(r.lead), "most unblocking") {
+	if r := crit().rows[m.list("critical").sel]; !strings.Contains(ansi.Strip(r.lead), "most unblocking") {
 		t.Fatalf("* moved the cursor off the header to %q", r.id)
 	}
 	// the second copy of a ticket that is on the path and among the most unblocking
@@ -2795,9 +2795,9 @@ func TestReviewRoundFour(t *testing.T) {
 	if second < 0 {
 		t.Fatal("no ticket listed twice in Critical")
 	}
-	m.sel["critical"] = second
+	m.list("critical").sel = second
 	m.fold(crit(), foldAll)
-	if got := m.sel["critical"]; crit().rows[got].id != rows[second].id || slices.IndexFunc(crit().rows, func(q row) bool { return q.id == rows[second].id }) == got {
+	if got := m.list("critical").sel; crit().rows[got].id != rows[second].id || slices.IndexFunc(crit().rows, func(q row) bool { return q.id == rows[second].id }) == got {
 		t.Fatalf("* moved the cursor from the second copy of %s to row %d", rows[second].id, got)
 	}
 	// bk in Blocked on its own, and under b once b opens above it: the cursor stays on its own row
@@ -2812,9 +2812,9 @@ func TestReviewRoundFour(t *testing.T) {
 	if own < 0 || slices.IndexFunc(bl().rows, func(r row) bool { return r.id == "b" }) > own {
 		t.Fatalf("Blocked: bk at %d, not below b", own)
 	}
-	m.sel["blocked"] = own
+	m.list("blocked").sel = own
 	m.fold(bl(), foldAll)
-	if r := bl().rows[m.sel["blocked"]]; r.id != "bk" || r.under != "" {
+	if r := bl().rows[m.list("blocked").sel]; r.id != "bk" || r.under != "" {
 		t.Fatalf("* moved the cursor to %s under %q", r.id, r.under)
 	}
 }
@@ -2857,9 +2857,9 @@ func TestReviewRoundFive(t *testing.T) {
 	if y < 0 || w < 0 || w > y || rows[y].under != "X" || rows[y].depth != 1 {
 		t.Fatalf("Epics: W at %d, Y at %d", w, y)
 	}
-	m.sel["epics"] = y
+	m.list("epics").sel = y
 	m.fold(ep(), foldAll) // opens W above, with X and Y under it
-	if got := pathOf(ep().rows, m.sel["epics"]); strings.Join(got, "/") != "X/Y" {
+	if got := pathOf(ep().rows, m.list("epics").sel); strings.Join(got, "/") != "X/Y" {
 		t.Fatalf("* moved the cursor to %v", got)
 	}
 }
@@ -2884,8 +2884,8 @@ func TestReviewRoundSix(t *testing.T) {
 	if len(m.rects) != 3 || m.rects[0].h != 4 {
 		t.Fatalf("stacked %v", m.rects)
 	}
-	if m.span["active"] != 1 || !strings.Contains(v, "Third step") {
-		t.Fatalf("a 4-line panel: span %d\n%s", m.span["active"], v)
+	if m.list("active").span != 1 || !strings.Contains(v, "Third step") {
+		t.Fatalf("a 4-line panel: span %d\n%s", m.list("active").span, v)
 	}
 
 	// an action's question stays in sight over a load error
@@ -3067,7 +3067,7 @@ func TestReviewRoundNine(t *testing.T) {
 	if i < 0 {
 		t.Fatal("no Activity row for c")
 	}
-	m.sel["activity"] = i
+	m.list("activity").sel = i
 	m.fold(act, foldClose)
 	if !m.o.expanded["c"] {
 		t.Fatal("- in Activity folded c's tree")
@@ -3143,7 +3143,7 @@ func TestReviewRoundEleven(t *testing.T) {
 				k := slices.IndexFunc(q.rows, func(x row) bool { return x.id == r.id })
 				if q.key != p.key && k >= 0 && k < len(q.rows)-1 && id == "" {
 					a, b, id = p, q, r.id
-					m.sel[b.key] = len(q.rows) - 1
+					m.list(b.key).sel = len(q.rows) - 1
 				}
 			}
 		}
@@ -3151,15 +3151,15 @@ func TestReviewRoundEleven(t *testing.T) {
 	if id == "" {
 		t.Fatal("no parent in two panels")
 	}
-	was := b.rows[m.sel[b.key]].id
-	m.sel[a.key] = slices.IndexFunc(a.rows, func(x row) bool { return x.id == id })
+	was := b.rows[m.list(b.key).sel].id
+	m.list(a.key).sel = slices.IndexFunc(a.rows, func(x row) bool { return x.id == id })
 	m.fold(a, foldOpen)
 	ps, _ = m.screen()
 	q := ps[slices.IndexFunc(ps, func(x panel) bool { return x.key == b.key })]
 	if len(q.rows) == len(b.rows) {
 		t.Fatalf("%s did not open %s in %s", a.key, id, b.key)
 	}
-	if got := q.rows[m.sel[b.key]].id; got != was {
+	if got := q.rows[m.list(b.key).sel].id; got != was {
 		t.Fatalf("+ on %s in %s moved %s's cursor from %s to %s", id, a.key, b.key, was, got)
 	}
 
@@ -3178,8 +3178,8 @@ func TestReviewRoundEleven(t *testing.T) {
 		}
 		hidden := m.hits[slices.IndexFunc(m.hits, func(h hit) bool { return h.more })].idx
 		m.Update(tea.MouseMsg{X: 1, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-		if m.sel["more"] != hidden {
-			t.Fatalf("%dx8: the tap on +N more selected %d, not the hidden entry %d", w, m.sel["more"], hidden)
+		if m.list("more").sel != hidden {
+			t.Fatalf("%dx8: the tap on +N more selected %d, not the hidden entry %d", w, m.list("more").sel, hidden)
 		}
 		if m.focus != "more" || m.detail != "" {
 			t.Fatalf("%dx8: the tap on +N more opened %q %q", w, m.focus, m.detail)
@@ -3261,11 +3261,11 @@ func TestReviewRoundThirteen(t *testing.T) {
 		t.Fatal("no panel lists a parent twice")
 	}
 	id := p.rows[second].id
-	m.sel[p.key] = second
+	m.list(p.key).sel = second
 	m.fold(p, foldOpen)
 	ps, _ = m.screen()
 	q := ps[slices.IndexFunc(ps, func(x panel) bool { return x.key == p.key })]
-	if j := m.sel[p.key]; j == second || q.rows[j].id != id || placeOf(q.rows, j).nth[0] != 1 {
+	if j := m.list(p.key).sel; j == second || q.rows[j].id != id || placeOf(q.rows, j).nth[0] != 1 {
 		t.Fatalf("+ on the second %s in %s: the cursor is on row %d (%q)", id, p.key, j, q.rows[j].id)
 	}
 
@@ -3292,12 +3292,12 @@ func TestReviewRoundFourteen(t *testing.T) {
 			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 			m.focusPanel("more")
 			for _, sel := range []int{0, 1, 2} {
-				m.sel["more"], m.off["more"] = sel, 0
+				m.list("more").sel, m.list("more").off = sel, 0
 				v := ansi.Strip(m.View())
 				ps, _ := m.screen()
 				n := len(ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "more" })].rows)
-				if m.off["more"]+m.span["more"] < n && !strings.Contains(v, "… +") {
-					t.Fatalf("%dx%d: %d of %d entries shown and no +N more:\n%s", w, h, m.span["more"], n, v)
+				if m.list("more").off+m.list("more").span < n && !strings.Contains(v, "… +") {
+					t.Fatalf("%dx%d: %d of %d entries shown and no +N more:\n%s", w, h, m.list("more").span, n, v)
 				}
 			}
 		}

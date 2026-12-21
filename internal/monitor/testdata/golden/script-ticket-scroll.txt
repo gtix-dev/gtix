@@ -1,7 +1,7 @@
 ### start 60x10
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0
-off: active=0
+sel: 
+off: 
 span: active=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -18,8 +18,8 @@ gtix plain store store                                 12:33
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
 ### key 3 (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -36,8 +36,8 @@ gtix plain store store                                 12:33
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
 ### key enter (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -54,8 +54,8 @@ created 2026-03-14 · updated 3h ago
 [◀ back] [▲] [▼] [C close] [y copy id] 1-9/11 · ↑↓: related…
 ### key pgdown (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=2 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -72,8 +72,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 3-11/11 · ↑↓: relate…
 ### key tab (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=2 sel=1 at="ep" line=9 sec=1 head=true secOff=2 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -90,8 +90,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 3-11/11 · ↑↓: relate…
 ### key space (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=2 sel=1 at="ep" line=9 sec=1 head=false secOff=-1 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -108,8 +108,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 3-11/11 · ↑↓: relate…
 ### key j (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=2 sel=2 at="b" line=10 sec=1 head=false secOff=-1 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -126,8 +126,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 3-11/11 · ↑↓: relate…
 ### wheel  down=true (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=2 sel=2 at="b" line=10 sec=1 head=false secOff=-1 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -144,8 +144,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 3-11/11 · ↑↓: relate…
 ### wheel  down=true (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=2 sel=2 at="b" line=10 sec=1 head=false secOff=-1 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -162,8 +162,8 @@ blocks   ○ b Second step
 [◀ back] [▲] [▼] [C close] [y copy id] 3-11/11 · ↑↓: relate…
 ### wheel  down=false (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=0 sel=-1 at="b" line=-1 sec=1 head=false secOff=-1 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -180,8 +180,8 @@ created 2026-03-14 · updated 3h ago
 [◀ back] [▲] [▼] [C close] [y copy id] 1-9/11 · ↑↓: related…
 ### key y (cmd=true settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="a" off=0 sel=-1 at="b" line=-1 sec=1 head=false secOff=-1 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
@@ -198,8 +198,8 @@ created 2026-03-14 · updated 3h ago
 [◀ back] [▲] [▼] [C close] [y copy id] copied the id of a
 ### key esc (cmd=false settled=false)
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: active=0 ready=0
-off: active=0 ready=0
+sel: 
+off: 
 span: active=3 ready=3
 detail="" off=0 sel=-1 at="b" line=-1 sec=0 head=false secOff=-1 secLine=8 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
