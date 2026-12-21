@@ -34,6 +34,7 @@ shown with their scope (◇name). -A/--all shows every ticket, unscoped ones inc
 
   gtix scope              the scope in effect, and the scopes of the plan
   gtix scope <name>       bind the current branch
+  gtix scope -            bind it to the unscoped tickets
   gtix scope --clear      bind it to no scope: everything is shown, nothing inherited
   gtix update <id> --set-scope <name>   move a ticket`,
 		Args: cobra.MaximumNArgs(1),
@@ -42,6 +43,9 @@ shown with their scope (◇name). -A/--all shows every ticket, unscoped ones inc
 			case clear:
 				return bindScope("")
 			case len(args) == 1:
+				if args[0] == ticket.NoScope { // the unscoped tickets
+					return bindScope(args[0])
+				}
 				if err := ticket.ValidateScope(args[0]); err != nil {
 					return err
 				}
@@ -78,7 +82,7 @@ func bindScope(name string) error {
 			used = "new scope: no tickets use it yet"
 			var names []string
 			for _, sc := range ticket.Scopes(sn.Tickets) {
-				if sc.Name == name {
+				if sameScope(sc.Name, name) {
 					used = fmt.Sprintf("%d open of %d tickets", sc.Open, sc.Total)
 				}
 				if sc.Name != "" {
@@ -90,8 +94,14 @@ func bindScope(name string) error {
 			}
 		}
 	}
-	fmt.Printf("%s: scope %s · %s\n", info.Branch, name, used)
+	fmt.Printf("%s: scope %s · %s\n", info.Branch, ticket.ScopeTitle(name), used)
 	return nil
+}
+
+// sameScope says a plan's scope name (where "" holds the unscoped tickets) is the scope name
+// of a binding or a view (where they are "-").
+func sameScope(plan, name string) bool {
+	return plan == name || plan == "" && name == ticket.NoScope
 }
 
 // showScope says which scope is in effect and lists the scopes of the plan.
@@ -120,14 +130,14 @@ func showScope() error {
 	case info.Name == "":
 		fmt.Printf("no scope (%s): every ticket is shown\n", describe(info))
 	default:
-		fmt.Printf("scope %s (%s)\n", info.Name, describe(info))
+		fmt.Printf("scope %s (%s)\n", ticket.ScopeTitle(info.Name), describe(info))
 	}
 	if len(scopes) > 0 {
 		fmt.Println()
 	}
 	for _, sc := range scopes {
 		mark := "  "
-		if sc.Name == info.Name && sc.Name != "" {
+		if info.Name != "" && sameScope(sc.Name, info.Name) {
 			mark = "▶ "
 		}
 		name := sc.Name

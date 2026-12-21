@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,15 +17,21 @@ import (
 // sight; the others, and the primary ones on a screen too short for three, show one at a
 // time at full height, rows as cards.
 
-// compactHeader is the summary in two short lines.
+// compactHeader is the summary in two lines: as much of the full one as the width takes,
+// down to the short form on a phone.
 func (d *data) compactHeader(width int) string {
-	sync := d.syncState(true)
-	line1 := sTitle.Render("gtix") + " " + sync
+	short := sTitle.Render("gtix") + " " + d.syncState(true)
 	if sc := d.scopeLabel(true); sc != "" {
-		line1 = sTitle.Render("gtix") + " " + sc + " " + sync
+		short = sTitle.Render("gtix") + " " + sc + " " + d.syncState(true)
 	}
+	medium := sTitle.Render("gtix")
+	if sc := d.scopeLabel(false); sc != "" {
+		medium += " " + sc
+	}
+	medium += "  " + d.syncState(false)
+	line1 := firstFit(width-6, d.fullTitle(), medium, short) // room for the clock
 	line1 = withClock(line1, sDim.Render(d.now.Local().Format("15:04")), width)
-	return trunc(line1, width) + "\n" + trunc(d.countsLine(true), width)
+	return trunc(line1, width) + "\n" + trunc(d.countsLine(width), width)
 }
 
 // card renders a row as lines of the given width: lead and suffix, then the wrapped title.
@@ -53,14 +60,27 @@ func card(r row, width, titleLines int, selected bool) []string {
 	return lines
 }
 
+// tabNames are the tabs' full names, for a screen wide enough for all of them.
+var tabNames = map[string]string{"active": "In progress", "review": "In review", "ready": "Ready · next"}
+
+// barWidth is the width of labels drawn as buttons: "[label] " each.
+func barWidth(labels []string) int {
+	w := 0
+	for _, l := range labels {
+		w += lipgloss.Width(l) + 3
+	}
+	return w - 1
+}
+
 func (m *model) tabbedView() string {
 	ps, order := m.screen()
 	p := ps[order[m.focusIndex(ps, order)]]
 	w := m.w
 	head := m.d.compactHeader(w)
 
-	// Tab bar: primary panels, then More (or the secondary panel being shown).
-	var labels, panels []string
+	// Tab bar: primary panels, then More (or the secondary panel being shown); with their
+	// full names when the whole bar fits.
+	var labels, long, panels []string
 	active := -1
 	for _, k := range tabbedKeys {
 		for _, q := range ps {
@@ -69,22 +89,26 @@ func (m *model) tabbedView() string {
 					active = len(labels)
 				}
 				labels = append(labels, fmt.Sprintf("%s %d", q.short, q.n))
+				long = append(long, fmt.Sprintf("%s %d", cmp.Or(tabNames[q.key], q.short), q.n))
 				panels = append(panels, q.key)
 			}
 		}
 	}
-	more := "More ▾"
+	more, moreLong := "More ▾", "More panels ▾"
 	if !slices.Contains(tabbedKeys, p.key) && p.key != "more" {
-		more = p.short + " ▾"
+		more, moreLong = p.short+" ▾", p.short+" ▾"
 	}
 	if slices.ContainsFunc(ps, func(q panel) bool { return q.key == "warnings" }) {
-		more = sBad.Render("!") + more
+		more, moreLong = sBad.Render("!")+more, sBad.Render("! ")+moreLong
 	}
 	if !slices.Contains(tabbedKeys, p.key) {
 		active = len(labels)
 	}
-	labels = append(labels, more)
+	labels, long = append(labels, more), append(long, moreLong)
 	panels = append(panels, "more")
+	if barWidth(long) <= w {
+		labels = long
+	}
 	tabs := m.tabBar(2, labels, panels, active)
 	if band := m.stacked(ps, p); band != nil {
 		return m.stackedView(head, tabs, band)
@@ -196,13 +220,21 @@ func (m *model) compactFooter(y int) string {
 	if m.err != nil {
 		return trunc(sBad.Render(m.err.Error()), m.w)
 	}
+	if m.scopeTyping {
+		return m.scopeFindLine()
+	}
 	if m.filtering {
 		return sTitle.Render("find: ") + m.filter + "█" + sDim.Render("  enter ok · esc clear")
 	}
-	labels, keys := screenButtons(true, "i stats", "q")
+	// on a panel from the More menu, and on the menu, the last button goes back
+	last := "quit"
+	if !slices.Contains(tabbedKeys, m.focus) {
+		last = "back"
+	}
+	labels, keys := m.screenButtons(true, "i stats", last)
 	if m.filter != "" {
 		labels = append([]string{"✕ " + m.filter}, labels...)
-		keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, keys...)
+		keys = append([]tea.KeyMsg{clearFilterKey}, keys...)
 	}
 	return m.buttonBar(y, labels, keys, m.tail("tap: open · swipe: scroll"))
 }

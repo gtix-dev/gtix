@@ -16,7 +16,7 @@ and the agent integration have pages of their own (see the [README](../README.md
 | Agents    | `context` (your work, its last handoff, what to review, what is next; `--check-handoff` exits 1 when one is due), `agents` (print the instructions for AGENTS.md / CLAUDE.md), `agents --write` (into AGENTS.md and CLAUDE.md, between markers), `mcp` (an MCP server over stdio) |
 | Queries   | `search <words>` (any status and scope; description and log too), `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
 | Upkeep    | `check`: what wants fixing, with the commands that fix it; exit 1 when it found something |
-| Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
+| Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope -` (bind it to the unscoped tickets), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
 
 More: [Scopes](scopes.md), [Monitor](monitor.md), [Sync and status](sync.md),

@@ -16,18 +16,26 @@ plain snapshot, `gtix mon --sync 1m` also pulls and pushes.
 tab / shift+tab, ← / → (h / l), [ / ]   panels (tabs)    1..9   jump to a panel
 j / k, ↑ / ↓                 one row              g / G           first / last
 ctrl+d / ctrl+u (d / u)      half page            pgdn / pgup, f / b, space   page
-enter                        open                 esc             back / clear filter
-/                            search               s  sync   r  reload   v  layout   ?  help   q  quit
+enter                        open                 esc ⌫ q         one step back / clear filter
+/                            search               s  sync   r  reload   v  layout   ?  help
                              (a Found panel lists every match, any status or scope, and every
                              panel is filtered; words all match: text, @person, #label, type:bug, p1)
+esc ⌫ q twice on the board   quit: on every other screen they go back, step by step (help,
+                             ticket, Insights, More panel, More menu, search); on the board the
+                             first says "again to quit" (and warns about uncommitted changes),
+                             any other key cancels it. ctrl+c quits at once
 i                            Insights page (charts and forecast), moved around with the same keys:
-                             its boxes are the panels, their items the rows; esc or q back
+                             its boxes are the panels, their items the rows; esc ⌫ q or i back
 c                            recently closed tickets
 a / x / R                    approve / reject (asks why) / submit for review the selected ticket
 C / O / e                    close (asks why) / reopen / edit it;  y / Y  copy its id / it as markdown
 n                            new ticket (under the selected epic), opened to edit with e
 A                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
-S                            Scopes panel: enter views a scope, b binds the branch to it
+S                            Scopes panel: enter (or a tap) views a scope for this session, b makes
+                             it the default of the checked-out branch (as gtix scope <name>; on
+                             All tickets it clears the default, as gtix scope --clear),
+                             / finds a scope: the list narrows as you type its name;
+                             either goes back to the board, on Next; S again returns to the scope
 ```
 
 Approve, submit for review and reopen act at once; reject and close ask for the reason in
@@ -59,7 +67,7 @@ exactly one such screen.
 
 | Panel         | Shows |
 |---------------|-------|
-| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority, then how many tickets finishing it unblocks, then age |
+| Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority (raised to that of the work waiting on it), work of an epic in progress, an earlier milestone label (`m1`, `x-m2`), how many tickets finishing it unblocks, then age; put-off work ("later" labels such as `deferred`, `optional`, `*-later`) and work whose parent is closed come last |
 | In progress   | assignee, branch, time since the last activity; idle longer than `--stale` (72h) is warned |
 | In review     | tickets waiting for a reviewer |
 | Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
@@ -70,7 +78,7 @@ exactly one such screen.
 | Boundary      | in a scope: other scopes' tickets we wait on, and theirs waiting on ours |
 | Scopes        | every scope with progress, counts, cross-scope dependencies and bound branches; switch or bind from here |
 
-The header shows the scope: `◇ feature1 · 42 of 635 · a: all`, or a hint when the branch
+The header shows the scope: `◇ feature1 · 42 of 635 · A: all`, or a hint when the branch
 is not bound.
 
 ## Insights

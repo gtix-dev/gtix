@@ -24,6 +24,7 @@ gtix next                           # "branch rr.master.feature1-parser joins sc
   `git worktree add -b`) and is bound on first use, so it keeps the scope after the reflog
   expires. When the parent cannot be told (`git branch x` while worktrees on different
   branches share that commit), the branch stays unbound: run `gtix scope <name>` in it.
+  `gtix scope -` binds a branch to the unscoped tickets (those of no feature yet).
   `gtix scope --clear` binds a branch to no scope, which also stops inheritance; an
   unbound branch with no scoped parent (like `main`) shows every ticket.
 - **In a scope** `list`, `ready`, `next`, `blocked`, `critical-path`, `query`, `mon` and the
@@ -39,7 +40,7 @@ gtix next                           # "branch rr.master.feature1-parser joins sc
   touching the binding (`--scope -` selects the unscoped tickets);
   `gtix update <id> --set-scope <name>` moves a ticket.
 - **The Scopes panel** of the monitor (`S`, or More ▾ → Scopes) lists every scope like
-  lazygit lists branches: progress, ○●◎✓ counts, ready ▶ and blocked ⟵ tickets, how many of
+  lazygit lists branches: progress, ○●◎✓ counts, how many tickets are ready and blocked, how many of
   its tickets block us or wait on us, and the local branches bound to it. `enter` (or a tap)
   views a scope for this session without touching any binding — the header then says
   `viewing, branch ◇feature1` and `↩ branch scope` goes back; `b` binds the checked-out branch

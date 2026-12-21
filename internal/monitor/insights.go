@@ -644,7 +644,7 @@ func (m *model) insightsView() string {
 		}
 	}
 	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.insOff))
-	labels, keys := screenButtons(m.tabbed(), "◀ board", "q back")
+	labels, keys := m.screenButtons(m.tabbed(), "◀ board", "")
 	hint := fmt.Sprintf("insights %d-%d/%d · %s · enter/tap: a ticket opens, a person, type or label filters",
 		m.insOff+1, end, len(lines), navHint("box", "item"))
 	if m.tabbed() {

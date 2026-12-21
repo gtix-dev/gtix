@@ -213,8 +213,8 @@ func TestMonitorNeverPromptsOnItsTerminal(t *testing.T) {
 	tm.send("j") // closes the popup
 	time.Sleep(300 * time.Millisecond)
 	tm.send("?")
-	tm.wait(mark, "Press any key to close", 5*time.Second)
-	tm.send("q") // closes the help
+	tm.wait(mark, "Selected ticket", 5*time.Second)
+	tm.send("j") // closes the help
 
 	sh(t, dir, "git", "config", "commit.gpgsign", "false") // now only ssh to origin needs a passphrase
 	mark = len(tm.screen())
@@ -225,6 +225,8 @@ func TestMonitorNeverPromptsOnItsTerminal(t *testing.T) {
 	tm.wait(mark, "fake: no", time.Second)
 
 	tm.send("j")
+	time.Sleep(300 * time.Millisecond)
+	tm.send("q") // q q quits
 	time.Sleep(300 * time.Millisecond)
 	tm.send("q")
 	select {

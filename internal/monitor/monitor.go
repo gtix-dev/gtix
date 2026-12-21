@@ -40,6 +40,8 @@ type Options struct {
 
 	closed bool    // the recently closed panel is shown ("c")
 	pick   *string // scope chosen in the scopes panel for this session; nil follows the branch
+	// scopeFind narrows the scopes panel to the scopes whose name contains it ("/" there)
+	scopeFind string
 }
 
 func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error) {
@@ -51,16 +53,17 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 	last := sn.LastActivity()
 	v, how := ticket.View{All: o.All}, ""
 	var bound map[string][]string
+	branch := ""
 	if o.Scope != nil {
 		v.Scope, how = o.Scope()
-		bound = coderepo.ScopeBranches()
+		bound, branch = coderepo.ScopeBranches(), coderepo.Branch()
 	}
 	branchScope := v.Scope
 	if o.pick != nil {
 		v.Scope, how = *o.pick, "picked"
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{showClosed: o.closed, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound,
+	d := &data{showClosed: o.closed, scopeFind: o.scopeFind, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
 		last: last, sync: s.Status(), now: now}
 	if prev != nil {
 		d.syncedAt, d.syncMsg = prev.syncedAt, prev.syncMsg
@@ -184,15 +187,16 @@ type model struct {
 	d     *data
 	w, h  int
 
-	focus      string         // key of the focused panel
-	sel, off   map[string]int // cursor and scroll per panel key
-	filter     string
-	filtering  bool
-	help       bool
-	syncing    bool
-	syncErr    string // the error of the last sync, if it failed
-	quitWarned bool   // q said once that changes are not committed yet
-	err        error
+	focus       string         // key of the focused panel
+	sel, off    map[string]int // cursor and scroll per panel key
+	filter      string
+	filtering   bool
+	help        bool
+	syncing     bool
+	syncErr     string    // the error of the last sync, if it failed
+	quitAt      time.Time // the first q: a second one within quitWindow quits
+	scopeTyping bool      // the scope search is typed: keys edit it
+	err         error
 
 	ask    *ask   // an action waiting for confirmation in the footer
 	acting string // the action whose command runs, "" for none: no other starts meanwhile
@@ -310,7 +314,7 @@ func (m *model) screen() ([]panel, []int) {
 }
 
 var hints = map[string]string{
-	"scopes":   "every feature: progress, switch the view, bind the branch",
+	"scopes":   "every feature: progress, switch the view, the branch's default",
 	"boundary": "dependencies between this scope and others",
 	"blocked":  "tickets waiting on unresolved dependencies",
 	"critical": "longest dependency chain, and what unblocks most",
@@ -324,11 +328,18 @@ var hints = map[string]string{
 func (m *model) open(r row) {
 	switch {
 	case r.do != nil:
+		from, before := m.focus, m.noteAt
 		r.do(m)
+		if from == "scopes" { // a scope chosen: show it
+			m.findScope("") // the cursor stays on the scope chosen
+			m.backToBoard(true, before)
+		}
 	case r.open == "insights":
 		m.insights, m.insOff, m.insSel = true, 0, -1
-	case r.open == "all":
+	case r.open == "all": // from the More menu: show the board in the new view
+		before := m.noteAt
 		m.toggleAll()
+		m.backToBoard(true, before)
 	case r.open != "":
 		m.focus = r.open
 	case r.id != "" && m.d.a.ByID[r.id] != nil:
@@ -418,6 +429,24 @@ func (m *model) resetLists() {
 	m.sel, m.off = map[string]int{"scopes": sel}, map[string]int{"scopes": off}
 }
 
+// backToBoard leaves a panel opened from the More menu, or the scopes panel after choosing a
+// scope, for the board, focused on what is next; scope says to name the scope now in view,
+// after what the reload of the new view said since before (a warning is not lost).
+func (m *model) backToBoard(scope bool, before time.Time) {
+	m.focus = "ready"
+	if scope {
+		label := m.d.scopeLabel(true)
+		if label == "" {
+			label = "all tickets"
+		}
+		note := sDim.Render("now viewing ") + label + sDim.Render(" · S to switch")
+		if m.note != "" && m.noteAt.After(before) {
+			note = m.note + sDim.Render(" · ") + note
+		}
+		m.flash(note)
+	}
+}
+
 // pickScope shows a scope for this session without changing the branch binding; nil goes
 // back to the branch's scope.
 func (m *model) pickScope(name *string) {
@@ -442,18 +471,24 @@ func (m *model) cursorOnScope(key string) {
 }
 
 // bindScope binds the current code branch to a scope ("" for none), like a checkout.
-func (m *model) bindScope(name string) {
+// It reports whether it bound.
+func (m *model) bindScope(name string) bool {
 	branch := coderepo.Branch()
 	if branch == "" || branch == "HEAD" {
 		m.flash(sBad.Render("not on a branch: nothing to bind"))
-		return
+		return false
 	}
 	if err := coderepo.BindScope(branch, name); err != nil {
 		m.flash(sBad.Render(firstLine(err.Error())))
-		return
+		return false
 	}
-	m.flash(sOK.Render("⎇ " + branch + " → ◇" + ticket.ScopeTitle(name)))
+	if name == "" {
+		m.flash(sOK.Render("⎇" + branch + " has no default scope now: every ticket (gtix scope --clear)"))
+	} else {
+		m.flash(sOK.Render("◇" + ticket.ScopeTitle(name) + " is now the default on ⎇" + branch + " (gtix scope)"))
+	}
 	m.pickScope(nil)
+	return true
 }
 
 func (m *model) flash(s string) { m.note, m.noteAt = s, time.Now() }
@@ -592,7 +627,12 @@ func firstLine(s string) string { return strings.SplitN(s, "\n", 2)[0] }
 
 func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
-	if m.pop != nil && key != "ctrl+c" {
+	armed := m.quitting()
+	m.quitAt = time.Time{} // any key but a second back on the board cancels a first one
+	if key == "ctrl+c" {   // at once, whatever is open or typed
+		return tea.Quit
+	}
+	if m.pop != nil {
 		m.pop = nil
 		return nil
 	}
@@ -600,8 +640,9 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	case m.filtering:
 		m.filterKey(k)
 		return nil
-	case key == "ctrl+c":
-		return tea.Quit
+	case m.scopeTyping:
+		m.scopeFindKey(k)
+		return nil
 	case m.ask != nil:
 		return m.askKey(k)
 	case m.help:
@@ -611,14 +652,88 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		return m.detailModeKey(key)
 	case m.insights:
 		return m.insightsKey(key)
+	case isBack(key) && m.focus == "scopes" && m.o.scopeFind != "": // back: the scope search first
+		m.findScope("")
+		return nil
+	case isBack(key) && m.filter == "" && (m.focus == "ready" || !m.tabbed() || slices.Contains(tabbedKeys, m.focus)):
+		return m.quitKey(armed) // nothing left to go back from: twice quits
 	}
 	return m.boardKey(key)
+}
+
+// isBack says key goes one step back: esc, backspace and q, the same on every screen.
+func isBack(key string) bool { return key == "esc" || key == "backspace" || key == "q" }
+
+// quitWindow is how long a first back on the board waits for the second: as long as its
+// note shows.
+const quitWindow = 6 * time.Second
+
+// quitting says a first back on the board waits for the second.
+func (m *model) quitting() bool { return !m.quitAt.IsZero() && time.Since(m.quitAt) < quitWindow }
+
+// quitKey handles a back key on the board, where there is nothing to go back from: the
+// second in a row quits; the first says so, with a warning when changes are not committed.
+func (m *model) quitKey(armed bool) tea.Cmd {
+	if armed {
+		return tea.Quit
+	}
+	m.quitAt = time.Now()
+	note := sDim.Render("again to quit (q, esc or ⌫)")
+	if m.d.sync.Pending > 0 || m.d.sync.Dirty {
+		n := "changes"
+		if m.d.sync.Pending > 0 {
+			n = fmt.Sprintf("%d change(s)", m.d.sync.Pending)
+		}
+		note = sWarn.Render(n + " not committed yet: s commits them · q again quits (the next gtix command commits them)")
+	}
+	m.flash(note)
+	return nil
 }
 
 // focusPanel shows panel, leaving help, detail and filter: a tap on its tab.
 func (m *model) focusPanel(panel string) {
 	m.help, m.detail, m.filtering, m.stack = false, "", false, nil
 	m.focus = panel
+}
+
+// scopeFindLine is the footer while the scope search is typed.
+func (m *model) scopeFindLine() string {
+	return trunc(sTitle.Render("find scope: ")+m.o.scopeFind+"█"+sDim.Render("  enter ok · esc clear"), m.w)
+}
+
+// findScope narrows the scopes panel to the scopes whose name contains text, from its top;
+// cleared, the cursor stays on the scope it was on.
+func (m *model) findScope(text string) {
+	if text == m.o.scopeFind {
+		return // nothing changes: the cursor stays
+	}
+	on := ""
+	if sc, ok := m.d.scopes(); ok && m.sel["scopes"] < len(sc.rows) {
+		on = sc.rows[m.sel["scopes"]].scope
+	}
+	m.o.scopeFind, m.d.scopeFind = text, text
+	m.sel["scopes"], m.off["scopes"] = 0, 0
+	if text == "" {
+		m.cursorOnScope(on)
+	}
+}
+
+// scopeFindKey edits the scope search while it is typed: the panel follows every key; enter
+// keeps it, esc clears it.
+func (m *model) scopeFindKey(k tea.KeyMsg) {
+	switch k.Type {
+	case tea.KeyEnter:
+		m.scopeTyping = false
+	case tea.KeyEsc:
+		m.scopeTyping = false
+		m.findScope("")
+	case tea.KeyBackspace:
+		if r := []rune(m.o.scopeFind); len(r) > 0 {
+			m.findScope(string(r[:len(r)-1]))
+		}
+	case tea.KeyRunes, tea.KeySpace:
+		m.findScope(m.o.scopeFind + string(k.Runes))
+	}
 }
 
 // filterKey edits the filter while it is typed.
@@ -645,8 +760,10 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 		return cmd
 	}
 	switch {
-	case key == "q" || key == "esc" || key == "backspace" || key == "enter":
+	case isBack(key) || key == "enter":
 		m.back()
+	case key == "?":
+		m.help = true
 	default:
 		m.detailKey(key)
 	}
@@ -655,10 +772,10 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 
 // insightsKey handles a key on the insights screen. Its boxes and their items take the keys
 // of the board's panels and rows: tab, ←/→, [/] and 1..9 move between boxes, j/k and the
-// page keys between items, enter opens; esc and q go back to the board.
+// page keys between items, enter opens; i and the back keys go back to the board.
 func (m *model) insightsKey(key string) tea.Cmd {
 	switch key {
-	case "i", "esc", "q", "backspace":
+	case "i", "esc", "backspace", "q":
 		m.insights = false
 	case "A":
 		m.toggleAll()
@@ -704,15 +821,29 @@ func (m *model) insightsKey(key string) tea.Cmd {
 }
 
 // screenButtons are the footer buttons of the board and of Insights, the same on both but
-// for the other screen's (i) and the last (quit, or back to the board); a phone gets the
-// short set, with the other screen's button in the same place.
-func screenButtons(compact bool, other, quit string) ([]string, []tea.KeyMsg) {
+// for the other screen's (i) and the last: "quit" (q, tapped twice), "back" (esc) or none.
+// A phone gets the short set, with the other screen's button in the same place.
+func (m *model) screenButtons(compact bool, other, last string) ([]string, []tea.KeyMsg) {
+	labels := []string{other, "/ filter", "s sync", "r reload", "? help"}
+	keys := []tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?')}
 	if compact {
-		return []string{"/ find", "s sync", other, "? help", quit},
-			[]tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('i'), runeKey('?'), runeKey('q')}
+		labels = []string{"/ find", "s sync", other, "? help"}
+		keys = []tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('i'), runeKey('?')}
 	}
-	return []string{other, "/ filter", "s sync", "r reload", "? help", quit},
-		[]tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?'), runeKey('q')}
+	if last == "quit" && (m.filter != "" || m.focus == "scopes" && m.o.scopeFind != "") {
+		last = "back" // q would clear the search first: the button says so
+	}
+	switch {
+	case last == "back":
+		labels, keys = append(labels, "◀ back"), append(keys, tea.KeyMsg{Type: tea.KeyEsc})
+	case last == "quit" && m.quitting(): // after a first q: the note may be cut on a phone
+		labels, keys = append(labels, "q again"), append(keys, runeKey('q'))
+	case last == "quit" && compact:
+		labels, keys = append(labels, "q"), append(keys, runeKey('q'))
+	case last == "quit":
+		labels, keys = append(labels, "q quit"), append(keys, runeKey('q'))
+	}
+	return labels, keys
 }
 
 // navHint is the footer's reminder of the navigation keys, the same on both screens.
@@ -727,7 +858,10 @@ func (m *model) boardKey(key string) tea.Cmd {
 	p := ps[order[cur]]
 	if i := m.sel[p.key]; key == "b" && p.key == "scopes" { // elsewhere b pages up
 		if i < len(p.rows) && p.rows[i].bind != nil {
-			m.bindScope(*p.rows[i].bind)
+			if m.bindScope(*p.rows[i].bind) { // a failure stays in the panel, with the error
+				m.findScope("")
+				m.backToBoard(false, time.Time{}) // bindScope says what it bound
+			}
 		}
 		return nil
 	}
@@ -749,23 +883,20 @@ func (m *model) boardKey(key string) tea.Cmd {
 		}
 	case "S":
 		m.focus = "scopes"
-	case "q":
-		if (m.d.sync.Pending > 0 || m.d.sync.Dirty) && !m.quitWarned { // once: the second q quits
-			m.quitWarned = true
-			n := "changes"
-			if m.d.sync.Pending > 0 {
-				n = fmt.Sprintf("%d change(s)", m.d.sync.Pending)
-			}
-			m.flash(sWarn.Render(n + " not committed yet: s commits them · q again quits (the next gtix command commits them)"))
-			return nil
-		}
-		return tea.Quit
 	case "?":
 		m.help = true
 	case "/":
+		if m.focus == "scopes" { // in the scopes panel: find a scope by its name
+			m.scopeTyping = true
+			return nil
+		}
 		m.filtering = true
-	case "esc":
-		if m.filter == "" && m.tabbed() && !slices.Contains(tabbedKeys, m.focus) {
+	case "esc", "backspace", "q": // one step back: the search, a panel from the More menu, the menu
+		switch {
+		case m.filter != "":
+		case m.focus == "more":
+			m.focus = "ready"
+		case m.tabbed() && !slices.Contains(tabbedKeys, m.focus):
 			m.focus = "more"
 		}
 		m.filter = ""
@@ -809,65 +940,86 @@ func (m *model) focusIndex(ps []panel, order []int) int {
 	return 0
 }
 
-const helpText = `gtix monitor
+// The help pages: one per screen, with the keys that work there.
+const (
+	helpBoard = `gtix monitor · board
 
-Moving around: the same on the board and on Insights (i switches between them)
-  tab / shift+tab, ← / → (h / l), [ / ]   next / previous panel (on Insights: box)
-  1..9                                    jump to panel (box) N
-  j / k, ↑ / ↓                            one row (item) down / up
-  ctrl+d / ctrl+u (d / u)  half page      pgdn / pgup, f / b, space   page
-  g / G                    first / last   enter                       open
-  esc                      one step back: clear the filter, leave Insights or the ticket
-  q                        quit; on Insights and in a ticket: back
-  /                        search: a Found panel lists every match (any status or
-                           scope) first; the other panels are filtered too   esc  clear
-                           words: text, @person, #label, type:bug, p1 (all must match)
-  s                        sync with origin now      r         reload now
-  v                        layout: auto / tabs / dashboard   m   "More" menu (tabs)
-  i                        Insights: burn-down, throughput, forecast Gantt, flow, cycle time;
-                           enter or tap on a ticket there opens it, on a person, type or
-                           label shows the board filtered; / filters the board
-  A                        scope / all scopes (in a scope; also in the More menu)
-  c                        show / hide the recently closed tickets
+Move
+  tab ⇧tab ← → [ ]  panel
+  1..9              panel N
+  j k ↑ ↓           row
+  d u  f b  g G     half page, page, top / end
+  enter, tap        open
+  swipe, wheel      scroll
+  esc ⌫ q           back, clear the search;
+                    twice on the board: quit
 
-Actions, on the selected row or the open ticket (also buttons in the ticket view);
-they commit locally, like the commands, and reach origin with the next sync
-  a  approve (in review)       x  reject (in review, asks why)    R  submit for review
-  C  close (asks why)          O  reopen (closed)                 e  edit in $EDITOR
-  n  new ticket (asks the title; under the selected epic), then e edits it
-  y  copy the id               Y  copy the ticket as markdown (terminal clipboard)
-  enter confirms, esc cancels
-  S                        Scopes panel: enter views a scope (this session only), b binds
-                           the current branch to it, the first row goes back to the branch's
-  ?                        this help                 q         quit
-  mouse / touch            tap a row, tab, menu entry or button to open it; swipe or
-                           wheel scrolls; in a ticket, tap a related ticket to open
-                           it and [◀ …] to go back; --invert-scroll flips swiping
+View
+  /  search         i  Insights
+  S  scopes         A  scope / all scopes
+  c  closed tickets v  layout
+  m  More (tabs)    s  sync   r  reload
 
-Panels
-  Ready          open, dependencies closed; first row is the next pick
-                 (priority, raised to that of the work waiting on it; work of an
-                 epic in progress; earlier milestone label (m1, x-m2); how many
-                 tickets it unblocks; age). Put off ("later": deferred, optional,
-                 later, *-later ...) and "parent closed" work comes last
-  In progress    who works on what, on which branch, last activity
-  In review      waiting for a reviewer other than the implementer
-  Critical path  the longest chain of unresolved dependencies, first step first
-  Blocked        tickets and the unresolved tickets they wait on
-  Epics          progress of every open container ticket (all descendants)
-  Activity       newest log entries across all tickets and clones
-  Warnings       missing references, cycles, stale work, unreadable files
-  Boundary       in a scope: tickets of other scopes we wait on, and those waiting on us
-  Scopes         every scope: progress ○●◎✓, ready ▶ and blocked ⟵ tickets, dependencies
-                 with the scope in view (⟵ we wait on it, ⟶ it waits on us), bound branches
+In Scopes (S)
+  enter, tap        view it (this session)
+  b                 default for this branch
+  /                 find a scope by name
 
-Scopes: the header shows the scope of the branch (◇ name · shown of total). Tickets of
-other scopes appear only as dependencies, dimmed and tagged ◇scope.
+Selected ticket
+  a  approve        x  reject
+  R  to review      C  close
+  O  reopen         e  edit
+  n  new            y  copy id
+  Y  copy markdown`
 
-Small screens (under 110x30) show one panel at a time: tabs Now, Review, Next, and
-More for the rest. Rows become cards with the title wrapped.
+	helpInsights = `gtix monitor · Insights
 
-Underlined ids changed in the last two minutes. Press any key to close.`
+Move
+  tab ⇧tab ← → [ ]  box
+  1..9              box N
+  j k ↑ ↓           item
+  d u  f b  g G     half page, page, top / end
+  swipe, wheel      scroll
+  esc ⌫ q, i        back to the board
+
+Items
+  enter, tap        open a ticket, or filter
+                    the board by a person,
+                    type or label
+  /                 search the board
+
+View
+  A  scope / all scopes
+  s  sync           r  reload`
+
+	helpTicket = `gtix monitor · ticket
+
+Move
+  j k ↑ ↓           line
+  d u  f b  g G     half page, page, top / end
+  swipe, wheel      scroll
+  tap a ticket      open it
+  esc ⌫ q, enter    back
+
+This ticket
+  a  approve        x  reject
+  R  to review      C  close
+  O  reopen         e  edit
+  n  new (under it, if an epic)
+  y  copy id        Y  copy markdown`
+)
+
+// helpPage is the help of the screen under it.
+func (m *model) helpPage() string {
+	page := helpBoard
+	switch {
+	case m.detail != "":
+		page = helpTicket
+	case m.insights:
+		page = helpInsights
+	}
+	return strings.Replace(page, "gtix monitor", strings.TrimSpace("gtix monitor "+m.o.Version), 1)
+}
 
 func (m *model) View() string {
 	v := m.screenView()
@@ -883,7 +1035,7 @@ func (m *model) screenView() string {
 		return "loading…"
 	}
 	if m.help {
-		return strings.Replace(helpText, "gtix monitor", strings.TrimSpace("gtix monitor "+m.o.Version), 1)
+		return m.helpPage()
 	}
 	if m.detail != "" {
 		return m.detailView()
@@ -951,8 +1103,13 @@ type rect struct {
 type button struct {
 	x0, x1, y int
 	key       tea.KeyMsg
-	focus     string // a tab's panel; "" for a key
+	focus     string       // a tab's panel; "" for a key
+	do        func(*model) // instead of a key
 }
+
+// clearFilterKey marks the footer's [✕ filter] chip: it clears the ticket search itself,
+// where esc would clear whatever is nearer first (the scope search).
+var clearFilterKey = tea.KeyMsg{Type: tea.KeyNull}
 
 // trunc cuts s to w columns, ending in "…" when it cut; styles are kept.
 func trunc(s string, w int) string { return ansi.Truncate(s, w, "…") }
@@ -962,7 +1119,12 @@ func runeKey(r rune) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: [
 // buttonBar renders labels left to right on line y and records their click areas. The
 // label at index active (if any) is drawn as the selected tab.
 func (m *model) buttonBar(y int, labels []string, keys []tea.KeyMsg, tail string, active ...int) string {
-	return m.bar(y, labels, tail, active, func(i int) button { return button{key: keys[i]} })
+	return m.bar(y, labels, tail, active, func(i int) button {
+		if keys[i].Type == clearFilterKey.Type {
+			return button{do: func(m *model) { m.filter = ""; m.followFilter() }}
+		}
+		return button{key: keys[i]}
+	})
 }
 
 // tabBar renders the tabs of panels on line y, the one at index active selected.
@@ -997,14 +1159,17 @@ func (m *model) footer(y int) string {
 	if m.filtering {
 		return sTitle.Render("filter: ") + m.filter + "█" + sDim.Render("  enter apply · esc clear")
 	}
+	if m.scopeTyping {
+		return m.scopeFindLine()
+	}
 	if m.ask != nil {
 		return trunc(m.askLine(), m.w)
 	}
-	labels, keys := screenButtons(false, "i insights", "q quit")
+	labels, keys := m.screenButtons(false, "i insights", "quit")
 	tail := m.tail(navHint("panel", "row") + " · enter/tap: open · a approve x reject C close (? all keys)")
 	if m.filter != "" {
 		labels = append([]string{"✕ " + m.filter}, labels...)
-		keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, keys...)
+		keys = append([]tea.KeyMsg{clearFilterKey}, keys...)
 	}
 	if m.err != nil {
 		tail = m.err.Error()
@@ -1019,6 +1184,12 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 	if e.Action != tea.MouseActionPress {
 		return nil
 	}
+	armed := m.quitAt // a tap or swipe cancels a first back on the board, but for the q button
+	defer func() {
+		if m.quitAt.Equal(armed) {
+			m.quitAt = time.Time{}
+		}
+	}()
 	wheel := 0
 	switch e.Button {
 	case tea.MouseButtonWheelUp:
@@ -1026,6 +1197,7 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 	case tea.MouseButtonWheelDown:
 		wheel = 1
 	case tea.MouseButtonLeft:
+		m.scopeTyping = false // a tap ends typing a scope search (it stays, as after enter); a swipe scrolls its results
 	default:
 		return nil
 	}
@@ -1045,7 +1217,11 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 	if wheel == 0 {
 		for _, b := range m.buttons {
 			if e.Y == b.y && e.X >= b.x0 && e.X < b.x1 {
-				if b.focus != "" {
+				switch {
+				case b.do != nil:
+					b.do(m)
+					return nil
+				case b.focus != "":
 					m.focusPanel(b.focus)
 					return nil
 				}

@@ -426,7 +426,7 @@ func TestInsightsPageFitsAndIsReachable(t *testing.T) {
 		if m.tabbed() {
 			// on a phone it is in the More menu
 			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
-			x, y := at(t, m.View(), "Insights")
+			x, y := at(t, m.View(), "burn-down, throughput") // the menu entry, not the header's path
 			m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 		} else {
 			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
@@ -574,7 +574,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 	wide, _ := Frame(s, o, 202, 54, "")
 	plain := ansi.Strip(wide)
-	for _, want := range []string{"◇ f1 · 5 of 8 · a: all", "Boundary (2)", "we wait on (1):", "waiting on us (1):", "⟵ a◇f2", "◇f2"} {
+	for _, want := range []string{"◇ f1 · 5 of 8 · A: all", "Boundary (2)", "we wait on (1):", "waiting on us (1):", "⟵ a◇f2", "◇f2"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("dashboard lacks %q:\n%s", want, plain)
 		}
@@ -591,7 +591,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
 	x, y := at(t, m.View(), "All scopes")
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if !m.d.a.View.All || m.d.a.Total != 8 || !strings.Contains(ansi.Strip(m.View()), "◇all") {
+	if !m.d.a.View.All || m.d.a.Total != 8 || !strings.Contains(ansi.Strip(m.View()), "◇ all scopes") {
 		t.Fatalf("menu entry must show all scopes: all=%v total=%d", m.d.a.View.All, m.d.a.Total)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
@@ -672,7 +672,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"Scopes (3)", "▶ f1", "  f2", "(unscoped)", "⎇ f1-base", "blocks us 1", "waits on us 1", "◇ All tickets"} {
+	for _, want := range []string{"Scopes (3) · enter view · b default for ⎇f1-base", "▶ f1", "  f2", "(unscoped)", "⎇ f1-base", "blocks us 1", "waits on us 1", "◇ All tickets"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("scopes panel lacks %q:\n%s", want, view)
 		}
@@ -693,12 +693,55 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	if info, _ := coderepo.CurrentScope(); info.Name != "f1" {
 		t.Fatalf("viewing must not change the binding: %+v", info)
 	}
-	// the cursor stays on f2 although a row was added above it; b binds the branch to it
+	// choosing a scope goes back to the board, on what is next, and says what is in view
+	if m.focus != "ready" || !strings.Contains(view, "now viewing ◇f2 · S to switch") {
+		t.Fatalf("after choosing f2: focus %q\n%s", m.focus, view)
+	}
+	// S finds the cursor still on f2 although a row was added above it; b binds the branch to it
+	key("S")
 	if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].scope != "f2" {
 		t.Fatalf("cursor moved off the viewed scope to %q", sc.rows[m.sel["scopes"]].scope)
 	}
+	key("/") // found by name, then b: the search is done with
+	key("f")
+	key("2")
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	key("b")
-	if info, _ := coderepo.CurrentScope(); info.Name != "f2" || m.o.pick != nil || !strings.Contains(ansi.Strip(m.View()), "⎇ f1-base → ◇f2") {
+	if m.o.scopeFind != "" {
+		t.Fatalf("binding left the scope search %q", m.o.scopeFind)
+	}
+	if m.focus != "ready" {
+		t.Fatalf("after binding: focus %q", m.focus)
+	}
+	// b on a row: All tickets clears the default, (unscoped) makes the unscoped tickets it
+	bindRow := func(match func(row) bool) {
+		key("S")
+		sc, _ := m.d.scopes()
+		for i, r := range sc.rows {
+			if match(r) {
+				m.sel["scopes"] = i
+				key("b")
+				return
+			}
+		}
+		t.Fatalf("no such row in:\n%s", ansi.Strip(m.View()))
+	}
+	bindRow(func(r row) bool { return strings.Contains(ansi.Strip(r.lead), "All tickets") })
+	if info, _ := coderepo.CurrentScope(); info.Name != "" || info.How != coderepo.HowNone || !strings.Contains(m.note, "has no default scope now") {
+		t.Fatalf("b on All tickets: %+v note %q", info, m.note)
+	}
+	bindRow(func(r row) bool { return r.scope == ticket.NoScope })
+	if info, _ := coderepo.CurrentScope(); info.Name != ticket.NoScope || m.d.a.View.Scope != ticket.NoScope {
+		t.Fatalf("b on (unscoped): %+v view %q", info, m.d.a.View.Scope)
+	}
+	if sc, _ := m.d.scopes(); !slices.ContainsFunc(sc.rows, func(r row) bool {
+		return r.scope == ticket.NoScope && strings.Contains(ansi.Strip(r.title), "⎇ f1-base")
+	}) {
+		t.Fatalf("the (unscoped) row does not show the branch bound to it:\n%s", ansi.Strip(m.View()))
+	}
+	m.reload()
+	bindRow(func(r row) bool { return r.scope == "f2" }) // back to f2 for what follows
+	if info, _ := coderepo.CurrentScope(); info.Name != "f2" || m.o.pick != nil || !strings.Contains(ansi.Strip(m.View()), "◇f2 is now the default on ⎇f1-base (gtix scope)") {
 		t.Fatalf("b must bind the branch: %+v pick=%v\n%s", info, m.o.pick, ansi.Strip(m.View()))
 	}
 
@@ -711,6 +754,152 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 	if m.d.a.View.Scope != ticket.NoScope || !strings.Contains(ansi.Strip(m.View()), "◇(unscoped)") {
 		t.Fatalf("tapping (unscoped) must view the unscoped tickets:\n%s", ansi.Strip(m.View()))
+	}
+	if m.focus != "ready" || m.rects == nil {
+		t.Fatalf("tapping a scope must return to the stacked board: focus %q", m.focus)
+	}
+	// esc and backspace go one step back: from a panel of the More menu to the menu, from
+	// the menu to the board; its ◀ back button too
+	key("S")
+	if view := ansi.Strip(m.View()); !strings.Contains(view, "[◀ back]") {
+		t.Fatalf("no [◀ back] on the scopes panel:\n%s", view)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.focus != "more" {
+		t.Fatalf("esc on the scopes panel: focus %q", m.focus)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+	if m.focus != "ready" {
+		t.Fatalf("backspace on the More menu: focus %q", m.focus)
+	}
+	// esc, backspace and q all go one step back, from every screen; on the board, where
+	// there is nothing left to go back from, the second in a row quits
+	for _, back := range []tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyBackspace}, runeKey('q')} {
+		press := func() tea.Cmd { _, cmd := m.Update(back); return cmd }
+		for _, open := range []string{"S", "i", "?"} {
+			key(open)
+			if press() != nil || m.help || m.insights {
+				t.Fatalf("%s back from %s quit, or stayed: help %v insights %v", back, open, m.help, m.insights)
+			}
+		}
+		for m.focus != "ready" { // from the scopes panel: the More menu, then the board
+			if press() != nil {
+				t.Fatalf("%s quit on %q", back, m.focus)
+			}
+		}
+		if press() != nil || !strings.Contains(ansi.Strip(m.View()), "[q again]") {
+			t.Fatalf("one %s on the board quit, or the button does not say q again:\n%s", back, ansi.Strip(m.View()))
+		}
+		key("j") // any other key cancels it
+		if press() != nil {
+			t.Fatalf("%s, j, %s quit", back, back)
+		}
+		if press() == nil {
+			t.Fatalf("%s twice on the board did not quit", back)
+		}
+		m.quitAt = time.Time{}
+	}
+}
+
+// / in the scopes panel finds a scope by its name: the list narrows with every key, enter
+// keeps it, enter again views the scope; esc clears it, and / elsewhere searches tickets.
+func TestScopesPanelFindsAScopeByName(t *testing.T) {
+	s := scoped(t)
+	m := newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "bound" }})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
+	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
+	special := func(k tea.KeyType) { m.Update(tea.KeyMsg{Type: k}) }
+	rows := func() []string {
+		sc, _ := m.d.scopes()
+		var names []string
+		for _, r := range sc.rows {
+			names = append(names, r.scope)
+		}
+		return names
+	}
+	key("S")
+	key("/")
+	key("F")
+	if !m.scopeTyping || m.filtering || !strings.Contains(ansi.Strip(m.View()), "find scope: F█") {
+		t.Fatalf("/ in the scopes panel: typing %v filtering %v", m.scopeTyping, m.filtering)
+	}
+	key("2")
+	if got := rows(); len(got) != 1 || got[0] != "f2" || !strings.Contains(ansi.Strip(m.View()), "Scopes (1 of 3) · /F2") {
+		t.Fatalf("F2 lists %v:\n%s", got, ansi.Strip(m.View()))
+	}
+	key("x")
+	if len(rows()) != 0 || !strings.Contains(ansi.Strip(m.View()), "no scope name contains F2x") {
+		t.Fatalf("F2x lists %v", rows())
+	}
+	special(tea.KeyBackspace)
+	special(tea.KeyEnter) // keeps the search, the keys move again
+	if m.scopeTyping || m.o.scopeFind != "F2" {
+		t.Fatalf("enter: typing %v find %q", m.scopeTyping, m.o.scopeFind)
+	}
+	m.reload() // the search outlives a reload
+	if got := rows(); len(got) != 1 {
+		t.Fatalf("after a reload: %v", got)
+	}
+	special(tea.KeyEnter) // views f2 and clears the search
+	if m.d.a.View.Scope != "f2" || m.o.scopeFind != "" || m.focus != "ready" {
+		t.Fatalf("enter on f2: scope %q find %q focus %q", m.d.a.View.Scope, m.o.scopeFind, m.focus)
+	}
+	if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].scope != "f2" { // S finds the cursor on it
+		t.Fatalf("after choosing from a search the cursor is on %q", sc.rows[m.sel["scopes"]].scope)
+	}
+	// a tap ends typing the search (it stays); the [✕ filter] chip clears the ticket search,
+	// not the scope search
+	key("S")
+	key("/")
+	key("f")
+	m.Update(tea.MouseMsg{X: 5, Y: 10, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	if !m.scopeTyping { // a swipe scrolls the results, the typing goes on
+		t.Fatal("a swipe ended typing the scope search")
+	}
+	x, y := at(t, m.View(), "Ready")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.scopeTyping || m.o.scopeFind != "f" {
+		t.Fatalf("a tap while typing: typing %v find %q", m.scopeTyping, m.o.scopeFind)
+	}
+	m.filter = "zz"
+	m.focus = "scopes"
+	x, y = at(t, m.View(), "✕ zz")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.filter != "" || m.o.scopeFind != "f" {
+		t.Fatalf("the filter chip: filter %q scope find %q", m.filter, m.o.scopeFind)
+	}
+	m.focus = "scopes"
+	special(tea.KeyEsc)
+	m.focus = "ready"
+	// esc while typing clears it; esc after enter clears it before anything else
+	key("S")
+	key("/")
+	key("f")
+	special(tea.KeyEsc)
+	if m.scopeTyping || m.o.scopeFind != "" || m.focus != "scopes" {
+		t.Fatalf("esc while typing: typing %v find %q focus %q", m.scopeTyping, m.o.scopeFind, m.focus)
+	}
+	key("/")
+	key("f")
+	special(tea.KeyEnter)
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc}); cmd != nil || m.o.scopeFind != "" || m.quitting() {
+		t.Fatalf("esc with a scope search: find %q quitting %v", m.o.scopeFind, m.quitting())
+	}
+	// on a phone the footer is the search line too; / on another panel searches tickets
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 40})
+	key("/")
+	if !strings.Contains(ansi.Strip(m.View()), "find scope:") {
+		t.Fatalf("no search line on a phone:\n%s", ansi.Strip(m.View()))
+	}
+	special(tea.KeyEsc)
+	m.focus = "ready"
+	key("/")
+	if !m.filtering || m.scopeTyping {
+		t.Fatalf("/ on the board: filtering %v scope typing %v", m.filtering, m.scopeTyping)
 	}
 }
 
@@ -728,6 +917,12 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	header, _, _ := strings.Cut(ansi.Strip(m.View()), "\n")
 	if !strings.Contains(header, "◇ f2 · 2 of 8 · viewing, branch: all tickets") || strings.Contains(header, "(unscoped)") {
 		t.Fatalf("header: %s", header)
+	}
+	// back to the branch's view: every ticket, and the board says so
+	m.focus, m.sel["scopes"] = "scopes", 0
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // the first row: ↩ branch scope
+	if m.focus != "ready" || m.d.a.View.Active() || !strings.Contains(ansi.Strip(m.note), "now viewing all tickets") {
+		t.Fatalf("back to the branch: focus %q scope %q note %q", m.focus, m.d.a.View.Scope, ansi.Strip(m.note))
 	}
 }
 
@@ -1196,8 +1391,39 @@ func TestMonitorHelpShowsVersion(t *testing.T) {
 	m := newModel(fixture(t), Options{Interval: time.Hour, Version: "v9.9.9"})
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.help = true
-	if v := m.View(); !strings.HasPrefix(v, "gtix monitor v9.9.9\n") {
+	if v := m.View(); !strings.HasPrefix(v, "gtix monitor v9.9.9 · board\n") {
 		t.Fatalf("help page: %q", firstLine(v))
+	}
+}
+
+// ? shows the keys of the screen it is pressed on, and any key goes back to that screen.
+func TestHelpIsTheCurrentScreens(t *testing.T) {
+	s := fixture(t)
+	m := loaded(t, s, Options{}, 120, 40)
+	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
+	for _, c := range []struct {
+		open, title, has, lacks string
+	}{
+		{"", "board", "S  scopes", "a person,"},
+		{"i", "Insights", "a person,", "S  scopes"},
+		{"enter", "ticket", "This ticket", "S  scopes"},
+	} {
+		switch c.open {
+		case "enter":
+			m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		case "i":
+			key("i")
+		}
+		key("?")
+		v := ansi.Strip(m.View())
+		if !strings.HasSuffix(firstLine(v), "· "+c.title) || !strings.Contains(v, c.has) || strings.Contains(v, c.lacks) {
+			t.Fatalf("help on the %s:\n%s", c.title, v)
+		}
+		key("x") // any key closes the help, back on the same screen
+		if m.help || (c.open == "i") != m.insights || (c.open == "enter") != (m.detail != "") {
+			t.Fatalf("after the help of the %s: help %v insights %v detail %q", c.title, m.help, m.insights, m.detail)
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	}
 }
 
@@ -1289,5 +1515,191 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	}
 	if m.sel["found"] != 2 || m.off["found"] == 0 {
 		t.Fatalf("j j: sel %d off %d", m.sel["found"], m.off["found"])
+	}
+}
+
+// The keys no other test presses: ctrl+c, editing the search, Insights' scope, sync and
+// reload, c twice, the layout and a panel number on the board.
+func TestRemainingKeys(t *testing.T) {
+	s := scoped(t)
+	m := newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "bound" }})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
+	key := func(k string) tea.Cmd {
+		_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)})
+		return cmd
+	}
+	special := func(k tea.KeyType) tea.Cmd { _, cmd := m.Update(tea.KeyMsg{Type: k}); return cmd }
+
+	key("/")
+	key("a")
+	key("b")
+	special(tea.KeyBackspace)
+	if m.filter != "a" || !m.filtering {
+		t.Fatalf("backspace while searching: %q %v", m.filter, m.filtering)
+	}
+	special(tea.KeyEsc)
+	if m.filter != "" || m.filtering {
+		t.Fatalf("esc while searching: %q %v", m.filter, m.filtering)
+	}
+
+	key("i")
+	key("A")
+	if !m.o.All || !m.insights {
+		t.Fatalf("A on Insights: all %v insights %v", m.o.All, m.insights)
+	}
+	key("s") // this store has no git: nothing to sync, Insights stays
+	key("r")
+	if !m.insights {
+		t.Fatal("s or r left Insights")
+	}
+	key("i")
+	key("A")
+
+	key("c")
+	if m.focus != "closed" {
+		t.Fatalf("c: focus %q", m.focus)
+	}
+	key("c")
+	if m.focus != "ready" {
+		t.Fatalf("c twice: focus %q", m.focus)
+	}
+	before := m.layout
+	key("v")
+	if m.layout == before {
+		t.Fatal("v did not change the layout")
+	}
+	m.layout = before
+	key("r")
+	ps, order := m.screen()
+	key("2")
+	if m.focus != ps[order[1]].key {
+		t.Fatalf("2: focus %q, want %q", m.focus, ps[order[1]].key)
+	}
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC}); cmd == nil {
+		t.Fatal("ctrl+c did not quit")
+	} else if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatal("ctrl+c returned something else than quit")
+	}
+}
+
+// A tap or swipe cancels a first back on the board, as any other key does; a tap on the
+// [q again] button is the second.
+func TestTapCancelsAPendingQuit(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 45)
+	tap := func(text string) tea.Cmd {
+		x, y := at(t, m.View(), text)
+		_, cmd := m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		return cmd
+	}
+	m.Update(runeKey('q'))
+	tap("In progress")
+	if _, cmd := m.Update(runeKey('q')); cmd != nil {
+		t.Fatal("q, a tap, q quit")
+	}
+	if cmd := tap("q again"); cmd == nil {
+		t.Fatal("a tap on [q again] did not quit")
+	}
+}
+
+// Choosing a scope names the new view after what its reload said, instead of over it.
+func TestScopeNoteKeepsTheReloadsWarning(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 45)
+	before := m.noteAt
+	m.flash("1 unreadable file")
+	m.backToBoard(true, before)
+	if !strings.Contains(m.note, "1 unreadable file") || !strings.Contains(ansi.Strip(m.note), "now viewing all tickets") {
+		t.Fatalf("note %q", ansi.Strip(m.note))
+	}
+	m.backToBoard(true, m.noteAt) // nothing new since: only the scope
+	if strings.Contains(m.note, "unreadable") {
+		t.Fatalf("an old note was repeated: %q", ansi.Strip(m.note))
+	}
+}
+
+// The mouse events of no other test: a release and the right button do nothing, a tap closes
+// the help, the wheel scrolls an open ticket.
+func TestMouseLeftovers(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 12)
+	mouse := func(a tea.MouseAction, b tea.MouseButton) { m.Update(tea.MouseMsg{X: 5, Y: 5, Action: a, Button: b}) }
+	focus := m.focus
+	mouse(tea.MouseActionRelease, tea.MouseButtonLeft)
+	mouse(tea.MouseActionPress, tea.MouseButtonRight)
+	if m.focus != focus || m.detail != "" {
+		t.Fatalf("a release or the right button did something: focus %q detail %q", m.focus, m.detail)
+	}
+	m.help = true
+	mouse(tea.MouseActionPress, tea.MouseButtonLeft)
+	if m.help {
+		t.Fatal("a tap did not close the help")
+	}
+	m.show("a")
+	m.View()
+	mouse(tea.MouseActionPress, tea.MouseButtonWheelDown)
+	if m.detailOff != wheelLines {
+		t.Fatalf("the wheel scrolled the ticket to %d, want %d", m.detailOff, wheelLines)
+	}
+}
+
+// The summary lines take the room there is: the counts with their names and a bar as wide as
+// fits (up to 40), marks only on a phone; the first line in full when it fits, then without
+// the store, then the short form. The sync state is in words.
+func TestHeaderFitsTheWidth(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 20)
+	for _, c := range []struct {
+		w          int
+		has, lacks string
+	}{
+		{48, "○ ", "open"},
+		{90, "○ ", "open"},
+		{120, "○ open ", "?"},
+		{300, "○ open ", "?"},
+	} {
+		line := ansi.Strip(m.d.countsLine(c.w))
+		if lipgloss.Width(line) > c.w || !strings.Contains(line, c.has) || strings.Contains(line, c.lacks) {
+			t.Errorf("width %d: %q", c.w, line)
+		}
+	}
+	if bar := strings.Count(ansi.Strip(m.d.countsLine(300)), "█") + strings.Count(ansi.Strip(m.d.countsLine(300)), "░"); bar != 40 {
+		t.Errorf("the widest bar is %d columns", bar)
+	}
+	for _, w := range []int{30, 48, 80, 200} {
+		head := strings.Split(ansi.Strip(m.d.compactHeader(w)), "\n")
+		if lipgloss.Width(head[0]) > w || lipgloss.Width(head[1]) > w {
+			t.Errorf("width %d: header overflows:\n%s", w, strings.Join(head, "\n"))
+		}
+	}
+	if head := ansi.Strip(m.d.compactHeader(300)); !strings.Contains(head, "plain store") {
+		t.Errorf("a wide short screen must show the full first line:\n%s", head)
+	}
+	for _, c := range []struct {
+		a, b  int
+		short bool
+		want  string
+	}{
+		{0, 0, false, "in sync"}, {0, 0, true, "in sync"}, {2, 0, false, "↑2 to push"},
+		{0, 3, false, "↓3 to pull"}, {2, 3, false, "↑2 to push · ↓3 to pull"}, {2, 3, true, "↑2↓3"},
+	} {
+		if got := ansi.Strip(aheadBehind(c.a, c.b, c.short)); got != c.want {
+			t.Errorf("aheadBehind(%d, %d, %v) = %q, want %q", c.a, c.b, c.short, got, c.want)
+		}
+	}
+	if got := firstFit(3, "long", "toolong"); got != "toolong" {
+		t.Errorf("firstFit with nothing fitting: %q", got)
+	}
+}
+
+// The tabs have their full names when the whole bar fits, the short ones on a phone.
+func TestTabsNamedInFullWhenTheyFit(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 20) // short: the tabbed layout, but wide
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "[In progress ") || !strings.Contains(v, "[Ready · next ") {
+		t.Fatalf("wide tabs:\n%s", v)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 40})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "[Now ") || strings.Contains(v, "[In progress") {
+		t.Fatalf("phone tabs:\n%s", v)
 	}
 }

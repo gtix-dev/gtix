@@ -312,9 +312,11 @@ func TestSyncWithoutRemoteCommitsPending(t *testing.T) {
 	if !strings.Contains(m.note, "nothing to commit") {
 		t.Fatalf("s with nothing pending: %q", m.note)
 	}
-	m.quitWarned = false
+	if _, quit := m.Update(runeKey('q')); quit != nil || !strings.Contains(m.note, "again to quit") {
+		t.Fatalf("one q quit, or did not say how: %q", m.note)
+	}
 	if _, quit := m.Update(runeKey('q')); quit == nil {
-		t.Fatal("q with nothing pending did not quit")
+		t.Fatal("q q with nothing pending did not quit")
 	} else if _, ok := quit().(tea.QuitMsg); !ok {
 		t.Fatal("q returned something else than quit")
 	}
@@ -353,9 +355,53 @@ func TestBindScopeRefusals(t *testing.T) {
 	}
 
 	gitIn(t, repo, "checkout", "-q", "--detach")
-	m.bindScope("f1")
-	if !strings.Contains(m.note, "not on a branch: nothing to bind") {
+	if m.bindScope("f1") || !strings.Contains(m.note, "not on a branch: nothing to bind") {
 		t.Fatalf("detached HEAD: note %q", m.note)
+	}
+}
+
+// b in the scopes panel that cannot bind stays in the panel with the error, instead of
+// taking the user to the board.
+func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
+	repo := isolatedRepo(t)
+	s := scoped(t)
+	m := newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "bound" }})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
+	gitIn(t, repo, "checkout", "-q", "--detach")
+	m.Update(runeKey('S'))
+	for range 10 { // a scope row: one that b binds
+		if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].bind != nil {
+			break
+		}
+		m.Update(runeKey('j'))
+	}
+	m.Update(runeKey('b'))
+	if m.focus != "scopes" || !strings.Contains(m.note, "not on a branch") {
+		t.Fatalf("failed bind: focus %q note %q", m.focus, m.note)
+	}
+}
+
+// ctrl+c quits at once, also while a search is typed; the footer's last button quits only
+// when there is nothing to go back from: with a search it goes back (clears it).
+func TestCtrlCAndTheQuitButtonWithASearch(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 40)
+	m.Update(runeKey('/'))
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC}); cmd == nil {
+		t.Fatal("ctrl+c while typing a search did not quit")
+	}
+	m.Update(runeKey('x'))
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if v := ansi.Strip(m.View()); strings.Contains(v, "[q quit]") || !strings.Contains(v, "[◀ back]") {
+		t.Fatalf("with a search the last button must go back:\n%s", lastLine(v))
+	}
+	x, y := at(t, m.View(), "◀ back")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if v := ansi.Strip(m.View()); m.filter != "" || !strings.Contains(v, "[q quit]") {
+		t.Fatalf("◀ back did not clear the search (%q):\n%s", m.filter, lastLine(v))
 	}
 }
 
@@ -527,3 +573,5 @@ func TestSyncWithRemotePushesPending(t *testing.T) {
 		t.Fatalf("remote has %q", got)
 	}
 }
+
+func lastLine(s string) string { return s[strings.LastIndex(s, "\n")+1:] }

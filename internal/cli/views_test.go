@@ -175,6 +175,10 @@ func TestScopeDescribesTheBinding(t *testing.T) {
 		}
 	}
 	want("no scope (branch main is not bound: gtix scope <name>): every ticket is shown")
+	gtix(t, dir, "create", "Unscoped work") // made on an unbound branch: no scope
+	want("main: scope (unscoped) · 1 open of 1 tickets", "-")
+	want("scope (unscoped) (branch main)")
+	want("▶ (unscoped)")
 	want("main: no scope, every ticket is shown", "--clear")
 	want("no scope (branch main is bound to no scope)")
 	want("main: scope feat · new scope: no tickets use it yet", "feat")

@@ -82,6 +82,7 @@ type data struct {
 	full        *ticket.Analysis    // the whole plan
 	how         string              // how the scope was chosen
 	branchScope string              // the scope of the branch, even while another is viewed
+	branch      string              // the checked-out code branch; "" or HEAD when none
 	bound       map[string][]string // local branches per scope
 	last        map[string]time.Time
 	sync        store.SyncStatus
@@ -91,6 +92,7 @@ type data struct {
 	ins         *ticket.Insights // computed on first use
 	recent      []ticket.Entry   // the newest log entries, sorted on first use: every redraw needs them
 	showClosed  bool
+	scopeFind   string // the scopes panel lists only scopes whose name contains it
 }
 
 func statusMark(st ticket.Status) string {
@@ -349,7 +351,8 @@ func (d *data) found(f string) panel {
 
 // scopes lists every scope like lazygit lists branches: the one in view first marked ▶,
 // progress, status counts, ready and blocked work, dependencies with the scope in view and
-// the local branches bound to it. Enter views a scope, b binds the branch to it. It is shown
+// the local branches bound to it. Enter views a scope, b makes it the default of the branch
+// (binds the branch to it). It is shown
 // once any ticket has a scope or a scope is set.
 func (d *data) scopes() (panel, bool) {
 	v := d.a.View
@@ -361,19 +364,37 @@ func (d *data) scopes() (panel, bool) {
 	if len(stats) == 0 || (len(stats) == 1 && stats[0].Name == "" && d.branchScope == "" && v.Scope == "") {
 		return panel{}, false
 	}
-	p := panel{key: "scopes", short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b bind branch", len(stats))}
-	if d.how == "picked" {
+	on := "this branch"
+	if d.branch != "" && d.branch != "HEAD" {
+		on = "⎇" + d.branch
+	}
+	p := panel{key: "scopes", short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b default for %s · / find", len(stats), on)}
+	if f := strings.ToLower(d.scopeFind); f != "" { // only the matching scopes, nothing above them
+		var hit []ticket.ScopeStat
+		for _, s := range stats {
+			if strings.Contains(strings.ToLower(ticket.ScopeTitle(s.Name)), f) {
+				hit = append(hit, s)
+			}
+		}
+		p.n, p.title, p.empty = len(hit), fmt.Sprintf("Scopes (%d of %d) · /%s · esc clear", len(hit), len(stats), d.scopeFind), "no scope name contains "+d.scopeFind
+		stats = hit
+	} else if d.how == "picked" {
 		name := d.branchScope
 		p.rows = append(p.rows, row{lead: sTitle.Render("↩ ") + sBold.Render("branch scope"),
 			title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
 			do:    func(m *model) { m.pickScope(nil) }})
 	}
-	if v.Scope != "" {
+	if v.Scope != "" && d.scopeFind == "" {
 		label, hint := "All tickets", fmt.Sprintf("%d tickets, every scope", d.full.Total)
 		if v.All {
 			label, hint = "Scope "+ticket.ScopeTitle(v.Scope), "back from all tickets"
 		}
-		p.rows = append(p.rows, row{lead: sTitle.Render("◇ ") + sBold.Render(label), title: sDim.Render(hint), do: func(m *model) { m.toggleAll() }})
+		r := row{lead: sTitle.Render("◇ ") + sBold.Render(label), title: sDim.Render(hint), do: func(m *model) { m.toggleAll() }}
+		if !v.All {
+			none := "" // b: the branch gets no default, every ticket (gtix scope --clear)
+			r.bind = &none
+		}
+		p.rows = append(p.rows, r)
 	}
 	nameW := 0
 	for _, s := range stats {
@@ -391,14 +412,15 @@ func (d *data) scopes() (panel, bool) {
 		}
 		title := sBold.Render(fmt.Sprintf("%-*s", nameW, ticket.ScopeTitle(name)))
 		lead := mark + title + " " + progressBar(s.Pct(), 6) + fmt.Sprintf("%4d%%", s.Pct())
-		counts := fmt.Sprintf("%s%d %s%d %s%d %s%d", statusMark(ticket.Open), s.Counts[ticket.Open], statusMark(ticket.InProgress), s.Counts[ticket.InProgress],
+		// a space after each mark: fonts that draw it wider than its column would cover the digit
+		counts := fmt.Sprintf("%s %d %s %d %s %d %s %d", statusMark(ticket.Open), s.Counts[ticket.Open], statusMark(ticket.InProgress), s.Counts[ticket.InProgress],
 			statusMark(ticket.InReview), s.Counts[ticket.InReview], statusMark(ticket.Closed), s.Counts[ticket.Closed])
 		var more []string
 		if s.Ready > 0 {
-			more = append(more, sTitle.Render(fmt.Sprintf("▶%d", s.Ready)))
+			more = append(more, sTitle.Render(fmt.Sprintf("%d ready", s.Ready)))
 		}
 		if s.Blocked > 0 {
-			more = append(more, sBad.Render(fmt.Sprintf("⟵%d", s.Blocked)))
+			more = append(more, sBad.Render(fmt.Sprintf("%d blocked", s.Blocked)))
 		}
 		if s.BlocksUs > 0 {
 			more = append(more, sBad.Render(fmt.Sprintf("blocks us %d", s.BlocksUs)))
@@ -406,7 +428,7 @@ func (d *data) scopes() (panel, bool) {
 		if s.WaitsOnUs > 0 {
 			more = append(more, sWarn.Render(fmt.Sprintf("waits on us %d", s.WaitsOnUs)))
 		}
-		if bs := d.bound[name]; name != "" && len(bs) > 0 {
+		if bs := d.bound[key]; len(bs) > 0 { // the unscoped tickets are bound as "-"; "" is no binding
 			b := "⎇ " + bs[0]
 			if len(bs) > 1 {
 				b += fmt.Sprintf(" +%d", len(bs)-1)
@@ -416,7 +438,7 @@ func (d *data) scopes() (panel, bool) {
 		if !s.Last.IsZero() {
 			more = append(more, sDim.Render(ticket.Age(d.now.Sub(s.Last))))
 		}
-		pick, bind := key, name
+		pick, bind := key, key // the unscoped tickets bind as "-", not as no scope
 		p.rows = append(p.rows, row{lead: lead, suffix: counts, title: strings.Join(more, sDim.Render(" · ")), metaFirst: true,
 			do: func(m *model) { m.pickScope(&pick) }, bind: &bind, scope: key})
 	}
@@ -521,12 +543,12 @@ func (d *data) scopeLabel(short bool) string {
 				viewing = " · viewing, branch ◇" + ticket.ScopeTitle(d.branchScope)
 			}
 		}
-		return sScope.Faint(false).Bold(true).Render("◇ "+name) + sDim.Render(fmt.Sprintf(" · %d of %d%s · a: all", d.a.Total, d.full.Total, viewing))
+		return sScope.Faint(false).Bold(true).Render("◇ "+name) + sDim.Render(fmt.Sprintf(" · %d of %d%s · A: all", d.a.Total, d.full.Total, viewing))
 	case v.Scope != "":
 		if short {
 			return sWarn.Render("◇all")
 		}
-		return sWarn.Render("◇ all scopes") + sDim.Render(" · a: back to "+ticket.ScopeTitle(v.Scope))
+		return sWarn.Render("◇ all scopes") + sDim.Render(" · A: back to "+ticket.ScopeTitle(v.Scope))
 	case short:
 		return ""
 	case strings.Contains(d.how, "not bound"):
@@ -548,6 +570,12 @@ func (d *data) uncommitted() string {
 }
 
 func (d *data) header(width int) string {
+	line1 := withClock(d.fullTitle(), sDim.Render(d.now.Local().Format("15:04:05")), width)
+	return trunc(line1, width) + "\n" + trunc(d.countsLine(width), width)
+}
+
+// fullTitle is the header's first line in full: the store, the scope, the sync state.
+func (d *data) fullTitle() string {
 	where := "plain store " + d.s.Root
 	if d.s.Git {
 		repo := d.s.Repo
@@ -559,17 +587,25 @@ func (d *data) header(width int) string {
 			where += " of " + d.s.Central
 		}
 	}
-	line1 := sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false)
-	line1 = withClock(line1, sDim.Render(d.now.Local().Format("15:04:05")), width)
-	return trunc(line1, width) + "\n" + trunc(d.countsLine(false), width)
+	return sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false)
+}
+
+// firstFit returns the first of lines, from the most detailed, that fits width; else the last.
+func firstFit(width int, lines ...string) string {
+	for _, l := range lines {
+		if lipgloss.Width(l) <= width {
+			return l
+		}
+	}
+	return lines[len(lines)-1]
 }
 
 // syncState is how far the store is from its remote, what waits to be committed and the
 // last sync's message; compact is the short form of the tabbed layout.
 func (d *data) syncState(compact bool) string {
-	plain, unsynced, counts, sep := "", "never synced", "↑%d ↓%d", "  "
+	plain, unsynced, sep := "", "never synced", "  "
 	if compact {
-		plain, unsynced, counts, sep = sDim.Render("plain"), "unsynced", "↑%d↓%d", " "
+		plain, unsynced, sep = sDim.Render("plain"), "unsynced", " "
 	}
 	sync := ""
 	switch {
@@ -580,10 +616,7 @@ func (d *data) syncState(compact bool) string {
 	case !d.sync.Tracking:
 		sync = sWarn.Render(unsynced)
 	default:
-		sync = fmt.Sprintf(counts, d.sync.Ahead, d.sync.Behind)
-		if d.sync.Ahead+d.sync.Behind > 0 {
-			sync = sWarn.Render(sync)
-		}
+		sync = aheadBehind(d.sync.Ahead, d.sync.Behind, compact)
 	}
 	if !compact && !d.syncedAt.IsZero() {
 		sync += sDim.Render(" · synced " + ticket.Age(d.now.Sub(d.syncedAt)) + " ago")
@@ -597,6 +630,25 @@ func (d *data) syncState(compact bool) string {
 	return sync
 }
 
+// aheadBehind says how far the store is from its remote: "in sync", or what waits to be pushed
+// and pulled ("↑2 to push · ↓1 to pull"; short: "↑2↓1").
+func aheadBehind(ahead, behind int, short bool) string {
+	if ahead+behind == 0 {
+		return sDim.Render("in sync")
+	}
+	if short {
+		return sWarn.Render(fmt.Sprintf("↑%d↓%d", ahead, behind))
+	}
+	var parts []string
+	if ahead > 0 {
+		parts = append(parts, fmt.Sprintf("↑%d to push", ahead))
+	}
+	if behind > 0 {
+		parts = append(parts, fmt.Sprintf("↓%d to pull", behind))
+	}
+	return sWarn.Render(strings.Join(parts, " · "))
+}
+
 // withClock puts clock at the right end of line, when it fits.
 func withClock(line, clock string, width int) string {
 	if gap := width - lipgloss.Width(line) - lipgloss.Width(clock); gap > 0 {
@@ -605,20 +657,26 @@ func withClock(line, clock string, width int) string {
 	return line
 }
 
-// countsLine counts the tickets by status, ready and blocked, with the share closed;
-// compact is the short form of the tabbed layout.
-func (d *data) countsLine(compact bool) string {
+// countsLine counts the tickets by status, ready and blocked, with the share closed: with
+// the names and the widest bar that fit width, down to marks only on a phone.
+func (d *data) countsLine(width int) string {
 	a := d.a
-	format, bar := "%s open %d  %s in progress %d  %s in review %d  %s closed %d   %s ready %d  %s blocked %d   %s %d%%", 20
-	if compact {
-		format, bar = "%s%d %s%d %s%d %s%d %s%d %s%d %s %d%%", 8
-	}
 	closed := a.Counts[ticket.Closed]
 	pct := ticket.Percent(closed, a.Total)
-	return fmt.Sprintf(format,
-		statusMark(ticket.Open), a.Counts[ticket.Open], statusMark(ticket.InProgress), a.Counts[ticket.InProgress],
-		statusMark(ticket.InReview), a.Counts[ticket.InReview], statusMark(ticket.Closed), closed,
-		sTitle.Render("▶"), len(a.Ready), sBad.Render("⟵"), len(a.Blocked), progressBar(pct, bar), pct)
+	line := func(format string, bar int) string {
+		return fmt.Sprintf(format,
+			statusMark(ticket.Open), a.Counts[ticket.Open], statusMark(ticket.InProgress), a.Counts[ticket.InProgress],
+			statusMark(ticket.InReview), a.Counts[ticket.InReview], statusMark(ticket.Closed), closed,
+			sTitle.Render("▶"), len(a.Ready), sBad.Render("⟵"), len(a.Blocked), progressBar(pct, bar), pct)
+	}
+	const full = "%s open %d  %s in progress %d  %s in review %d  %s closed %d   %s ready %d  %s blocked %d   %s %d%%"
+	// the bar takes the room left, up to 40 columns
+	bar := min(40, width-lipgloss.Width(line(full, 0))-1)
+	if bar >= 10 {
+		return line(full, bar)
+	}
+	// a mark drawn wide leaves the digit clear
+	return line("%s %d %s %d %s %d %s %d %s %d %s %d %s %d%%", max(6, min(20, width-lipgloss.Width(line("%s %d %s %d %s %d %s %d %s %d %s %d %s %d%%", 0))-1)))
 }
 
 // box renders a panel into exactly w columns and h lines. sel < 0 means no cursor.
