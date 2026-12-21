@@ -217,6 +217,7 @@ type model struct {
 	insAll     []itarget      // all of them, in page lines, for tab / enter
 	insSel     int            // selected one (tab), -1 for none
 	insView    int            // lines of the page on screen
+	insLines   int            // lines of the whole page
 	insOff     int            // its scroll offset
 	links      []link         // tappable lines of the open ticket, relative to the screen
 	span       map[string]int // rows of each panel visible in the last frame
@@ -652,7 +653,9 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 	return nil
 }
 
-// insightsKey handles a key on the insights screen.
+// insightsKey handles a key on the insights screen. Its boxes and their items take the keys
+// of the board's panels and rows: tab, ←/→, [/] and 1..9 move between boxes, j/k and the
+// page keys between items, enter opens; esc and q go back to the board.
 func (m *model) insightsKey(key string) tea.Cmd {
 	switch key {
 	case "i", "esc", "q", "backspace":
@@ -665,18 +668,56 @@ func (m *model) insightsKey(key string) tea.Cmd {
 		m.reload()
 	case "?":
 		m.help = true
-	case "tab", "shift+tab":
-		m.insightsBox(sign(key == "tab"))
-	case "l", "h", "right", "left", "n", "p":
-		m.insightsStep(sign(key == "l" || key == "right" || key == "n"))
+	case "/": // the filter is the board's: it shows what it finds there
+		m.insights, m.filtering = false, true
+	case "tab", "l", "right", "]":
+		m.insightsBox(1)
+	case "shift+tab", "h", "left", "[":
+		m.insightsBox(-1)
+	case "j", "down":
+		m.insightsStep(1)
+	case "k", "up":
+		m.insightsStep(-1)
 	case "enter":
-		if m.insSel >= 0 && m.insSel < len(m.insAll) {
+		if m.insSel >= 0 && m.insSel < len(m.insAll) && m.insAll[m.insSel].act != "" {
 			m.insightsAct(m.insAll[m.insSel].act)
 		}
 	default:
-		scrollKey(&m.insOff, key, max(1, m.h-4))
+		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
+			m.insightsJump(int(key[0] - '0'))
+			return nil
+		}
+		before := m.insOff
+		if scrollKey(&m.insOff, key, max(1, m.h-4)) {
+			switch key {
+			case "g", "home": // the top and its first stop, as g selects the first row
+				m.insSel = -1
+				m.insightsStep(1)
+			case "G", "end": // the bottom and its last stop
+				m.insSel = len(m.insAll) - 1
+			default:
+				m.insFollow(m.insOff >= before)
+			}
+		}
 	}
 	return nil
+}
+
+// screenButtons are the footer buttons of the board and of Insights, the same on both but
+// for the other screen's (i) and the last (quit, or back to the board); a phone gets the
+// short set, with the other screen's button in the same place.
+func screenButtons(compact bool, other, quit string) ([]string, []tea.KeyMsg) {
+	if compact {
+		return []string{"/ find", "s sync", other, "? help", quit},
+			[]tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('i'), runeKey('?'), runeKey('q')}
+	}
+	return []string{other, "/ filter", "s sync", "r reload", "? help", quit},
+		[]tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?'), runeKey('q')}
+}
+
+// navHint is the footer's reminder of the navigation keys, the same on both screens.
+func navHint(box, item string) string {
+	return "tab/←→: " + box + " · j/k: " + item
 }
 
 // boardKey handles a key on the board of panels.
@@ -770,18 +811,22 @@ func (m *model) focusIndex(ps []panel, order []int) int {
 
 const helpText = `gtix monitor
 
-  tab / shift+tab, [ / ]   move between panels      1..9   jump to panel
-  j / k, ↑ / ↓             one row                   g / G     first / last
-  ctrl+d / ctrl+u (d / u)  half page                 pgdn / pgup, f / b, space   page
-  enter                    open the ticket          esc / q   back
+Moving around: the same on the board and on Insights (i switches between them)
+  tab / shift+tab, ← / → (h / l), [ / ]   next / previous panel (on Insights: box)
+  1..9                                    jump to panel (box) N
+  j / k, ↑ / ↓                            one row (item) down / up
+  ctrl+d / ctrl+u (d / u)  half page      pgdn / pgup, f / b, space   page
+  g / G                    first / last   enter                       open
+  esc                      one step back: clear the filter, leave Insights or the ticket
+  q                        quit; on Insights and in a ticket: back
   /                        search: a Found panel lists every match (any status or
                            scope) first; the other panels are filtered too   esc  clear
                            words: text, @person, #label, type:bug, p1 (all must match)
   s                        sync with origin now      r         reload now
   v                        layout: auto / tabs / dashboard   m   "More" menu (tabs)
   i                        Insights: burn-down, throughput, forecast Gantt, flow, cycle time;
-                           tap a ticket there to open it, a person, type or label to filter;
-                           tab / shift+tab next / previous box, ←/→ (h/l) item, enter acts
+                           enter or tap on a ticket there opens it, on a person, type or
+                           label shows the board filtered; / filters the board
   A                        scope / all scopes (in a scope; also in the More menu)
   c                        show / hide the recently closed tickets
 
@@ -955,9 +1000,8 @@ func (m *model) footer(y int) string {
 	if m.ask != nil {
 		return trunc(m.askLine(), m.w)
 	}
-	labels := []string{"i insights", "/ filter", "s sync", "r reload", "? help", "q quit"}
-	keys := []tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?'), runeKey('q')}
-	tail := m.tail("tap: open · wheel: scroll · tab/j/k/enter · a approve x reject C close (? all keys)")
+	labels, keys := screenButtons(false, "i insights", "q quit")
+	tail := m.tail(navHint("panel", "row") + " · enter/tap: open · a approve x reject C close (? all keys)")
 	if m.filter != "" {
 		labels = append([]string{"✕ " + m.filter}, labels...)
 		keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, keys...)
@@ -1029,6 +1073,7 @@ func (m *model) insightsMouse(e tea.MouseMsg, wheel int) {
 		return
 	}
 	m.insOff = max(0, m.insOff+wheelLines*wheel)
+	m.insFollow(wheel > 0)
 }
 
 // detailMouse scrolls an open ticket, or opens the related ticket a tap hits.
@@ -1114,12 +1159,4 @@ func (m *model) box(p panel, w, h int) string {
 		sel = -1
 	}
 	return box(p, w, h, sel, off, focused)
-}
-
-// sign is 1 for forward, -1 for back.
-func sign(forward bool) int {
-	if forward {
-		return 1
-	}
-	return -1
 }

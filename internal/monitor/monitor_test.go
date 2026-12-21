@@ -807,7 +807,9 @@ func TestSearchFindsTicketsInEveryPanel(t *testing.T) {
 	}
 }
 
-// The Insights page is usable without a mouse: tab walks what can be tapped, enter acts.
+// The Insights page is navigated as the board is: every box is a stop (its items, or the
+// title of a box without any), tab, ←/→ and the digits move between boxes, j/k between
+// items, enter opens; a selection is always there and stays on screen while scrolling.
 func TestInsightsKeyboardSelection(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
@@ -815,63 +817,114 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)
 	}
-	m.Update(tea.WindowSizeMsg{Width: 202, Height: 40})
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("i")})
-	m.View()
-	if m.insSel != -1 {
-		t.Fatalf("nothing is selected at first: %d", m.insSel)
-	}
-	m.Update(tea.KeyMsg{Type: tea.KeyTab})
-	m.View()
-	if m.insSel < 0 || m.insAll[m.insSel].line >= m.insOff+m.insView {
-		t.Fatalf("tab selected nothing on screen (sel %d)", m.insSel)
-	}
-	if got := highlight("│abc def│", 1, 4); ansi.Strip(got) != "│abc def│" {
-		t.Fatalf("highlight changed the text: %q", ansi.Strip(got))
-	}
-	first := m.insAll[m.insSel].act
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	if want := strings.TrimPrefix(first, "t:"); m.detail != want {
-		t.Fatalf("enter opened %q, want %q", m.detail, want)
-	}
-	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	right := tea.KeyMsg{Type: tea.KeyRight}
-	for range len(m.insAll) - 1 { // walk to the last one: the page scrolls along
-		m.Update(right)
-		m.View()
+	key := func(k tea.KeyMsg) { m.Update(k); m.View() }
+	runes := func(r string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(r)} }
+	onScreen := func(what string) {
+		t.Helper()
+		if m.insSel < 0 {
+			t.Fatalf("%s: nothing selected", what)
+		}
 		if l := m.insAll[m.insSel].line; l < m.insOff || l >= m.insOff+m.insView {
-			t.Fatalf("selection on page line %d is off screen (offset %d)", l, m.insOff)
+			t.Fatalf("%s: selection on page line %d is off screen (offset %d)", what, l, m.insOff)
 		}
 	}
-	m.Update(right)
-	m.View()
-	if m.insSel != 0 {
-		t.Fatalf("→ wraps around: %d", m.insSel)
+	m.Update(tea.WindowSizeMsg{Width: 202, Height: 40})
+	key(runes("i"))
+	onScreen("at first")
+	if m.insSel != 0 || m.insAll[0].box != 1 || m.insAll[0].act != "" {
+		t.Fatalf("at first: the burn-down's title, got %+v", m.insAll[m.insSel])
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyLeft})
-	if m.insSel != len(m.insAll)-1 {
-		t.Fatalf("← goes back: %d", m.insSel)
-	}
-	// tab jumps from box to box, to the first item of each, whatever is selected in it
 	boxes := map[int]bool{}
 	for _, x := range m.insAll {
 		boxes[x.box] = true
 	}
-	m.insSel = 1
-	start := m.insAll[0].box
-	for i := range len(boxes) {
-		m.Update(tea.KeyMsg{Type: tea.KeyTab})
-		sel := m.insSel
-		if sel > 0 && m.insAll[sel-1].box == m.insAll[sel].box {
-			t.Fatalf("tab %d stopped inside a box at %d", i, sel)
-		}
-		if (m.insAll[sel].box == start) != (i == len(boxes)-1) {
-			t.Fatalf("tab %d: box %d, want each box once, then back to the first", i, m.insAll[sel].box)
+	if len(boxes) != 7 {
+		t.Fatalf("every box is a stop: %d of 7", len(boxes))
+	}
+	if got := highlight("│abc def│", 1, 4); ansi.Strip(got) != "│abc def│" {
+		t.Fatalf("highlight changed the text: %q", ansi.Strip(got))
+	}
+	key(tea.KeyMsg{Type: tea.KeyEnter}) // a title opens nothing
+	if !m.insights || m.detail != "" {
+		t.Fatalf("enter on a title left Insights")
+	}
+	// j walks every stop in page order, keeping it on screen, and stops at the end
+	for i := 1; i < len(m.insAll); i++ {
+		key(runes("j"))
+		onScreen("j")
+		if m.insSel != i {
+			t.Fatalf("j %d: at %d", i, m.insSel)
 		}
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab})
-	if m.insAll[m.insSel].box == start {
-		t.Fatalf("shift+tab goes to the box before")
+	key(runes("j"))
+	if m.insSel != len(m.insAll)-1 {
+		t.Fatalf("j past the end moved to %d", m.insSel)
+	}
+	key(runes("k"))
+	if m.insSel != len(m.insAll)-2 {
+		t.Fatalf("k goes back: %d", m.insSel)
+	}
+	// tab and → move from box to box, to the first stop of each, and wrap; ← and shift+tab back
+	key(runes("g"))
+	if m.insSel != 0 || m.insOff != 0 {
+		t.Fatalf("g: sel %d off %d", m.insSel, m.insOff)
+	}
+	for i, k := range []tea.KeyMsg{{Type: tea.KeyTab}, {Type: tea.KeyRight}, runes("l"), runes("]"), {Type: tea.KeyTab}, {Type: tea.KeyTab}, {Type: tea.KeyTab}} {
+		key(k)
+		want := (i+1)%len(boxes) + 1
+		if got := m.insAll[m.insSel].box; got != want {
+			t.Fatalf("step %d (%s): box %d, want %d", i, k, got, want)
+		}
+		if sel := m.insSel; sel > 0 && m.insAll[sel-1].box == m.insAll[sel].box {
+			t.Fatalf("step %d stopped inside a box at %d", i, sel)
+		}
+		onScreen(k.String())
+	}
+	key(tea.KeyMsg{Type: tea.KeyShiftTab})
+	if got := m.insAll[m.insSel].box; got != len(boxes) {
+		t.Fatalf("shift+tab from the first box: box %d", got)
+	}
+	key(tea.KeyMsg{Type: tea.KeyLeft})
+	if got := m.insAll[m.insSel].box; got != len(boxes)-1 {
+		t.Fatalf("←: box %d", got)
+	}
+	// the digits jump to a box; enter opens a ticket there
+	gantt := m.insAll[slices.IndexFunc(m.insAll, func(x itarget) bool { return strings.HasPrefix(x.act, "t:") })].box
+	key(runes(fmt.Sprint(gantt)))
+	if x := m.insAll[m.insSel]; x.box != gantt || !strings.HasPrefix(x.act, "t:") {
+		t.Fatalf("%d: %+v", gantt, x)
+	}
+	onScreen("digit")
+	want := strings.TrimPrefix(m.insAll[m.insSel].act, "t:")
+	key(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.detail != want {
+		t.Fatalf("enter opened %q, want %q", m.detail, want)
+	}
+	key(tea.KeyMsg{Type: tea.KeyEsc})
+	// G goes to the last stop; page keys and the wheel scroll, and the selection follows
+	key(runes("G"))
+	if m.insSel != len(m.insAll)-1 {
+		t.Fatalf("G: %d", m.insSel)
+	}
+	onScreen("G")
+	key(runes("g"))
+	key(tea.KeyMsg{Type: tea.KeyPgDown})
+	if m.insOff == 0 {
+		t.Fatalf("pgdown did not scroll")
+	}
+	onScreen("pgdown")
+	m.Update(tea.MouseMsg{X: 5, Y: 10, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelUp})
+	m.View()
+	onScreen("wheel")
+	// n is not a step on Insights any more; / opens the board's filter
+	sel := m.insSel
+	key(runes("n"))
+	if m.insSel != sel || !m.insights {
+		t.Fatalf("n moved the selection or left: %d", m.insSel)
+	}
+	key(runes("/"))
+	if m.insights || !m.filtering {
+		t.Fatalf("/ did not open the board's filter")
 	}
 }
 

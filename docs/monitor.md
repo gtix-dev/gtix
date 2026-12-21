@@ -13,14 +13,15 @@ plain snapshot, `gtix mon --sync 1m` also pulls and pushes.
 ## Keys
 
 ```
-tab / shift+tab, [ / ]       panels (tabs)        1..9            jump to a panel
+tab / shift+tab, ← / → (h / l), [ / ]   panels (tabs)    1..9   jump to a panel
 j / k, ↑ / ↓                 one row              g / G           first / last
 ctrl+d / ctrl+u (d / u)      half page            pgdn / pgup, f / b, space   page
 enter                        open                 esc             back / clear filter
 /                            search               s  sync   r  reload   v  layout   ?  help   q  quit
                              (a Found panel lists every match, any status or scope, and every
                              panel is filtered; words all match: text, @person, #label, type:bug, p1)
-i                            Insights page (charts and forecast), esc back
+i                            Insights page (charts and forecast), moved around with the same keys:
+                             its boxes are the panels, their items the rows; esc or q back
 c                            recently closed tickets
 a / x / R                    approve / reject (asks why) / submit for review the selected ticket
 C / O / e                    close (asks why) / reopen / edit it;  y / Y  copy its id / it as markdown
@@ -91,9 +92,11 @@ rejected reviews.
 
 Everything named on the page leads on: tap a ticket id in the forecast or the aging chart
 to open it (esc comes back to the page), and a person, priority, type or label in the
-workload panel to see the board filtered to it (`@ada`, `p1`, `type:bug`, `#ui`). Without a
-mouse: `tab` / `shift+tab` jump to the next / previous box, `←` / `→` (or `h` / `l`) move
-within it, `enter` acts.
+workload panel to see the board filtered to it (`@ada`, `p1`, `type:bug`, `#ui`). The keys
+are the board's: `tab` / `shift+tab`, `←` / `→` (`h` / `l`), `[` / `]` and `1`..`9` move
+between boxes, `j` / `k` and the page keys between the items of a box (a chart without any is
+one stop, its title), `enter` opens, `/` filters the board. Something is always selected, and
+it stays on screen while the page scrolls.
 
 Ids changed in the last two minutes are underlined. The monitor reloads every `--interval`
 (2s) and only re-parses files whose size or mtime changed.

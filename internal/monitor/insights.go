@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
@@ -414,8 +413,9 @@ func (d *data) flowLine() string {
 // is "t:<id>" (open the ticket) or "f:<filter>" (show the board filtered).
 type itarget struct {
 	line, x0, x1 int
-	act          string
-	box          int // which panel it is in
+	act          string // "" for the title of a box without items: a stop that opens nothing
+	box          int    // which panel it is in, from 1 in page order
+	last         int    // the last page line of that panel
 }
 
 // plain adapts a panel without tappable lines.
@@ -439,20 +439,27 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 	out := strings.Split(ansi.Wrap(d.flowLine(), w, " "), "\n")
 	var targets []itarget
 	box := 0
-	// a box draws its top border and title above the panel's lines
-	mark := func(base, x0, x1 int, acts []string) {
+	// Every box is a stop for the keyboard, as every panel of the board is: its items, or,
+	// without any, its title. A box draws its top border and title above the panel's lines.
+	mark := func(base, height, x0, x1 int, title string, acts []string) {
 		box++
+		last, n := base+height-1, len(targets)
 		for i, a := range acts {
 			if a != "" {
-				targets = append(targets, itarget{line: base + 2 + i, x0: x0, x1: x1, act: a, box: box})
+				targets = append(targets, itarget{line: base + 2 + i, x0: x0, x1: x1, act: a, box: box, last: last})
 			}
+		}
+		if len(targets) == n {
+			tw := min(ansi.StringWidth(title), x1-x0-2)
+			targets = append(targets, itarget{line: base + 1, x0: x0, x1: x0 + tw + 2, box: box, last: last})
 		}
 	}
 	if w < 120 {
 		for _, x := range []p{burn, gantt, aging, thru, times, cfd, mix} {
 			ls, acts := x.lines(w - 2)
-			mark(len(out), 0, w, acts)
-			out = append(out, strings.Split(panelBox(x.title, ls, w, 0), "\n")...)
+			lines := strings.Split(panelBox(x.title, ls, w, 0), "\n")
+			mark(len(out), len(lines), 0, w, x.title, acts)
+			out = append(out, lines...)
 		}
 		return out, targets
 	}
@@ -460,25 +467,32 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 	for _, row := range [][]p{{burn, thru}, {gantt}, {cfd, times}, {aging, mix}} {
 		if len(row) == 1 {
 			ls, acts := row[0].lines(w - 2)
-			mark(len(out), 0, w, acts)
-			out = append(out, strings.Split(panelBox(row[0].title, ls, w, 0), "\n")...)
+			lines := strings.Split(panelBox(row[0].title, ls, w, 0), "\n")
+			mark(len(out), len(lines), 0, w, row[0].title, acts)
+			out = append(out, lines...)
 			continue
 		}
 		la, aa := row[0].lines(left - 2)
 		lb, ab := row[1].lines(w - left - 2)
-		mark(len(out), 0, left, aa)
-		mark(len(out), left, w, ab)
 		h := max(len(la), len(lb))
 		a, b := panelBox(row[0].title, la, left, h), panelBox(row[1].title, lb, w-left, h)
-		out = append(out, strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, a, b), "\n")...)
+		lines := strings.Split(lipgloss.JoinHorizontal(lipgloss.Top, a, b), "\n")
+		mark(len(out), len(lines), 0, left, row[0].title, aa)
+		mark(len(out), len(lines), left, w, row[1].title, ab)
+		out = append(out, lines...)
 	}
 	return out, targets
 }
 
-// insightsTap acts on a tap at screen position x, y of the Insights page.
+// insightsTap acts on a tap at screen position x, y of the Insights page; a box's title
+// selects the box.
 func (m *model) insightsTap(x, y int) {
 	for _, t := range m.insTargets {
 		if y == t.line && x >= t.x0 && x < t.x1 {
+			if t.act == "" {
+				m.insSel = slices.IndexFunc(m.insAll, func(a itarget) bool { return a.box == t.box })
+				return
+			}
 			m.insightsAct(t.act)
 			return
 		}
@@ -495,8 +509,8 @@ func (m *model) insightsAct(act string) {
 	m.followFilter()
 }
 
-// insightsBox moves the keyboard selection to the first tappable part of the next (+1) or
-// previous (-1) panel that has one.
+// insightsBox moves the keyboard selection to the first stop of the next (+1) or previous
+// (-1) box, wrapping around, as tab moves between the board's panels.
 func (m *model) insightsBox(dir int) {
 	n := len(m.insAll)
 	if n == 0 {
@@ -518,11 +532,13 @@ func (m *model) insightsBox(dir int) {
 	m.insReveal()
 }
 
-// insightsStep moves the keyboard selection to the next (+1) or previous (-1) tappable
-// part of the page and scrolls it into view.
+// insightsStep moves the keyboard selection to the next (+1) or previous (-1) stop of the
+// page and scrolls it into view, as j and k move through a panel's rows: it stops at the
+// ends, where the page scrolls on to show what is past the last stop.
 func (m *model) insightsStep(dir int) {
 	n := len(m.insAll)
 	if n == 0 {
+		m.insOff = max(0, m.insOff+dir)
 		return
 	}
 	switch {
@@ -536,17 +552,61 @@ func (m *model) insightsStep(dir int) {
 		}
 	case m.insSel < 0:
 		m.insSel = n - 1
+	case m.insSel+dir < 0 || m.insSel+dir >= n:
+		m.insOff = max(0, m.insOff+dir) // clamped when drawn
+		return
 	default:
-		m.insSel = (m.insSel + dir + n) % n
+		m.insSel += dir
 	}
 	m.insReveal()
 }
 
-// insReveal scrolls the selection into view.
+// insightsJump selects the first stop of box n (1 to 9), as the digits jump to a panel.
+func (m *model) insightsJump(n int) {
+	if i := slices.IndexFunc(m.insAll, func(t itarget) bool { return t.box == n }); i >= 0 {
+		m.insSel = i
+		m.insReveal()
+	}
+}
+
+// insFollow keeps the selection on screen after the page scrolled (a page key or the
+// wheel), as the board keeps a panel's selection among its visible rows: it moves to the
+// first stop on screen after scrolling down, the last after scrolling up. With no stop on
+// screen (inside a tall box) it stays.
+func (m *model) insFollow(down bool) {
+	view := max(m.insView, 1)
+	if m.insLines > 0 {
+		m.insOff = min(m.insOff, max(0, m.insLines-view)) // as the page is drawn
+	}
+	on := func(t itarget) bool { return t.line >= m.insOff && t.line < m.insOff+view }
+	if m.insSel >= 0 && m.insSel < len(m.insAll) && on(m.insAll[m.insSel]) {
+		return
+	}
+	i := slices.IndexFunc(m.insAll, on)
+	if !down {
+		for j := len(m.insAll) - 1; j >= 0; j-- {
+			if on(m.insAll[j]) {
+				i = j
+				break
+			}
+		}
+	}
+	if i >= 0 {
+		m.insSel = i
+	}
+}
+
+// insReveal scrolls the selection into view; a box without items, whole if it fits.
 func (m *model) insReveal() {
-	line, view := m.insAll[m.insSel].line, max(m.insView, 1)
-	if line < m.insOff+1 || line >= m.insOff+view-1 {
-		m.insOff = max(0, line-view/3)
+	t, view := m.insAll[m.insSel], max(m.insView, 1)
+	if t.act == "" {
+		if t.line-1 < m.insOff || t.last >= m.insOff+view {
+			m.insOff = max(0, t.line-1)
+		}
+		return
+	}
+	if t.line < m.insOff+1 || t.line >= m.insOff+view-1 {
+		m.insOff = max(0, t.line-view/3)
 	}
 }
 
@@ -565,9 +625,12 @@ func (m *model) insightsView() string {
 	view := max(m.h-headH-1, 1)
 	m.insOff = max(0, min(m.insOff, len(lines)-view))
 	end := min(len(lines), m.insOff+view)
-	m.insAll, m.insView = targets, view
+	m.insAll, m.insView, m.insLines = targets, view, len(lines)
 	if m.insSel >= len(targets) {
 		m.insSel = len(targets) - 1
+	}
+	if m.insSel < 0 { // always a selection, as on the board: the first stop on screen
+		m.insSel = slices.IndexFunc(targets, func(t itarget) bool { return t.line >= m.insOff })
 	}
 	m.insTargets = m.insTargets[:0]
 	shown := slices.Clone(lines[m.insOff:end])
@@ -581,7 +644,12 @@ func (m *model) insightsView() string {
 		}
 	}
 	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.insOff))
-	foot := m.buttonBar(headH+view, []string{"◀ board", "▲", "▼"}, []tea.KeyMsg{runeKey('i'), {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}},
-		fmt.Sprintf("insights · %d-%d/%d · tab: next box · ←→: item · enter or tap: a ticket opens, a person, type or label filters", m.insOff+1, end, len(lines)))
+	labels, keys := screenButtons(m.tabbed(), "◀ board", "q back")
+	hint := fmt.Sprintf("insights %d-%d/%d · %s · enter/tap: a ticket opens, a person, type or label filters",
+		m.insOff+1, end, len(lines), navHint("box", "item"))
+	if m.tabbed() {
+		hint = "tap: open · swipe: scroll" // as on the phone's board
+	}
+	foot := m.buttonBar(headH+view, labels, keys, m.tail(hint))
 	return head + "\n" + body + "\n" + foot
 }

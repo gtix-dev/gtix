@@ -141,8 +141,7 @@ func (m *model) tabbedView() string {
 		body = append(body, "")
 	}
 
-	footLabels := []string{"/ find", "s sync", "i stats", "? help", "q"}
-	footKeys := []tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('i'), runeKey('?'), runeKey('q')}
+	footLabels, footKeys := screenButtons(true, "i stats", "q")
 	tail := m.tail("tap: open · swipe: scroll")
 	if m.filter != "" {
 		footLabels = append([]string{"✕ " + m.filter}, footLabels...)
