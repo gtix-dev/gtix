@@ -133,12 +133,12 @@ func (d *data) throughputPanel(w int) []string {
 	return lines
 }
 
-func (d *data) ganttPanel(w int) ([]string, []string) {
+func (d *data) ganttPanel(w int) ([]string, []intent) {
 	in := d.insights()
 	if len(in.Schedule) == 0 {
 		return []string{sDim.Render("no dependency chains among unresolved tickets")}, nil
 	}
-	var acts []string
+	var acts []intent
 	from := in.Now
 	for _, s := range in.Schedule {
 		if s.Start.Before(from) {
@@ -212,7 +212,7 @@ func (d *data) ganttPanel(w int) ([]string, []string) {
 			label = statusMark(s.T.Status) + " " + sLink.Faint(true).Render(s.T.ID) + strings.Repeat(" ", idW-len(s.T.ID))
 		}
 		lines = append(lines, label+" "+line.String())
-		acts = append(acts, "t:"+s.T.ID)
+		acts = append(acts, openTicket(s.T.ID))
 	}
 	lines = append(lines, xaxis(w, labelW, label{nowCol, "now"}, label{cols - 1, to.Format("01-02")}, label{0, from.Format("01-02")}))
 	var by []string
@@ -278,12 +278,12 @@ func (d *data) timesPanel(w int) []string {
 	return lines
 }
 
-func (d *data) agingPanel(w int) ([]string, []string) {
+func (d *data) agingPanel(w int) ([]string, []intent) {
 	in := d.insights()
 	if len(in.Aging) == 0 {
 		return []string{sDim.Render("nothing in progress")}, nil
 	}
-	var acts []string
+	var acts []intent
 	ref := in.Cycle
 	if ref.N == 0 {
 		ref = in.Lead
@@ -311,7 +311,7 @@ func (d *data) agingPanel(w int) ([]string, []string) {
 		id := sLink.Render(a.T.ID) + strings.Repeat(" ", idW-len(a.T.ID))
 		bar := hbar(float64(age), float64(top), barW, st)
 		lines = append(lines, fmt.Sprintf("%s %s %s %4s %s", statusMark(a.T.Status), id, bar, dur(age), sDim.Render("@"+a.T.Assignee)))
-		acts = append(acts, "t:"+a.T.ID)
+		acts = append(acts, openTicket(a.T.ID))
 	}
 	if ref.N > 0 {
 		lines = append(lines, sDim.Render(fmt.Sprintf("green < p50 %s · yellow < p85 %s · red beyond", dur(ref.P50), dur(ref.P85))))
@@ -319,8 +319,8 @@ func (d *data) agingPanel(w int) ([]string, []string) {
 	return lines, acts
 }
 
-func (d *data) mixPanel(w int) ([]string, []string) {
-	var acts []string // filters a tap applies to the board, aligned with lines
+func (d *data) mixPanel(w int) ([]string, []intent) {
+	var acts []intent // filters a tap applies to the board, aligned with lines
 	a := d.a
 	type kv struct {
 		k    string
@@ -346,7 +346,7 @@ func (d *data) mixPanel(w int) ([]string, []string) {
 	barW := max(5, w-22)
 	var lines []string
 	lines = append(lines, sHead.Render("workload")+" "+legend(cWarn, "in progress", cReview, "review"))
-	acts = append(acts, "")
+	acts = append(acts, intent{})
 	top := 1
 	for _, p := range people {
 		top = max(top, p.n+p.m)
@@ -359,9 +359,9 @@ func (d *data) mixPanel(w int) ([]string, []string) {
 		}
 		bar := sWarn.Render(strings.Repeat("█", nW)) + sReview.Render(strings.Repeat("█", bw-nW))
 		lines = append(lines, fmt.Sprintf("%-14s %s %d", trunc(p.k, 14), bar, p.n+p.m))
-		act := ""
+		var act intent
 		if p.k != "(nobody)" && !strings.Contains(p.k, " ") {
-			act = "f:@" + p.k
+			act = searchBoard("@" + p.k)
 		}
 		acts = append(acts, act)
 	}
@@ -383,14 +383,14 @@ func (d *data) mixPanel(w int) ([]string, []string) {
 	}
 	section := func(name string, rows []kv, limit int, filter func(string) string) {
 		lines = append(lines, sHead.Render(name))
-		acts = append(acts, "")
+		acts = append(acts, intent{})
 		top := 1
 		for _, r := range rows {
 			top = max(top, r.n)
 		}
 		for _, r := range rows[:min(limit, len(rows))] {
 			lines = append(lines, fmt.Sprintf("%-14s %s %d", trunc(r.k, 14), hbar(float64(r.n), float64(top), barW, sAccent), r.n))
-			acts = append(acts, "f:"+filter(r.k))
+			acts = append(acts, searchBoard(filter(r.k)))
 		}
 	}
 	prios := open(func(t *ticket.Ticket) []string { return []string{t.PriorityLabel()} })
@@ -410,24 +410,24 @@ func (d *data) flowLine() string {
 }
 
 // itarget is a tappable part of the Insights page: a line of it, between two columns. act
-// is "t:<id>" (open the ticket) or "f:<filter>" (show the board filtered).
+// opens a ticket or shows the board filtered.
 type itarget struct {
 	line, x0, x1 int
-	act          string // "" for the title of a box without items: a stop that opens nothing
+	act          intent // none for the title of a box without items: a stop that opens nothing
 	box          int    // which panel it is in, from 1 in page order
 	last         int    // the last page line of that panel
 }
 
 // plain adapts a panel without tappable lines.
-func plain(f func(int) []string) func(int) ([]string, []string) {
-	return func(w int) ([]string, []string) { return f(w), nil }
+func plain(f func(int) []string) func(int) ([]string, []intent) {
+	return func(w int) ([]string, []intent) { return f(w), nil }
 }
 
 // insightsLines renders the whole page for width w, with what can be tapped on it.
 func (d *data) insightsLines(w int) ([]string, []itarget) {
 	type p struct {
 		title string
-		lines func(int) ([]string, []string)
+		lines func(int) ([]string, []intent)
 	}
 	burn := p{"Burn-down · remaining work per day", plain(d.burndownPanel)}
 	thru := p{"Throughput · per week", plain(d.throughputPanel)}
@@ -441,11 +441,11 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 	box := 0
 	// Every box is a stop for the keyboard, as every panel of the board is: its items, or,
 	// without any, its title. A box draws its top border and title above the panel's lines.
-	mark := func(base, height, x0, x1 int, title string, acts []string) {
+	mark := func(base, height, x0, x1 int, title string, acts []intent) {
 		box++
 		last, n := base+height-1, len(targets)
 		for i, a := range acts {
-			if a != "" {
+			if !a.none() {
 				targets = append(targets, itarget{line: base + 2 + i, x0: x0, x1: x1, act: a, box: box, last: last})
 			}
 		}
@@ -489,24 +489,14 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 func (m *model) insightsTap(x, y int) {
 	for _, t := range m.insTargets {
 		if y == t.line && x >= t.x0 && x < t.x1 {
-			if t.act == "" {
+			if t.act.none() {
 				m.insSel = slices.IndexFunc(m.insAll, func(a itarget) bool { return a.box == t.box })
 				return
 			}
-			m.insightsAct(t.act)
+			m.perform(t.act)
 			return
 		}
 	}
-}
-
-// insightsAct opens a ticket ("t:<id>") or shows the board filtered ("f:<filter>").
-func (m *model) insightsAct(act string) {
-	if id, ok := strings.CutPrefix(act, "t:"); ok {
-		m.show(id)
-		return
-	}
-	m.insights, m.filter = false, strings.TrimPrefix(act, "f:") // the board, filtered, with what it found in front
-	m.followFilter()
 }
 
 // insightsBox moves the keyboard selection to the first stop of the next (+1) or previous
@@ -599,7 +589,7 @@ func (m *model) insFollow(down bool) {
 // insReveal scrolls the selection into view; a box without items, whole if it fits.
 func (m *model) insReveal() {
 	t, view := m.insAll[m.insSel], max(m.insView, 1)
-	if t.act == "" {
+	if t.act.none() {
 		if t.line-1 < m.insOff || t.last >= m.insOff+view {
 			m.insOff = max(0, t.line-1)
 		}

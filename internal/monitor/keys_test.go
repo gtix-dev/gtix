@@ -211,7 +211,7 @@ func TestEditRunsOneAtATime(t *testing.T) {
 	if _, a := m.Update(runeKey('a')); a != nil || ran != 0 || !strings.Contains(m.note, "edit r still runs") {
 		t.Fatalf("a while editing: %v ran %d %q", a, ran, m.note)
 	}
-	m.Update(actDoneMsg{verb: "edit", id: "r"})
+	m.Update(actDoneMsg{verb: verbEdit, id: "r"})
 	if m.acting != "" || !strings.Contains(m.note, "edited r") {
 		t.Fatalf("after the editor: acting %q note %q", m.acting, m.note)
 	}
@@ -375,7 +375,7 @@ func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 	gitIn(t, repo, "checkout", "-q", "--detach")
 	m.Update(runeKey('S'))
 	for range 10 { // a scope row: one that b binds
-		if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].bind != nil {
+		if sc, _ := m.d.scopes(); sc.rows[m.sel["scopes"]].act.bind {
 			break
 		}
 		m.Update(runeKey('j'))
@@ -576,3 +576,17 @@ func TestSyncWithRemotePushesPending(t *testing.T) {
 }
 
 func lastLine(s string) string { return s[strings.LastIndex(s, "\n")+1:] }
+
+// Each action reports itself done in the words it always used.
+func TestActionPastTense(t *testing.T) {
+	want := map[verb]string{"approve": "approved", "reject": "rejected", "review": "submitted",
+		"close": "closed", "reopen": "reopened", verbEdit: "edit", verbCreate: "create"}
+	for v, w := range want {
+		if got := v.past(); got != w {
+			t.Errorf("%s: %q, want %q", v, got, w)
+		}
+	}
+	if len(actions) != 5 {
+		t.Errorf("%d actions: name the past tense of the new one here", len(actions))
+	}
+}

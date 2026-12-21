@@ -345,15 +345,15 @@ func (m *model) screen() ([]panel, []int) {
 		if p.n >= 0 {
 			count = fmt.Sprintf("%d", p.n)
 		}
-		menu.rows = append(menu.rows, row{lead: sBold.Render(p.short), suffix: sDim.Render(count), title: sDim.Render(panelSpecs[p.key].hint), open: string(p.key)})
+		menu.rows = append(menu.rows, row{lead: sBold.Render(p.short), suffix: sDim.Render(count), title: sDim.Render(panelSpecs[p.key].hint), act: focusOn(p.key)})
 	}
-	menu.rows = append(menu.rows, row{lead: sBold.Render("Insights"), title: sDim.Render("burn-down, throughput, forecast, flow, cycle time"), open: "insights"})
+	menu.rows = append(menu.rows, row{lead: sBold.Render("Insights"), title: sDim.Render("burn-down, throughput, forecast, flow, cycle time"), act: intent{kind: doInsights}})
 	if v := m.d.a.View; v.Scope != "" {
 		label, hint := "All scopes", "show every ticket, not only "+v.Scope
 		if v.All {
 			label, hint = "Scope "+v.Scope, "back to the tickets of "+v.Scope
 		}
-		menu.rows = append(menu.rows, row{lead: sBold.Render(label), title: sDim.Render(hint), open: "all"})
+		menu.rows = append(menu.rows, row{lead: sBold.Render(label), title: sDim.Render(hint), act: intent{kind: doAllScopes}})
 	}
 	ps = append(ps, menu)
 	var order []int // as the tab bar: the panels with a tab, More, then those only in the menu
@@ -375,25 +375,11 @@ func (m *model) screen() ([]panel, []int) {
 
 // open acts on a row: a menu entry opens its panel, a ticket row opens the ticket.
 func (m *model) open(r row) {
-	switch {
-	case r.do != nil:
-		from, before := m.focus, m.noteAt
-		r.do(m)
-		if from == pScopes { // a scope chosen: show it
-			m.findScope("") // the cursor stays on the scope chosen
-			m.backToBoard(true, before)
-		}
-	case r.open == "insights":
-		m.insights, m.insOff, m.insSel = true, 0, -1
-	case r.open == "all": // from the More menu: show the board in the new view
-		before := m.noteAt
-		m.toggleAll()
-		m.backToBoard(true, before)
-	case r.open != "":
-		m.focus = panelID(r.open)
-	case r.id != "" && m.d.a.ByID[r.id] != nil:
-		m.show(r.id)
+	it := r.act
+	if it.none() && r.id != "" && m.d.a.ByID[r.id] != nil {
+		it = openTicket(r.id)
 	}
+	m.perform(it)
 }
 
 func (m *model) Init() tea.Cmd {
@@ -711,7 +697,6 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 }
 
 // isBack says key goes one step back: esc, backspace and q, the same on every screen.
-func isBack(key string) bool { return key == "esc" || key == "backspace" || key == "q" }
 
 // quitWindow is how long a first back on the board waits for the second: as long as its
 // note shows.
@@ -720,7 +705,7 @@ const quitWindow = noteTTL
 // fold expands (+) or collapses (-) the selected row's children; - on a child collapses its
 // parent and selects it; * expands every row of the panel that has children, or collapses
 // them all when each is open.
-func (m *model) fold(p panel, key string) {
+func (m *model) fold(p panel, op foldOp) {
 	if m.o.expanded == nil {
 		m.o.expanded = map[string]bool{}
 		m.d.expanded = m.o.expanded
@@ -749,20 +734,20 @@ func (m *model) fold(p panel, key string) {
 			}
 		}
 	}()
-	if key == "±" { // a tap on the marker: the other way
-		key = "+"
+	if op == foldToggle { // a tap on the marker: the other way
+		op = foldOpen
 		if m.o.expanded[r.id] {
-			key = "-"
+			op = foldClose
 		}
 	}
 	switch {
-	case key == "+" && r.kids:
+	case op == foldOpen && r.kids:
 		m.o.expanded[r.id] = true
-	case key == "+" && r.id != "": // say why nothing opens
+	case op == foldOpen && r.id != "": // say why nothing opens
 		m.flash(sDim.Render(r.id + " has no children to show (▸ marks the rows that have)"))
-	case key == "-" && r.kids && m.o.expanded[r.id]: // a tree row (not Activity's) that is open
+	case op == foldClose && r.kids && m.o.expanded[r.id]: // a tree row (not Activity's) that is open
 		delete(m.o.expanded, r.id)
-	case key == "-" && r.under != "":
+	case op == foldClose && r.under != "":
 		delete(m.o.expanded, r.under)
 		for j := i - 1; j >= 0; j-- { // the parent's row, above
 			if p.rows[j].id == r.under {
@@ -770,7 +755,7 @@ func (m *model) fold(p panel, key string) {
 				break
 			}
 		}
-	case key == "*" && slices.ContainsFunc(p.rows, func(q row) bool { return q.kids }):
+	case op == foldAll && slices.ContainsFunc(p.rows, func(q row) bool { return q.kids }):
 		open := true // every level shown: * hides them all, else shows them all
 		for _, q := range p.rows {
 			open = open && (!q.kids || m.o.expanded[q.id])
@@ -886,10 +871,10 @@ func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
 		return false // the More menu and its panels: their rows only
 	}
 	dir := 0
-	switch {
-	case (key == "j" || key == "down") && m.sel[p.key] >= len(p.rows)-1:
+	switch n := navOf(key); {
+	case n == navDown && m.sel[p.key] >= len(p.rows)-1:
 		dir = 1
-	case (key == "k" || key == "up") && m.sel[p.key] <= 0:
+	case n == navUp && m.sel[p.key] <= 0:
 		dir = -1
 	default:
 		return false
@@ -1074,23 +1059,25 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 	if cmd, ok := m.actionKey(key); ok {
 		return cmd
 	}
+	n := navOf(key)
+	d, isDigit := digit(key)
 	switch {
 	case key == "enter" && m.detailSel >= 0 && m.detailSel < len(m.related()): // into the related ticket
 		m.show(m.related()[m.detailSel].id)
 	case isBack(key) || key == "enter":
 		m.back()
-	case key == "j" || key == "down": // as on Insights: the items, the related tickets
+	case n == navDown: // as on Insights: the items, the related tickets
 		m.detailHead = false
 		m.relatedStep(1)
-	case key == "k" || key == "up":
+	case n == navUp:
 		m.detailHead = false
 		m.relatedStep(-1)
-	case key == "tab" || key == "l" || key == "right" || key == "]": // the boxes, its sections
+	case n == navNext: // the boxes, its sections
 		m.sectionStep(1)
-	case key == "shift+tab" || key == "h" || key == "left" || key == "[":
+	case n == navPrev:
 		m.sectionStep(-1)
-	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
-		m.sectionJump(int(key[0] - '1'))
+	case isDigit:
+		m.sectionJump(d - 1)
 	case key == "?":
 		m.help = true
 	default:
@@ -1119,33 +1106,36 @@ func (m *model) insightsKey(key string) tea.Cmd {
 		m.help = true
 	case "/": // the filter is the board's: it shows what it finds there
 		m.insights, m.filtering = false, true
-	case "tab", "l", "right", "]":
-		m.insightsBox(1)
-	case "shift+tab", "h", "left", "[":
-		m.insightsBox(-1)
-	case "j", "down":
-		m.insightsStep(1)
-	case "k", "up":
-		m.insightsStep(-1)
 	case "enter":
-		if m.insSel >= 0 && m.insSel < len(m.insAll) && m.insAll[m.insSel].act != "" {
-			m.insightsAct(m.insAll[m.insSel].act)
+		if m.insSel >= 0 && m.insSel < len(m.insAll) && !m.insAll[m.insSel].act.none() {
+			m.perform(m.insAll[m.insSel].act)
 		}
 	default:
-		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' {
-			m.insightsJump(int(key[0] - '0'))
+		if d, ok := digit(key); ok {
+			m.insightsJump(d)
 			return nil
 		}
-		before := m.insOff
-		if scrollKey(&m.insOff, key, max(1, m.h-4)) {
-			switch key {
-			case "g", "home": // the top and its first stop, as g selects the first row
-				m.insSel = -1
-				m.insightsStep(1)
-			case "G", "end": // the bottom and its last stop
-				m.insSel = len(m.insAll) - 1
-			default:
-				m.insFollow(m.insOff >= before)
+		switch n := navOf(key); n {
+		case navNext:
+			m.insightsBox(1)
+		case navPrev:
+			m.insightsBox(-1)
+		case navDown:
+			m.insightsStep(1)
+		case navUp:
+			m.insightsStep(-1)
+		default:
+			before := m.insOff
+			if scrollKey(&m.insOff, key, max(1, m.h-4)) {
+				switch n {
+				case navTop: // the top and its first stop, as g selects the first row
+					m.insSel = -1
+					m.insightsStep(1)
+				case navEnd: // the bottom and its last stop
+					m.insSel = len(m.insAll) - 1
+				default:
+					m.insFollow(m.insOff >= before)
+				}
 			}
 		}
 	}
@@ -1197,8 +1187,8 @@ func (m *model) boardKey(key string) tea.Cmd {
 	cur := m.focusIndex(ps, order)
 	p := ps[order[cur]]
 	if i := m.sel[p.key]; key == "b" && p.key == pScopes { // elsewhere b pages up
-		if i < len(p.rows) && p.rows[i].bind != nil {
-			if m.bindScope(*p.rows[i].bind) { // a failure stays in the panel, with the error
+		if i < len(p.rows) && p.rows[i].act.bind {
+			if m.bindScope(p.rows[i].act.text) { // a failure stays in the panel, with the error
 				m.findScope("")
 				m.backToBoard(false, time.Time{}) // bindScope says what it bound
 			}
@@ -1235,8 +1225,12 @@ func (m *model) boardKey(key string) tea.Cmd {
 		}
 	case "S":
 		m.focus = pScopes
-	case "+", "-", "*":
-		m.fold(p, key)
+	case "+":
+		m.fold(p, foldOpen)
+	case "-":
+		m.fold(p, foldClose)
+	case "*":
+		m.fold(p, foldAll)
 	case "?":
 		m.help = true
 	case "/":
@@ -1255,23 +1249,27 @@ func (m *model) boardKey(key string) tea.Cmd {
 		m.reload()
 	case "s":
 		return m.syncNow(true)
-	case "tab", "l", "right", "]":
-		m.focus = ps[order[(cur+1)%len(order)]].key
-	case "shift+tab", "h", "left", "[":
-		m.focus = ps[order[(cur+len(order)-1)%len(order)]].key
 	case "enter":
 		if i := m.sel[p.key]; i < len(p.rows) {
 			m.open(p.rows[i])
 		}
 	default:
+		switch navOf(key) {
+		case navNext:
+			m.focus = ps[order[(cur+1)%len(order)]].key
+			return nil
+		case navPrev:
+			m.focus = ps[order[(cur+len(order)-1)%len(order)]].key
+			return nil
+		}
 		if m.crossKey(ps, order, cur, key) {
 			return nil
 		}
 		if m.listKey(p, key) {
 			return nil
 		}
-		if len(key) == 1 && key[0] >= '1' && key[0] <= '9' && int(key[0]-'1') < len(order) {
-			m.focus = ps[order[key[0]-'1']].key
+		if d, ok := digit(key); ok && d-1 < len(order) {
+			m.focus = ps[order[d-1]].key
 		}
 	}
 	return nil
@@ -1696,7 +1694,7 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 			}
 			m.sel[r.key] = idx
 			if p.rows[idx].onMark(e.X - r.x - 1) { // the marker, inside the border: fold, not open
-				m.fold(*p, "±")
+				m.fold(*p, foldToggle)
 				return
 			}
 			m.open(p.rows[idx])

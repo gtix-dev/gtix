@@ -19,15 +19,34 @@ import (
 type action struct {
 	key string
 	ticket.Transition
+	past string // what the footer says once it is done: "approved"
 }
 
 // Actions without a reason run at once; reject and close ask for theirs first.
 var actions = []action{
-	{"a", ticket.Approve},
-	{"x", ticket.Reject},
-	{"R", ticket.Review},
-	{"C", ticket.Close},
-	{"O", ticket.Reopen},
+	{"a", ticket.Approve, "approved"},
+	{"x", ticket.Reject, "rejected"},
+	{"R", ticket.Review, "submitted"},
+	{"C", ticket.Close, "closed"},
+	{"O", ticket.Reopen, "reopened"},
+}
+
+// verb names what an action does: a transition's name, or one of these.
+type verb string
+
+const (
+	verbEdit   verb = "edit"   // the editor on the ticket
+	verbCreate verb = "create" // a new ticket
+)
+
+// past is the verb as the footer reports it done.
+func (v verb) past() string {
+	for _, a := range actions {
+		if verb(a.Name) == v {
+			return a.past
+		}
+	}
+	return string(v)
 }
 
 func (a action) fits(t *ticket.Ticket) bool { return a.Allows(t.Status) }
@@ -41,8 +60,9 @@ type ask struct {
 }
 
 type actDoneMsg struct {
-	verb, id, out string
-	err           error
+	verb    verb
+	id, out string
+	err     error
 }
 
 // selected is the ticket an action applies to: the open one, else the focused row's.
@@ -80,7 +100,7 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 			m.flash(sBad.Render("this monitor cannot change tickets"))
 			return nil, true
 		}
-		q := &ask{a: action{key: "n", Transition: ticket.Transition{Name: "create", NeedsReason: true}}, create: true}
+		q := &ask{a: action{key: "n", Transition: ticket.Transition{Name: string(verbCreate), NeedsReason: true}}, create: true}
 		if t := m.selected(); t != nil && t.Type == ticket.TypeEpic && t.Status != ticket.Closed {
 			q.id = t.ID
 		}
@@ -94,7 +114,7 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		id := t.ID
 		m.acting = "edit " + id
 		return tea.ExecProcess(m.o.Edit(id), func(err error) tea.Msg {
-			return actDoneMsg{verb: "edit", id: id, err: err}
+			return actDoneMsg{verb: verbEdit, id: id, err: err}
 		}), true
 	}
 	for _, a := range actions {
@@ -111,7 +131,7 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		case !a.fits(t):
 			m.flash(sBad.Render(fmt.Sprintf("%s is %s: cannot %s it", t.ID, t.Status.Label(), a.Name)))
 		case !a.NeedsReason:
-			return m.run(a.Name, t.ID, []string{a.Name, t.ID}), true
+			return m.run(verb(a.Name), t.ID, []string{a.Name, t.ID}), true
 		default:
 			m.ask = &ask{a: a, id: t.ID}
 		}
@@ -152,7 +172,7 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		case reason != "":
 			args = append(args, "--reason", reason)
 		}
-		return m.run(q.a.Name, q.id, args)
+		return m.run(verb(q.a.Name), q.id, args)
 	case tea.KeyBackspace:
 		if r := []rune(q.input); len(r) > 0 {
 			q.input = string(r[:len(r)-1])
@@ -174,16 +194,16 @@ func (m *model) busy() bool {
 }
 
 // run runs the command of an action in the background; done shows how it went.
-func (m *model) run(verb, id string, args []string) tea.Cmd {
+func (m *model) run(v verb, id string, args []string) tea.Cmd {
 	if m.busy() {
 		return nil
 	}
-	m.acting = verb + " " + id
+	m.acting = string(v) + " " + id
 	act := m.o.Act
-	m.flash(sDim.Render(verb + " " + id + "…"))
+	m.flash(sDim.Render(string(v) + " " + id + "…"))
 	return func() tea.Msg {
 		out, err := act(args...)
-		return actDoneMsg{verb: verb, id: id, out: out, err: err}
+		return actDoneMsg{verb: v, id: id, out: out, err: err}
 	}
 }
 
@@ -192,7 +212,7 @@ func (m *model) run(verb, id string, args []string) tea.Cmd {
 func (m *model) done(msg actDoneMsg) {
 	m.acting = ""
 	m.reload()
-	if msg.err != nil && msg.verb == "edit" { // the editor had the terminal: what it said is there
+	if msg.err != nil && msg.verb == verbEdit { // the editor had the terminal: what it said is there
 		m.popup(sBad, "edit "+msg.id+" failed", []string{msg.err.Error(), "",
 			"What gtix said is on the terminal under the monitor (scroll back after q). A change",
 			"saved but not committed (a signing key not loaded) is committed by the next change or sync."})
@@ -208,7 +228,7 @@ func (m *model) done(msg actDoneMsg) {
 		for l := range strings.SplitSeq(text, "\n") {
 			lines = append(lines, strings.TrimPrefix(l, "gtix: "))
 		}
-		what := strings.TrimSpace(msg.verb + " " + msg.id)
+		what := strings.TrimSpace(string(msg.verb) + " " + msg.id)
 		if strings.Contains(text, store.Saved) {
 			lines = append(lines, "", "The monitor cannot ask for a passphrase. Unlock the key as above, or run the command in a terminal.")
 			m.popup(sWarn, what+": saved, not committed yet", lines)
@@ -220,9 +240,9 @@ func (m *model) done(msg actDoneMsg) {
 		return
 	}
 	switch {
-	case msg.verb == "edit":
+	case msg.verb == verbEdit:
 		m.flash(sOK.Render("edited " + msg.id))
-	case msg.verb == "create":
+	case msg.verb == verbCreate:
 		id := ""
 		for l := range strings.SplitSeq(msg.out, "\n") { // the id; notes start with gtix:
 			if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "gtix:") {
@@ -239,7 +259,7 @@ func (m *model) done(msg actDoneMsg) {
 			st = " → " + t.Status.Label()
 		}
 		var note strings.Builder
-		note.WriteString(sOK.Render(fmt.Sprintf("%s %s%s · s commits and syncs", pastTense(msg.verb), msg.id, st)))
+		note.WriteString(sOK.Render(fmt.Sprintf("%s %s%s · s commits and syncs", msg.verb.past(), msg.id, st)))
 		for l := range strings.SplitSeq(msg.out, "\n") { // what the command noted, e.g. an unmerged commit
 			if n, ok := strings.CutPrefix(strings.TrimSpace(l), "gtix: note: "); ok {
 				note.WriteString(" · " + sWarn.Render(n))
@@ -247,20 +267,6 @@ func (m *model) done(msg actDoneMsg) {
 		}
 		m.flash(note.String())
 	}
-}
-
-func pastTense(verb string) string {
-	switch verb {
-	case "approve":
-		return "approved"
-	case "review":
-		return "submitted"
-	case "reject", "reopen":
-		return verb + "ed"
-	case "close":
-		return "closed"
-	}
-	return verb
 }
 
 // askLine is the footer while an action waits for confirmation.

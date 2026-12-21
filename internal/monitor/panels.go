@@ -46,14 +46,12 @@ type row struct {
 	id                  string
 	lead, title, suffix string // styled
 	metaFirst           bool
-	open                string         // panel key this row opens (menu entries)
-	do                  func(m *model) // action of the row (scopes panel)
-	bind                *string        // scope "b" binds the branch to (scopes panel)
-	scope               string         // the scope a scopes-panel row selects
-	under               string         // the ticket an expanded row is a child of ("" at the top)
-	kids                bool           // the row's ticket has children: + expands it
-	depth               int            // how deep under an expanded row (0 at the top)
-	pre                 string         // its place in the tree: the indent and ▸/▾ (tree)
+	act                 intent // what choosing it does; none: open the ticket id
+	scope               string // the scope a scopes-panel row selects
+	under               string // the ticket an expanded row is a child of ("" at the top)
+	kids                bool   // the row's ticket has children: + expands it
+	depth               int    // how deep under an expanded row (0 at the top)
+	pre                 string // its place in the tree: the indent and ▸/▾ (tree)
 	// grow renders lead, title and suffix again for w columns (without pre), when the row
 	// has more to show on a wider line: longer bars, words for the marks
 	grow func(w int) (lead, title, suffix string)
@@ -497,18 +495,15 @@ func (d *data) scopes() (panel, bool) {
 		name := d.branchScope
 		p.rows = append(p.rows, row{lead: sTitle.Render("↩ ") + sBold.Render("branch scope"),
 			title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
-			do:    func(m *model) { m.pickScope(nil) }})
+			act:   intent{kind: doBranchScope}})
 	}
 	if v.Scope != "" && d.scopeFind == "" {
 		label, hint := "All tickets", fmt.Sprintf("%d tickets, every scope", d.full.Total)
 		if v.All {
 			label, hint = "Scope "+ticket.ScopeTitle(v.Scope), "back from all tickets"
 		}
-		r := row{lead: sTitle.Render("◇ ") + sBold.Render(label), title: sDim.Render(hint), do: func(m *model) { m.toggleAll() }}
-		if !v.All {
-			none := "" // b: the branch gets no default, every ticket (gtix scope --clear)
-			r.bind = &none
-		}
+		// b: the branch gets no default, every ticket (gtix scope --clear)
+		r := row{lead: sTitle.Render("◇ ") + sBold.Render(label), title: sDim.Render(hint), act: intent{kind: doAllTickets, bind: !v.All}}
 		p.rows = append(p.rows, r)
 	}
 	nameW := 0
@@ -558,14 +553,13 @@ func (d *data) scopes() (panel, bool) {
 		if !s.Last.IsZero() {
 			more = append(more, sDim.Render(ticket.Age(d.now.Sub(s.Last))))
 		}
-		pick, bind := key, key // the unscoped tickets bind as "-", not as no scope
 		rest := strings.Join(more, sDim.Render(" · "))
 		maxRest = max(maxRest, lipgloss.Width(rest))
 		if rest != "" {
 			rest = sDim.Render("· ") + rest // after the counts
 		}
 		p.rows = append(p.rows, row{lead: lead(6), suffix: counts, title: rest, metaFirst: true,
-			do: func(m *model) { m.pickScope(&pick) }, bind: &bind, scope: key,
+			act: pickScopeOf(key), scope: key, // the unscoped tickets bind as "-", not as no scope
 			grow: func(w int) (string, string, string) {
 				// the room the widest row leaves after the name, the counts and the rest goes to
 				// the marks' names and then to the bar, the same on every row so that they line up

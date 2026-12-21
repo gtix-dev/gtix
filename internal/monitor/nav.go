@@ -63,22 +63,22 @@ func (m *model) scroll(p panel, d int) {
 
 // listKey handles the navigation keys of a list panel; it reports whether it used the key.
 func (m *model) listKey(p panel, key string) bool {
-	switch key {
-	case "j", "down":
+	switch navOf(key) {
+	case navDown:
 		m.move(p, 1)
-	case "k", "up":
+	case navUp:
 		m.move(p, -1)
-	case "ctrl+d", "d":
+	case navHalfDown:
 		m.move(p, max(1, m.page(p)/2))
-	case "ctrl+u", "u":
+	case navHalfUp:
 		m.move(p, -max(1, m.page(p)/2))
-	case "pgdown", "f", " ":
+	case navPageDown:
 		m.move(p, m.page(p))
-	case "pgup", "b":
+	case navPageUp:
 		m.move(p, -m.page(p))
-	case "g", "home":
+	case navTop:
 		m.sel[p.key] = 0
-	case "G", "end":
+	case navEnd:
 		m.sel[p.key] = max(0, len(p.rows)-1)
 	default:
 		return false
@@ -95,22 +95,22 @@ func (m *model) detailKey(key string) {
 
 // scrollKey applies a navigation key to a line offset of a scrollable page.
 func scrollKey(off *int, key string, page int) bool {
-	switch key {
-	case "j", "down":
+	switch navOf(key) {
+	case navDown:
 		*off++
-	case "k", "up":
+	case navUp:
 		*off--
-	case "ctrl+d", "d":
+	case navHalfDown:
 		*off += page / 2
-	case "ctrl+u", "u":
+	case navHalfUp:
 		*off -= page / 2
-	case "pgdown", "f", " ":
+	case navPageDown:
 		*off += page
-	case "pgup", "b":
+	case navPageUp:
 		*off -= page
-	case "g", "home":
+	case navTop:
 		*off = 0
-	case "G", "end":
+	case navEnd:
 		*off = offEnd
 	default:
 		return false

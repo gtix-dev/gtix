@@ -1069,7 +1069,7 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 40})
 	key(runes("i"))
 	onScreen("at first")
-	if m.insSel != 0 || m.insAll[0].box != 1 || m.insAll[0].act != "" {
+	if m.insSel != 0 || m.insAll[0].box != 1 || !m.insAll[0].act.none() {
 		t.Fatalf("at first: the burn-down's title, got %+v", m.insAll[m.insSel])
 	}
 	boxes := map[int]bool{}
@@ -1127,13 +1127,13 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 		t.Fatalf("←: box %d", got)
 	}
 	// the digits jump to a box; enter opens a ticket there
-	gantt := m.insAll[slices.IndexFunc(m.insAll, func(x itarget) bool { return strings.HasPrefix(x.act, "t:") })].box
+	gantt := m.insAll[slices.IndexFunc(m.insAll, func(x itarget) bool { return x.act.kind == doTicket })].box
 	key(runes(fmt.Sprint(gantt)))
-	if x := m.insAll[m.insSel]; x.box != gantt || !strings.HasPrefix(x.act, "t:") {
+	if x := m.insAll[m.insSel]; x.box != gantt || x.act.kind != doTicket {
 		t.Fatalf("%d: %+v", gantt, x)
 	}
 	onScreen("digit")
-	want := strings.TrimPrefix(m.insAll[m.insSel].act, "t:")
+	want := m.insAll[m.insSel].act.id
 	key(tea.KeyMsg{Type: tea.KeyEnter})
 	if m.detail != want {
 		t.Fatalf("enter opened %q, want %q", m.detail, want)
@@ -2078,8 +2078,8 @@ func TestTabsMenuAndOrderAgreeAtEveryWidth(t *testing.T) {
 				continue
 			}
 			for _, r := range p.rows {
-				if slices.Contains(bar.keys, panelID(r.open)) {
-					t.Fatalf("width %d: the More menu lists %q, which has a tab", w, r.open)
+				if slices.Contains(bar.keys, r.act.panel) {
+					t.Fatalf("width %d: the More menu lists %q, which has a tab", w, r.act.panel)
 				}
 			}
 		}
@@ -2334,11 +2334,11 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 		ps, _ := m.screen()
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })]
 	}
-	m.fold(bl(), "*")
+	m.fold(bl(), foldAll)
 	if !m.o.expanded["p1"] || !m.o.expanded["q1"] || !slices.ContainsFunc(bl().rows, func(r row) bool { return r.id == "q2" }) {
 		t.Fatalf("* did not open every level: %v", m.o.expanded)
 	}
-	m.fold(bl(), "*")
+	m.fold(bl(), foldAll)
 	if len(m.o.expanded) != 0 {
 		t.Fatalf("* left levels open: %v", m.o.expanded)
 	}
@@ -2350,7 +2350,7 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 		t.Fatalf("Ready for the no-op: %d rows", len(rp.rows))
 	}
 	m.sel["ready"] = 1
-	m.fold(rp, "*")
+	m.fold(rp, foldAll)
 	if len(m.o.expanded) != 0 || m.sel["ready"] != 1 {
 		t.Fatalf("* without children: %v, cursor %d", m.o.expanded, m.sel["ready"])
 	}
@@ -2448,7 +2448,7 @@ func TestStarOnACycleEnds(t *testing.T) {
 	}
 	m := loaded(t, s, Options{}, 120, 40)
 	ps, _ := m.screen()
-	m.fold(ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })], "*")
+	m.fold(ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })], foldAll)
 	if !m.o.expanded["y1"] || !m.o.expanded["y2"] {
 		t.Fatalf("* on a cycle: %v", m.o.expanded)
 	}
@@ -2669,12 +2669,12 @@ func TestReviewRoundThree(t *testing.T) {
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "epics" })]
 	}
 	m.sel["epics"] = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2" })
-	m.fold(ep(), "*")
+	m.fold(ep(), foldAll)
 	if r := ep().rows[m.sel["epics"]]; r.id != "e2" {
 		t.Fatalf("* moved the cursor to %s", r.id)
 	}
 	m.sel["epics"] = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2a" })
-	m.fold(ep(), "*") // folded away: its parent's row
+	m.fold(ep(), foldAll) // folded away: its parent's row
 	if r := ep().rows[m.sel["epics"]]; r.id != "e2" {
 		t.Fatalf("* folding: the cursor is on %s", r.id)
 	}
@@ -2779,7 +2779,7 @@ func TestReviewRoundFour(t *testing.T) {
 		t.Fatalf("Critical: no header below a row with children: %d", h)
 	}
 	m.sel["critical"] = h
-	m.fold(crit(), "*")
+	m.fold(crit(), foldAll)
 	if r := crit().rows[m.sel["critical"]]; !strings.Contains(ansi.Strip(r.lead), "most unblocking") {
 		t.Fatalf("* moved the cursor off the header to %q", r.id)
 	}
@@ -2796,7 +2796,7 @@ func TestReviewRoundFour(t *testing.T) {
 		t.Fatal("no ticket listed twice in Critical")
 	}
 	m.sel["critical"] = second
-	m.fold(crit(), "*")
+	m.fold(crit(), foldAll)
 	if got := m.sel["critical"]; crit().rows[got].id != rows[second].id || slices.IndexFunc(crit().rows, func(q row) bool { return q.id == rows[second].id }) == got {
 		t.Fatalf("* moved the cursor from the second copy of %s to row %d", rows[second].id, got)
 	}
@@ -2813,7 +2813,7 @@ func TestReviewRoundFour(t *testing.T) {
 		t.Fatalf("Blocked: bk at %d, not below b", own)
 	}
 	m.sel["blocked"] = own
-	m.fold(bl(), "*")
+	m.fold(bl(), foldAll)
 	if r := bl().rows[m.sel["blocked"]]; r.id != "bk" || r.under != "" {
 		t.Fatalf("* moved the cursor to %s under %q", r.id, r.under)
 	}
@@ -2858,7 +2858,7 @@ func TestReviewRoundFive(t *testing.T) {
 		t.Fatalf("Epics: W at %d, Y at %d", w, y)
 	}
 	m.sel["epics"] = y
-	m.fold(ep(), "*") // opens W above, with X and Y under it
+	m.fold(ep(), foldAll) // opens W above, with X and Y under it
 	if got := pathOf(ep().rows, m.sel["epics"]); strings.Join(got, "/") != "X/Y" {
 		t.Fatalf("* moved the cursor to %v", got)
 	}
@@ -3068,7 +3068,7 @@ func TestReviewRoundNine(t *testing.T) {
 		t.Fatal("no Activity row for c")
 	}
 	m.sel["activity"] = i
-	m.fold(act, "-")
+	m.fold(act, foldClose)
 	if !m.o.expanded["c"] {
 		t.Fatal("- in Activity folded c's tree")
 	}
@@ -3153,7 +3153,7 @@ func TestReviewRoundEleven(t *testing.T) {
 	}
 	was := b.rows[m.sel[b.key]].id
 	m.sel[a.key] = slices.IndexFunc(a.rows, func(x row) bool { return x.id == id })
-	m.fold(a, "+")
+	m.fold(a, foldOpen)
 	ps, _ = m.screen()
 	q := ps[slices.IndexFunc(ps, func(x panel) bool { return x.key == b.key })]
 	if len(q.rows) == len(b.rows) {
@@ -3262,7 +3262,7 @@ func TestReviewRoundThirteen(t *testing.T) {
 	}
 	id := p.rows[second].id
 	m.sel[p.key] = second
-	m.fold(p, "+")
+	m.fold(p, foldOpen)
 	ps, _ = m.screen()
 	q := ps[slices.IndexFunc(ps, func(x panel) bool { return x.key == p.key })]
 	if j := m.sel[p.key]; j == second || q.rows[j].id != id || placeOf(q.rows, j).nth[0] != 1 {
