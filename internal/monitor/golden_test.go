@@ -88,7 +88,7 @@ func goldenFrames(t *testing.T, s *store.Store, o Options, w, h int) string {
 	}
 	focus := []string{}
 	for _, p := range d.panels("") {
-		focus = append(focus, p.key)
+		focus = append(focus, string(p.key))
 	}
 	if w < 110 || h < 30 { // the More menu is the tabbed layout's
 		focus = append(focus, "more")

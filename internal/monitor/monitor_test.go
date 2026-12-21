@@ -1474,7 +1474,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	if h := strings.Count(m.View(), "\n") + 1; h != 40 {
 		t.Errorf("frame is %d lines, want 40", h)
 	}
-	var keys []string
+	var keys []panelID
 	for _, r := range m.rects {
 		keys = append(keys, r.key)
 		if r.w != 50 {
@@ -1484,7 +1484,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 			t.Errorf("%s is %d tall, more than its rows need", r.key, r.h)
 		}
 	}
-	if !strings.HasPrefix(strings.Join(keys, ","), "active,review,ready") { // then the other tabs that fit
+	if !strings.HasPrefix(joinIDs(keys, ","), "active,review,ready") { // then the other tabs that fit
 		t.Fatalf("stacked %v", keys)
 	}
 	// a tap on a row of the Next panel opens that ticket and focuses the panel
@@ -1977,7 +1977,7 @@ func TestRowKeysCrossPanels(t *testing.T) {
 	rows := func(n int) []row { return make([]row, n) }
 	ps := []panel{{key: "p1", rows: rows(2)}, {key: "empty"}, {key: "more", rows: rows(3)}, {key: "p2", rows: rows(3)}}
 	order := []int{0, 1, 2, 3}
-	m.sel = map[string]int{"p1": 0}
+	m.sel = map[panelID]int{"p1": 0}
 	if m.crossKey(ps, order, 0, "j") || m.crossKey(ps, order, 0, "x") {
 		t.Fatal("j inside a panel, or another key, crossed")
 	}
@@ -2060,7 +2060,7 @@ func TestTabsMenuAndOrderAgreeAtEveryWidth(t *testing.T) {
 		ps := m.d.panels(m.filter)
 		bar := m.tabLayout(ps)
 		m.focusPanel(bar.keys[0])
-		var walked []string
+		var walked []panelID
 		for range len(bar.keys) {
 			walked = append(walked, m.focus)
 			m.View()
@@ -2069,7 +2069,7 @@ func TestTabsMenuAndOrderAgreeAtEveryWidth(t *testing.T) {
 			}
 			m.Update(tea.KeyMsg{Type: tea.KeyRight})
 		}
-		if strings.Join(walked, " ") != strings.Join(bar.keys, " ") || m.focus != "more" {
+		if !slices.Equal(walked, bar.keys) || m.focus != "more" {
 			t.Fatalf("width %d: → walked %v then %q, the bar has %v", w, walked, m.focus, bar.keys)
 		}
 		all, _ := m.screen()
@@ -2078,7 +2078,7 @@ func TestTabsMenuAndOrderAgreeAtEveryWidth(t *testing.T) {
 				continue
 			}
 			for _, r := range p.rows {
-				if slices.Contains(bar.keys, r.open) {
+				if slices.Contains(bar.keys, panelID(r.open)) {
 					t.Fatalf("width %d: the More menu lists %q, which has a tab", w, r.open)
 				}
 			}
@@ -2206,7 +2206,7 @@ func TestSecondaryTabsAreBoardPanels(t *testing.T) {
 	// a panel only in the More menu: j past its last row stays
 	ps, order := m.screen()
 	bar := m.tabLayout(ps)
-	var only string // one with rows and a panel after it
+	var only panelID // one with rows and a panel after it
 	for n, i := range order[:len(order)-1] {
 		if k := ps[i].key; only == "" && k != "more" && !slices.Contains(bar.keys, k) && len(ps[i].rows) > 0 && n > 0 {
 			only = k
@@ -2263,8 +2263,8 @@ func TestWarningsTabOrMoreMark(t *testing.T) {
 func TestStackTakesTheOtherTabsInItsRoom(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 100, 53)
 	ps, _ := m.screen()
-	keys := func(p string) []string {
-		var ks []string
+	keys := func(p panelID) []panelID {
+		var ks []panelID
 		i := slices.IndexFunc(ps, func(q panel) bool { return q.key == p })
 		for _, q := range m.stacked(ps, ps[i]) {
 			ks = append(ks, q.key)
@@ -2296,7 +2296,7 @@ func TestStackTakesTheOtherTabsInItsRoom(t *testing.T) {
 	} {
 		m.Update(tea.WindowSizeMsg{Width: 100, Height: c.h})
 		ps, _ = m.screen()
-		if got := strings.Join(keys("ready"), " "); got != c.want {
+		if got := joinIDs(keys("ready"), " "); got != c.want {
 			t.Fatalf("height %d: the stack is %q, want %q", c.h, got, c.want)
 		}
 	}
@@ -3032,7 +3032,7 @@ func TestReviewRoundEight(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
 	ps := m.d.panels("")
 	bar := m.tabLayout(ps)
-	only := ""
+	var only panelID
 	for _, p := range ps { // a panel without a tab: alone, at full height
 		if p.key != "more" && !slices.Contains(bar.keys, p.key) && want(p) < 45-4 {
 			only = p.key
@@ -3403,11 +3403,11 @@ func TestReviewRoundEighteen(t *testing.T) {
 	m.filter = "step"
 	m.focusPanel("active")
 	m.View()
-	var keys []string
+	var keys []panelID
 	for _, r := range m.rects {
 		keys = append(keys, r.key)
 	}
-	if len(keys) < 3 || !slices.Equal(keys[:3], []string{"active", "review", "ready"}) {
+	if len(keys) < 3 || !slices.Equal(keys[:3], []panelID{pActive, pReview, pReady}) {
 		t.Fatalf("50x18 with a search: %v", keys)
 	}
 	m.focusPanel("found")
@@ -3445,7 +3445,7 @@ func TestSameNumbersOnEveryScreen(t *testing.T) {
 			t.Fatalf("%v: the focus starts on %q", sz, m.focus)
 		}
 		m.filter = c.filter // searching: the results come after Now, Review and Next
-		for d, want := range []string{"active", "review", "ready"} {
+		for d, want := range []panelID{pActive, pReview, pReady} {
 			m.Update(keyNamed(string(rune('1' + d))))
 			if m.focus != want {
 				t.Fatalf("%v: %d focuses %q, want %q", sz, d+1, m.focus, want)
@@ -3468,4 +3468,13 @@ func TestSameNumbersOnEveryScreen(t *testing.T) {
 	if b := numbered("╭───╮", 3); b != "╭───╮" {
 		t.Fatalf("a narrow box: %q", b)
 	}
+}
+
+// joinIDs joins panel ids as strings.Join joins strings.
+func joinIDs(ids []panelID, sep string) string {
+	s := make([]string, len(ids))
+	for i, id := range ids {
+		s[i] = string(id)
+	}
+	return strings.Join(s, sep)
 }

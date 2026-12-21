@@ -66,9 +66,10 @@ func card(r row, width, titleLines int, selected bool) []string {
 // tabs is what the tab bar holds before More: the panels with a tab, in order, and their
 // labels; primary counts the primary ones, full says they have their long names.
 type tabs struct {
-	keys, labels []string
-	primary      int
-	full         bool
+	keys    []panelID
+	labels  []string
+	primary int
+	full    bool
 }
 
 // tabLayout decides which panels have a tab at this width: the primary ones (named in full
@@ -83,13 +84,13 @@ func (m *model) tabLayout(ps []panel) tabs {
 			if q.key == k {
 				t.keys = append(t.keys, q.key)
 				t.labels = append(t.labels, fmt.Sprintf("%s %d", q.short, q.n))
-				long = append(long, fmt.Sprintf("%s %d", cmp.Or(tabNames[q.key], q.short), q.n))
+				long = append(long, fmt.Sprintf("%s %d", cmp.Or(panelSpecs[q.key].long, q.short), q.n))
 			}
 		}
 	}
 	t.primary = len(t.keys)
 	warned := "" // More carries a "!" while Warnings have no tab
-	if slices.ContainsFunc(ps, func(q panel) bool { return q.key == "warnings" }) {
+	if slices.ContainsFunc(ps, func(q panel) bool { return q.key == pWarnings }) {
 		warned = "!"
 	}
 	if barWidth(append(slices.Clone(long), warned+"More panels ▾")) <= m.w {
@@ -110,7 +111,7 @@ func (m *model) tabLayout(ps []panel) tabs {
 				if lipgloss.Width(r.short+" ▾") > lipgloss.Width(more) {
 					more = r.short + " ▾"
 				}
-				if r.key == "warnings" {
+				if r.key == pWarnings {
 					warn = "!"
 				}
 			}
@@ -119,7 +120,7 @@ func (m *model) tabLayout(ps []panel) tabs {
 			if q.n >= 0 {
 				l = fmt.Sprintf("%s %d", q.short, q.n)
 			}
-			if k == "warnings" {
+			if k == pWarnings {
 				l = sBad.Render("! ") + l
 			}
 			if barWidth(append(slices.Clone(t.labels), l, more)) > m.w {
@@ -132,15 +133,12 @@ func (m *model) tabLayout(ps []panel) tabs {
 }
 
 // hasTab says the panel has a tab of its own: it is part of the board, not of the More menu.
-func (m *model) hasTab(key string) bool {
+func (m *model) hasTab(key panelID) bool {
 	if !m.tabbed() {
 		return true
 	}
 	return slices.Contains(m.tabLayout(m.d.panels(m.filter)).keys, key)
 }
-
-// tabNames are the tabs' full names, for a screen wide enough for all of them.
-var tabNames = map[string]string{"active": "In progress", "review": "In review", "ready": "Ready · next"}
 
 // barWidth is the width of labels drawn as buttons: "[label] " each.
 func barWidth(labels []string) int {
@@ -162,8 +160,8 @@ func (m *model) tabbedView() string {
 	bar := m.tabLayout(ps)
 	labels, panels := slices.Clone(bar.labels), slices.Clone(bar.keys)
 	more := "More ▾"
-	warn := slices.ContainsFunc(ps, func(q panel) bool { return q.key == "warnings" }) && !slices.Contains(panels, "warnings")
-	if !slices.Contains(panels, p.key) && p.key != "more" {
+	warn := slices.ContainsFunc(ps, func(q panel) bool { return q.key == pWarnings }) && !slices.Contains(panels, pWarnings)
+	if !slices.Contains(panels, p.key) && p.key != pMore {
 		more = p.short + " ▾"
 	} else if bar.full && len(labels) == bar.primary {
 		more = "More panels ▾" // the long names, and no other tab took the room
@@ -182,7 +180,7 @@ func (m *model) tabbedView() string {
 		active = len(labels)
 	}
 	labels = append(labels, more)
-	panels = append(panels, "more")
+	panels = append(panels, pMore)
 	tabs := m.tabBar(2, labels, panels, active)
 	if band := m.stacked(ps, p); band != nil {
 		return m.stackedView(head, tabs, band, bar.keys)
@@ -196,7 +194,7 @@ func (m *model) tabbedView() string {
 	bodyTop := 4
 	bodyH := max(m.h-bodyTop-1, 3)
 	titleLines := 2
-	if p.key == "more" || w >= 90 {
+	if p.key == pMore || w >= 90 {
 		titleLines = 1
 	}
 	sel := min(m.sel[p.key], max(0, len(p.rows)-1))
@@ -267,7 +265,7 @@ func (m *model) stacked(ps []panel, p panel) []panel {
 		}
 	}
 	room := m.h - 4 // the header, counts and tabs, the footer
-	if i := slices.IndexFunc(band, func(q panel) bool { return q.key == "found" }); 4*len(band) > room && p.key != "found" && i >= 0 {
+	if i := slices.IndexFunc(band, func(q panel) bool { return q.key == pFound }); 4*len(band) > room && p.key != pFound && i >= 0 {
 		band = slices.Delete(band, i, i+1) // no room for the search results too: Now, Review and Next without them
 	}
 	if 4*len(band) > room { // a border, title and row each
@@ -296,7 +294,7 @@ func (m *model) stacked(ps []panel, p panel) []panel {
 	switch {
 	case slices.ContainsFunc(band, func(q panel) bool { return q.key == p.key }):
 		return band
-	case p.key != "more":
+	case p.key != pMore:
 		return []panel{p} // any other panel, from a tab or the More menu: a box of its own
 	}
 	return nil // the More menu: its entries as cards
@@ -305,7 +303,7 @@ func (m *model) stacked(ps []panel, p panel) []panel {
 // stackedView draws the primary panels one below the other, full width, as the dashboard
 // draws a column: each as tall as its rows need while they fit, tapped and scrolled the same
 // way (by their rectangles).
-func (m *model) stackedView(head, tabs string, band []panel, tabKeys []string) string {
+func (m *model) stackedView(head, tabs string, band []panel, tabKeys []panelID) string {
 	top := 3
 	hs := share(band, m.h-top-1, 4)
 	if len(band) == 1 { // alone: at full height, as the docs say (never below what share gave)
@@ -338,7 +336,7 @@ func (m *model) stackedView(head, tabs string, band []panel, tabKeys []string) s
 
 // compactFooter is the tabbed layout's last line: its buttons, the filter being typed, or an
 // error.
-func (m *model) compactFooter(y int, tabs []string) string {
+func (m *model) compactFooter(y int, tabs []panelID) string {
 	if m.ask != nil { // an action waiting for its confirmation or reason, as on the dashboard: before an error
 		return trunc(m.askLine(), m.w)
 	}

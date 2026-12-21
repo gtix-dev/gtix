@@ -63,7 +63,7 @@ func mouse(x, y int, b tea.MouseButton) tea.MouseMsg {
 }
 
 // tapRow taps the row i of a panel drawn as a box in the last frame.
-func tapRow(key string, i int) event {
+func tapRow(key panelID, i int) event {
 	return event{name: fmt.Sprintf("tap %s row %d", key, i), msg: func(m *model) tea.Msg {
 		for _, r := range m.rects {
 			if r.key == key && visible(m, key, i) {
@@ -75,7 +75,7 @@ func tapRow(key string, i int) event {
 }
 
 // visible says whether the row i of a panel was drawn in the last frame.
-func visible(m *model, key string, i int) bool {
+func visible(m *model, key panelID, i int) bool {
 	ps, _ := m.screen()
 	for _, p := range ps {
 		if p.key == key {
@@ -86,7 +86,7 @@ func visible(m *model, key string, i int) bool {
 }
 
 // tapMark taps the ▸/▾ marker of the row i of a panel drawn as a box in the last frame.
-func tapMark(key string, i int) event {
+func tapMark(key panelID, i int) event {
 	return event{name: fmt.Sprintf("tap %s marker %d", key, i), msg: func(m *model) tea.Msg {
 		ps, _ := m.screen()
 		for _, r := range m.rects {
@@ -126,7 +126,7 @@ func tapMore() event {
 }
 
 // wheel turns the wheel over the middle of a panel of the last frame (or the screen's).
-func wheel(key string, down bool) event {
+func wheel(key panelID, down bool) event {
 	b := tea.MouseButtonWheelUp
 	if down {
 		b = tea.MouseButtonWheelDown
@@ -154,7 +154,7 @@ func noView(es ...event) []event {
 // dump is the state that decides what the next event does, one field a line.
 func (m *model) dump(acts []string) string {
 	var b strings.Builder
-	keys := func(mp map[string]int) string {
+	keys := func(mp map[panelID]int) string {
 		var ks []string
 		for k, v := range mp {
 			ks = append(ks, fmt.Sprintf("%s=%d", k, v))

@@ -132,7 +132,7 @@ func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
 // show it, with the given panel focused ("" for the first).
 func Frame(s *store.Store, o Options, width, height int, focus string) (string, error) {
 	m := newModel(s, o)
-	m.w, m.h, m.focus = width, height, focus
+	m.w, m.h, m.focus = width, height, panelID(focus)
 	d, err := load(s, m.l, o, nil)
 	if err != nil {
 		return "", err
@@ -158,7 +158,7 @@ func colWidths(total, n int) []int {
 }
 
 func newModel(s *store.Store, o Options) *model {
-	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, detailSel: -1, sel: map[string]int{}, off: map[string]int{}, span: map[string]int{}}
+	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, detailSel: -1, sel: map[panelID]int{}, off: map[panelID]int{}, span: map[panelID]int{}}
 }
 
 // noteBox collects what the store repaired while the TUI owns the terminal (sync runs in a
@@ -223,8 +223,8 @@ type model struct {
 	d     *data
 	w, h  int
 
-	focus         string         // key of the focused panel
-	sel, off      map[string]int // cursor and scroll per panel key
+	focus         panelID         // the focused panel
+	sel, off      map[panelID]int // cursor and scroll per panel
 	filter        string
 	filtering     bool
 	help          bool
@@ -256,21 +256,21 @@ type model struct {
 	detail    string // ticket id shown full screen, "" for the dashboard
 	detailOff int
 
-	rects      []rect         // panel areas of the last frame (dashboard)
-	hits       []hit          // card areas of the last frame (tabbed)
-	buttons    []button       // clickable labels of the last frame
-	layout     int            // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
-	insights   bool           // the Insights page is shown ("i")
-	insTargets []itarget      // tappable parts of the Insights page, in screen lines
-	insAll     []itarget      // all of them, in page lines, for tab / enter
-	insSel     int            // selected one (tab), -1 for none
-	insView    int            // lines of the page on screen
-	insLines   int            // lines of the whole page
-	insOff     int            // its scroll offset
-	links      []link         // tappable lines of the open ticket, relative to the screen
-	span       map[string]int // rows of each panel visible in the last frame
-	nums       map[string]int // the digit that focuses each panel, drawn in its frame (1..9)
-	stack      []opened       // tickets opened before the current one, for back
+	rects      []rect          // panel areas of the last frame (dashboard)
+	hits       []hit           // card areas of the last frame (tabbed)
+	buttons    []button        // clickable labels of the last frame
+	layout     int             // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
+	insights   bool            // the Insights page is shown ("i")
+	insTargets []itarget       // tappable parts of the Insights page, in screen lines
+	insAll     []itarget       // all of them, in page lines, for tab / enter
+	insSel     int             // selected one (tab), -1 for none
+	insView    int             // lines of the page on screen
+	insLines   int             // lines of the whole page
+	insOff     int             // its scroll offset
+	links      []link          // tappable lines of the open ticket, relative to the screen
+	span       map[panelID]int // rows of each panel visible in the last frame
+	nums       map[panelID]int // the digit that focuses each panel, drawn in its frame (1..9)
+	stack      []opened        // tickets opened before the current one, for back
 }
 
 type opened struct {
@@ -297,9 +297,9 @@ func (m *model) back() {
 func (m *model) followFilter() {
 	switch {
 	case m.filter != "":
-		m.focus = "found"
-	case m.focus == "found":
-		m.focus = "active" // the first panel, as when the monitor starts
+		m.focus = pFound
+	case m.focus == pFound:
+		m.focus = pActive // the first panel, as when the monitor starts
 	}
 }
 
@@ -335,7 +335,7 @@ func (m *model) screen() ([]panel, []int) {
 	if !m.tabbed() {
 		return ps, makeLayout(ps, m.w).order()
 	}
-	menu := panel{key: "more", short: "More", n: -1, title: "More panels", empty: ""}
+	menu := panel{key: pMore, short: "More", n: -1, title: "More panels", empty: ""}
 	bar := m.tabLayout(ps)
 	for _, p := range ps {
 		if slices.Contains(bar.keys, p.key) { // it has a tab: not in the menu
@@ -345,7 +345,7 @@ func (m *model) screen() ([]panel, []int) {
 		if p.n >= 0 {
 			count = fmt.Sprintf("%d", p.n)
 		}
-		menu.rows = append(menu.rows, row{lead: sBold.Render(p.short), suffix: sDim.Render(count), title: sDim.Render(hints[p.key]), open: p.key})
+		menu.rows = append(menu.rows, row{lead: sBold.Render(p.short), suffix: sDim.Render(count), title: sDim.Render(panelSpecs[p.key].hint), open: string(p.key)})
 	}
 	menu.rows = append(menu.rows, row{lead: sBold.Render("Insights"), title: sDim.Render("burn-down, throughput, forecast, flow, cycle time"), open: "insights"})
 	if v := m.d.a.View; v.Scope != "" {
@@ -357,7 +357,7 @@ func (m *model) screen() ([]panel, []int) {
 	}
 	ps = append(ps, menu)
 	var order []int // as the tab bar: the panels with a tab, More, then those only in the menu
-	keys := append(slices.Clone(bar.keys), "more")
+	keys := append(slices.Clone(bar.keys), pMore)
 	for _, k := range secondaryTabs {
 		if !slices.Contains(keys, k) {
 			keys = append(keys, k)
@@ -373,27 +373,13 @@ func (m *model) screen() ([]panel, []int) {
 	return ps, order
 }
 
-// secondaryTabs are the panels after the primary ones in the tab bar, as many as fit.
-var secondaryTabs = []string{"closed", "epics", "blocked", "critical", "scopes", "boundary", "activity", "warnings"}
-
-var hints = map[string]string{
-	"scopes":   "every feature: progress, switch the view, the branch's default",
-	"boundary": "dependencies between this scope and others",
-	"blocked":  "tickets waiting on unresolved dependencies",
-	"critical": "longest dependency chain, and what unblocks most",
-	"epics":    "progress of open epics and parent tickets",
-	"activity": "newest log entries from every clone",
-	"warnings": "missing references, cycles, stale work",
-	"closed":   "recently closed tickets, newest first (c hides)",
-}
-
 // open acts on a row: a menu entry opens its panel, a ticket row opens the ticket.
 func (m *model) open(r row) {
 	switch {
 	case r.do != nil:
 		from, before := m.focus, m.noteAt
 		r.do(m)
-		if from == "scopes" { // a scope chosen: show it
+		if from == pScopes { // a scope chosen: show it
 			m.findScope("") // the cursor stays on the scope chosen
 			m.backToBoard(true, before)
 		}
@@ -404,7 +390,7 @@ func (m *model) open(r row) {
 		m.toggleAll()
 		m.backToBoard(true, before)
 	case r.open != "":
-		m.focus = r.open
+		m.focus = panelID(r.open)
 	case r.id != "" && m.d.a.ByID[r.id] != nil:
 		m.show(r.id)
 	}
@@ -488,15 +474,15 @@ func (m *model) toggleAll() {
 
 // resetLists moves every list but the scopes panel back to the top, after the view changed.
 func (m *model) resetLists() {
-	sel, off := m.sel["scopes"], m.off["scopes"]
-	m.sel, m.off = map[string]int{"scopes": sel}, map[string]int{"scopes": off}
+	sel, off := m.sel[pScopes], m.off[pScopes]
+	m.sel, m.off = map[panelID]int{pScopes: sel}, map[panelID]int{pScopes: off}
 }
 
 // backToBoard leaves a panel opened from the More menu, or the scopes panel after choosing a
 // scope, for the board, focused on what is next; scope says to name the scope now in view,
 // after what the reload of the new view said since before (a warning is not lost).
 func (m *model) backToBoard(scope bool, before time.Time) {
-	m.focus = "ready"
+	m.focus = pReady
 	if scope {
 		label := m.d.scopeLabel(true)
 		if label == "" {
@@ -527,7 +513,7 @@ func (m *model) cursorOnScope(key string) {
 	if sc, ok := m.d.scopes(); ok {
 		for i, r := range sc.rows {
 			if r.scope == key && key != "" {
-				m.sel["scopes"] = i
+				m.sel[pScopes] = i
 			}
 		}
 	}
@@ -715,7 +701,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		return m.detailModeKey(key)
 	case m.insights:
 		return m.insightsKey(key)
-	case isBack(key) && m.focus == "scopes" && m.o.scopeFind != "": // back: the scope search first
+	case isBack(key) && m.focus == pScopes && m.o.scopeFind != "": // back: the scope search first
 		m.findScope("")
 		return nil
 	case isBack(key) && m.filter == "" && m.hasTab(m.focus): // on the board itself
@@ -746,7 +732,7 @@ func (m *model) fold(p panel, key string) {
 	r := p.rows[i]
 	// the panels share the trees (a panel may list a ticket twice, too): each keeps its
 	// cursor on the row it was on, found again after the rows moved
-	keep := map[string]place{}
+	keep := map[panelID]place{}
 	before, _ := m.screen()
 	for _, q := range before {
 		if j := m.sel[q.key]; j < len(q.rows) {
@@ -908,7 +894,7 @@ func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
 	default:
 		return false
 	}
-	if i := cur + dir; i >= 0 && i < len(order) && ps[order[i]].key != "more" {
+	if i := cur + dir; i >= 0 && i < len(order) && ps[order[i]].key != pMore {
 		q := ps[order[i]]
 		m.focus = q.key
 		if dir > 0 {
@@ -1020,7 +1006,7 @@ func (m *model) quitKey(armed bool) tea.Cmd {
 }
 
 // focusPanel shows panel, leaving help, detail and filter: a tap on its tab.
-func (m *model) focusPanel(panel string) {
+func (m *model) focusPanel(panel panelID) {
 	m.help, m.detail, m.filtering, m.stack = false, "", false, nil
 	m.focus = panel
 }
@@ -1037,11 +1023,11 @@ func (m *model) findScope(text string) {
 		return // nothing changes: the cursor stays
 	}
 	on := ""
-	if sc, ok := m.d.scopes(); ok && m.sel["scopes"] < len(sc.rows) {
-		on = sc.rows[m.sel["scopes"]].scope
+	if sc, ok := m.d.scopes(); ok && m.sel[pScopes] < len(sc.rows) {
+		on = sc.rows[m.sel[pScopes]].scope
 	}
 	m.o.scopeFind, m.d.scopeFind = text, text
-	m.sel["scopes"], m.off["scopes"] = 0, 0
+	m.sel[pScopes], m.off[pScopes] = 0, 0
 	if text == "" {
 		m.cursorOnScope(on)
 	}
@@ -1079,7 +1065,7 @@ func (m *model) filterKey(k tea.KeyMsg) {
 	case tea.KeyRunes, tea.KeySpace:
 		m.filter += string(k.Runes)
 	}
-	m.sel, m.off = map[string]int{}, map[string]int{}
+	m.sel, m.off = map[panelID]int{}, map[panelID]int{}
 	m.followFilter()
 }
 
@@ -1175,7 +1161,7 @@ func (m *model) screenButtons(compact bool, other string, last lastButton) []foo
 	if compact {
 		bs = []footButton{keyButton("/ find", runeKey('/')), keyButton("s sync", runeKey('s')), keyButton(other, runeKey('i')), keyButton("? help", runeKey('?'))}
 	}
-	if last == lastQuit && (m.filter != "" || m.focus == "scopes" && m.o.scopeFind != "") {
+	if last == lastQuit && (m.filter != "" || m.focus == pScopes && m.o.scopeFind != "") {
 		last = lastBack // q would clear the search first: the button says so
 	}
 	switch {
@@ -1210,7 +1196,7 @@ func (m *model) boardKey(key string) tea.Cmd {
 	ps, order := m.screen()
 	cur := m.focusIndex(ps, order)
 	p := ps[order[cur]]
-	if i := m.sel[p.key]; key == "b" && p.key == "scopes" { // elsewhere b pages up
+	if i := m.sel[p.key]; key == "b" && p.key == pScopes { // elsewhere b pages up
 		if i < len(p.rows) && p.rows[i].bind != nil {
 			if m.bindScope(*p.rows[i].bind) { // a failure stays in the panel, with the error
 				m.findScope("")
@@ -1225,10 +1211,10 @@ func (m *model) boardKey(key string) tea.Cmd {
 	if isBack(key) { // one step back: the search, a panel from the More menu, the menu
 		switch {
 		case m.filter != "":
-		case m.focus == "more":
-			m.focus = "ready"
+		case m.focus == pMore:
+			m.focus = pReady
 		case !m.hasTab(m.focus):
-			m.focus = "more"
+			m.focus = pMore
 		}
 		m.filter = ""
 		m.followFilter()
@@ -1243,25 +1229,25 @@ func (m *model) boardKey(key string) tea.Cmd {
 		m.o.closed = !m.o.closed
 		m.reload()
 		if m.o.closed {
-			m.focus = "closed"
-		} else if m.focus == "closed" {
-			m.focus = "active"
+			m.focus = pClosed
+		} else if m.focus == pClosed {
+			m.focus = pActive
 		}
 	case "S":
-		m.focus = "scopes"
+		m.focus = pScopes
 	case "+", "-", "*":
 		m.fold(p, key)
 	case "?":
 		m.help = true
 	case "/":
-		if m.focus == "scopes" { // in the scopes panel: find a scope by its name
+		if m.focus == pScopes { // in the scopes panel: find a scope by its name
 			m.scopeTyping = true
 			return nil
 		}
 		m.filtering = true
 	case "m":
 		if m.tabbed() {
-			m.focus = "more"
+			m.focus = pMore
 		}
 	case "v":
 		m.layout = (m.layout + 1) % 3
@@ -1464,7 +1450,7 @@ func (m *model) screenView() string {
 
 // rect is where a panel was drawn, for mouse hit testing.
 type rect struct {
-	key        string
+	key        panelID
 	x, y, w, h int
 }
 
@@ -1472,7 +1458,7 @@ type rect struct {
 type button struct {
 	x0, x1, y int
 	key       tea.KeyMsg
-	focus     string       // a tab's panel; "" for a key
+	focus     panelID      // a tab's panel; "" for a key
 	do        func(*model) // instead of a key
 }
 
@@ -1512,7 +1498,7 @@ func (m *model) buttonBar(y int, bs []footButton, tail string) string {
 }
 
 // tabBar renders the tabs of panels on line y, the one at index active selected.
-func (m *model) tabBar(y int, labels, panels []string, active int) string {
+func (m *model) tabBar(y int, labels []string, panels []panelID, active int) string {
 	return m.bar(y, labels, "", []int{active}, func(i int) button { return button{focus: panels[i]} })
 }
 
@@ -1743,7 +1729,7 @@ func (m *model) box(p panel, w, h int) string {
 
 // numbers notes the digit that focuses each panel of the screen: 1..9 in the focus order.
 func (m *model) numbers(ps []panel, order []int) {
-	m.nums = map[string]int{}
+	m.nums = map[panelID]int{}
 	for i, k := range order {
 		if i < 9 {
 			m.nums[ps[k].key] = i + 1

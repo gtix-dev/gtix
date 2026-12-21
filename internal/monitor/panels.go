@@ -85,11 +85,12 @@ func (r row) line() string {
 }
 
 type panel struct {
-	key, title string // title: "In progress (8)"
-	short      string // tab label: "Now"
-	n          int    // count for the tab label, -1 for none
-	rows       []row
-	empty      string // shown when rows is empty
+	key   panelID
+	title string // "In progress (8)"
+	short string // tab label: "Now"
+	n     int    // count for the tab label, -1 for none
+	rows  []row
+	empty string // shown when rows is empty
 }
 
 // data is one loaded state of the store with everything the panels need.
@@ -175,32 +176,25 @@ func (d *data) ref(t *ticket.Ticket) string {
 // the id, title, labels, assignee, branch or type.
 func match(t *ticket.Ticket, f string) bool { return f == "" || ticket.Match(t, f) }
 
-// primary panels get their own tab in the compact layout, the rest share "More".
-var primary = []string{"active", "review", "ready"}
-
-// tabbedKeys are the panels with a tab of their own: the search results while filtering,
-// then the primary panels.
-var tabbedKeys = append(slices.Clone(primary), "found") // the search results after Now, Review and Next: 1, 2, 3 stay
-
 func (d *data) panels(filter string) []panel {
 	f := strings.ToLower(filter)
 	a := d.a
 
-	active := panel{key: "active", short: "Now", n: len(a.Active), title: fmt.Sprintf("In progress (%d)", len(a.Active)), empty: "nobody is working"}
+	active := panel{key: pActive, short: "Now", n: len(a.Active), title: fmt.Sprintf("In progress (%d)", len(a.Active)), empty: "nobody is working"}
 	for _, t := range a.Active {
 		if match(t, f) {
 			active.rows = append(active.rows, d.trow(t, "", d.who(t)))
 		}
 	}
 
-	review := panel{key: "review", short: "Review", n: len(a.Review), title: fmt.Sprintf("In review (%d)", len(a.Review)), empty: "nothing awaits review"}
+	review := panel{key: pReview, short: "Review", n: len(a.Review), title: fmt.Sprintf("In review (%d)", len(a.Review)), empty: "nothing awaits review"}
 	for _, t := range a.Review {
 		if match(t, f) {
 			review.rows = append(review.rows, d.trow(t, "", d.who(t)))
 		}
 	}
 
-	ready := panel{key: "ready", short: "Next", n: len(a.Ready), title: fmt.Sprintf("Ready (%d) · ▶ next", len(a.Ready)), empty: "nothing ready"}
+	ready := panel{key: pReady, short: "Next", n: len(a.Ready), title: fmt.Sprintf("Ready (%d) · ▶ next", len(a.Ready)), empty: "nothing ready"}
 	for i, t := range a.Ready {
 		if !match(t, f) {
 			continue
@@ -225,7 +219,7 @@ func (d *data) panels(filter string) []panel {
 		ready.rows = append(ready.rows, d.trow(t, mark, suffix))
 	}
 
-	blocked := panel{key: "blocked", short: "Blocked", n: len(a.Blocked), title: fmt.Sprintf("Blocked (%d)", len(a.Blocked)), empty: "nothing blocked"}
+	blocked := panel{key: pBlocked, short: "Blocked", n: len(a.Blocked), title: fmt.Sprintf("Blocked (%d)", len(a.Blocked)), empty: "nothing blocked"}
 	for _, b := range a.Blocked {
 		if !match(b.T, f) {
 			continue
@@ -237,7 +231,7 @@ func (d *data) panels(filter string) []panel {
 		blocked.rows = append(blocked.rows, d.trow(b.T, "", sBad.Render("⟵ ")+strings.Join(by, " ")))
 	}
 
-	crit := panel{key: "critical", short: "Critical", n: len(a.Critical), title: fmt.Sprintf("Critical path (%d)", len(a.Critical)), empty: "no dependency chains"}
+	crit := panel{key: pCritical, short: "Critical", n: len(a.Critical), title: fmt.Sprintf("Critical path (%d)", len(a.Critical)), empty: "no dependency chains"}
 	for i, t := range a.Critical {
 		mark := ""
 		switch {
@@ -259,7 +253,7 @@ func (d *data) panels(filter string) []panel {
 		}
 	}
 
-	epics := panel{key: "epics", short: "Epics", n: len(a.Epics), title: fmt.Sprintf("Epics (%d)", len(a.Epics)), empty: "no open epics"}
+	epics := panel{key: pEpics, short: "Epics", n: len(a.Epics), title: fmt.Sprintf("Epics (%d)", len(a.Epics)), empty: "no open epics"}
 	for _, e := range a.Epics {
 		if !match(e.T, f) {
 			continue
@@ -281,7 +275,7 @@ func (d *data) panels(filter string) []panel {
 			}})
 	}
 
-	activity := panel{key: "activity", short: "Activity", n: -1, title: "Activity", empty: "no log entries"}
+	activity := panel{key: pActivity, short: "Activity", n: -1, title: "Activity", empty: "no log entries"}
 	if d.recent == nil {
 		d.recent = d.sn.Recent(400)
 	}
@@ -312,14 +306,14 @@ func (d *data) panels(filter string) []panel {
 		ps = append(ps, d.boundary(f))
 	}
 	if warn := append(append([]string{}, a.Warnings...), d.sn.Errors...); len(warn) > 0 {
-		w := panel{key: "warnings", short: "Warnings", n: len(warn), title: fmt.Sprintf("Warnings (%d)", len(warn))}
+		w := panel{key: pWarnings, short: "Warnings", n: len(warn), title: fmt.Sprintf("Warnings (%d)", len(warn))}
 		for _, x := range warn {
 			w.rows = append(w.rows, row{id: firstField(x), lead: sWarn.Render("!"), title: x})
 		}
 		ps = append(ps, w)
 	}
 	for i := range ps {
-		if !slices.Contains([]string{"activity", "warnings", "scopes"}, ps[i].key) {
+		if !panelSpecs[ps[i].key].flat {
 			ps[i].rows = d.tree(ps[i].rows, f)
 		}
 	}
@@ -424,7 +418,7 @@ func (d *data) closedPanel(f string) panel {
 		}
 	}
 	slices.SortFunc(ts, func(x, y *ticket.Ticket) int { return cmp.Or(y.ClosedAt.Compare(x.ClosedAt), cmp.Compare(x.ID, y.ID)) })
-	p := panel{key: "closed", short: "Closed", n: len(ts), title: fmt.Sprintf("Recently closed (%d) · c hides · O reopens", len(ts)), empty: "nothing closed"}
+	p := panel{key: pClosed, short: "Closed", n: len(ts), title: fmt.Sprintf("Recently closed (%d) · c hides · O reopens", len(ts)), empty: "nothing closed"}
 	for _, t := range ts[:min(len(ts), 100)] {
 		when := ""
 		if !t.ClosedAt.IsZero() {
@@ -455,7 +449,7 @@ func (d *data) found(f string) panel {
 	for _, b := range d.full.Blocked {
 		blocked[b.T.ID] = true
 	}
-	p := panel{key: "found", short: "Found", n: len(hits), empty: "no ticket matches",
+	p := panel{key: pFound, short: "Found", n: len(hits), empty: "no ticket matches",
 		title: fmt.Sprintf("Found (%d) · every status and scope · esc clears", len(hits))}
 	for _, t := range hits {
 		where := sDim.Render(t.Status.Label())
@@ -489,7 +483,7 @@ func (d *data) scopes() (panel, bool) {
 	if d.branch != "" {
 		on = "⎇" + d.branch
 	}
-	p := panel{key: "scopes", short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b default for %s · / find", len(stats), on)}
+	p := panel{key: pScopes, short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b default for %s · / find", len(stats), on)}
 	if f := strings.ToLower(d.scopeFind); f != "" { // only the matching scopes, nothing above them
 		var hit []ticket.ScopeStat
 		for _, s := range stats {
@@ -592,7 +586,7 @@ func (d *data) scopes() (panel, bool) {
 func (d *data) boundary(f string) panel {
 	a := d.a
 	n := len(a.WaitsOn) + len(a.NeededBy)
-	p := panel{key: "boundary", short: "Boundary", n: n, title: fmt.Sprintf("Boundary (%d) · other scopes", n), empty: "no dependencies on other scopes"}
+	p := panel{key: pBoundary, short: "Boundary", n: n, title: fmt.Sprintf("Boundary (%d) · other scopes", n), empty: "no dependencies on other scopes"}
 	// edges lists the edges matching the filter under heading, each row opening the ticket
 	// in the other scope (other) and naming ours (ours) after arrow.
 	edges := func(heading string, es []ticket.Edge, arrow string, other, ours func(ticket.Edge) *ticket.Ticket) {
@@ -884,11 +878,11 @@ type layout struct {
 }
 
 func makeLayout(ps []panel, width int) layout {
-	idx := map[string]int{}
+	idx := map[panelID]int{}
 	for i, p := range ps {
 		idx[p.key] = i
 	}
-	pick := func(keys ...string) []int {
+	pick := func(keys ...panelID) []int {
 		var out []int
 		for _, k := range keys {
 			if i, ok := idx[k]; ok {
@@ -900,13 +894,9 @@ func makeLayout(ps []panel, width int) layout {
 	// Now, Review and Next first, as on the small board: 1, 2 and 3 are the same on every
 	// screen, the search results too
 	if width < wideMinW {
-		return layout{cols: [][]int{pick("active", "review", "ready", "found", "closed", "scopes", "boundary", "critical",
-			"blocked", "epics", "warnings", "activity")}}
+		return layout{cols: [][]int{pick(narrowOrder...)}}
 	}
-	return layout{
-		cols:   [][]int{pick("active", "review", "ready", "found", "closed"), pick("scopes", "boundary", "critical", "blocked", "epics", "warnings")},
-		bottom: pick("activity"),
-	}
+	return layout{cols: [][]int{pick(wideCols[0]...), pick(wideCols[1]...)}, bottom: pick(wideBottom...)}
 }
 
 // order is the focus order of panels for tab navigation.
