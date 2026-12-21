@@ -1,0 +1,521 @@
+=== default
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s)
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that wraps over several lines a long progress message
+            that wraps over several lines a long progress message that wraps over several lines a
+            long progress message that wraps over several lines a long progress message that wraps
+            over several lines a long progress message that wraps over several lines a long progress
+            message that wraps over several lines a long progress message that wraps over several
+            lines a long progress message that wraps over several lines a long progress message that
+            wraps over several lines a long progress message that wraps over several lines a long
+            progress message that wraps over several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (7):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+                                … 5 more lines
+   47h ago  agent-7    link     #42
+   46h ago  agent-7    decision golden files, not asserts
+   45h ago  agent-7    handoff  done 2 · remaining 1 · decisions 1 · uncertain 1
+   10m ago  agent-7    link     1a2b3c4d5e6f
+  (long entries are cut: show gt-1 --full)
+
+=== full
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s)
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that wraps over several lines a long progress message
+            that wraps over several lines a long progress message that wraps over several lines a
+            long progress message that wraps over several lines a long progress message that wraps
+            over several lines a long progress message that wraps over several lines a long progress
+            message that wraps over several lines a long progress message that wraps over several
+            lines a long progress message that wraps over several lines a long progress message that
+            wraps over several lines a long progress message that wraps over several lines a long
+            progress message that wraps over several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (7):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+                                a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+   47h ago  agent-7    link     #42
+   46h ago  agent-7    decision golden files, not asserts
+   45h ago  agent-7    handoff  done 2 · remaining 1 · decisions 1 · uncertain 1
+   10m ago  agent-7    link     1a2b3c4d5e6f
+
+=== lastn
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s)
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that wraps over several lines a long progress message
+            that wraps over several lines a long progress message that wraps over several lines a
+            long progress message that wraps over several lines a long progress message that wraps
+            over several lines a long progress message that wraps over several lines a long progress
+            message that wraps over several lines a long progress message that wraps over several
+            lines a long progress message that wraps over several lines a long progress message that
+            wraps over several lines a long progress message that wraps over several lines a long
+            progress message that wraps over several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (newest 3 of 7; show gt-1 -n 0 for all):
+   46h ago  agent-7    decision golden files, not asserts
+   45h ago  agent-7    handoff  done 2 · remaining 1 · decisions 1 · uncertain 1
+   10m ago  agent-7    link     1a2b3c4d5e6f
+
+=== narrow-since
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s), 3 commits since
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab, 3 commits since):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that
+            wraps over several lines a long
+            progress message that wraps over
+            several lines a long progress message
+            that wraps over several lines a long
+            progress message that wraps over
+            several lines a long progress message
+            that wraps over several lines a long
+            progress message that wraps over
+            several lines a long progress message
+            that wraps over several lines a long
+            progress message that wraps over
+            several lines a long progress message
+            that wraps over several lines a long
+            progress message that wraps over
+            several lines a long progress message
+            that wraps over several lines a long
+            progress message that wraps over
+            several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (7):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that
+                                wraps over several lines a
+                                long progress message that
+                                wraps over several lines a
+                                long progress message that
+                                … 19 more lines
+   47h ago  agent-7    link     #42
+   46h ago  agent-7    decision golden files, not asserts
+   45h ago  agent-7    handoff  done 2 · remaining 1 ·
+                                decisions 1 · uncertain 1
+   10m ago  agent-7    link     1a2b3c4d5e6f
+  (long entries are cut: show gt-1 --full)
+
+=== wide-full-since
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s), 3 commits since
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab, 3 commits since):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that wraps over several lines a long progress message that wraps over several lines a long progress message that
+            wraps over several lines a long progress message that wraps over several lines a long progress message that wraps over several lines a long progress
+            message that wraps over several lines a long progress message that wraps over several lines a long progress message that wraps over several lines a
+            long progress message that wraps over several lines a long progress message that wraps over several lines a long progress message that wraps over
+            several lines a long progress message that wraps over several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (newest 2 of 7; show gt-1 -n 0 for all):
+   45h ago  agent-7    handoff  done 2 · remaining 1 · decisions 1 · uncertain 1
+   10m ago  agent-7    link     1a2b3c4d5e6f
+
+=== since-one
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s), 1 commit since
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab, 1 commit since):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that wraps over several lines a long progress message
+            that wraps over several lines a long progress message that wraps over several lines a
+            long progress message that wraps over several lines a long progress message that wraps
+            over several lines a long progress message that wraps over several lines a long progress
+            message that wraps over several lines a long progress message that wraps over several
+            lines a long progress message that wraps over several lines a long progress message that
+            wraps over several lines a long progress message that wraps over several lines a long
+            progress message that wraps over several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (7):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+                                … 5 more lines
+   47h ago  agent-7    link     #42
+   46h ago  agent-7    decision golden files, not asserts
+   45h ago  agent-7    handoff  done 2 · remaining 1 · decisions 1 · uncertain 1
+   10m ago  agent-7    link     1a2b3c4d5e6f
+  (long entries are cut: show gt-1 --full)
+
+=== since-off-branch
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s)
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that wraps over several lines a long progress message
+            that wraps over several lines a long progress message that wraps over several lines a
+            long progress message that wraps over several lines a long progress message that wraps
+            over several lines a long progress message that wraps over several lines a long progress
+            message that wraps over several lines a long progress message that wraps over several
+            lines a long progress message that wraps over several lines a long progress message that
+            wraps over several lines a long progress message that wraps over several lines a long
+            progress message that wraps over several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (7):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+                                … 5 more lines
+   47h ago  agent-7    link     #42
+   46h ago  agent-7    decision golden files, not asserts
+   45h ago  agent-7    handoff  done 2 · remaining 1 · decisions 1 · uncertain 1
+   10m ago  agent-7    link     1a2b3c4d5e6f
+  (long entries are cut: show gt-1 --full)
+
+=== handoff-no-links
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s)
+
+Last handoff (agent-7, 2026-02-27 15:00, at 0123456789ab):
+  done      the header
+  done      the relations
+  remaining the log, a long progress message that wraps over several lines a long progress message
+            that wraps over several lines a long progress message that wraps over several lines a
+            long progress message that wraps over several lines a long progress message that wraps
+            over several lines a long progress message that wraps over several lines a long progress
+            message that wraps over several lines a long progress message that wraps over several
+            lines a long progress message that wraps over several lines a long progress message that
+            wraps over several lines a long progress message that wraps over several lines a long
+            progress message that wraps over several lines
+  decisions pin the clock
+  uncertain widths
+
+Log (4):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+                                … 5 more lines
+   45h ago  agent-7    handoff  done 2 · remaining 1 · decisions 1 · uncertain 1
+  (long entries are cut: show gt-1 --full)
+
+=== links-no-handoff
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s)
+
+Links:
+  #42
+  1a2b3c4d5e6f
+
+Log (5):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+                                … 5 more lines
+   47h ago  agent-7    link     #42
+   10m ago  agent-7    link     1a2b3c4d5e6f
+  (long entries are cut: show gt-1 --full)
+
+=== no-handoff-no-links
+gt-1  Render the detail
+in_progress · P2 · task · @agent-7 · ⎇ feature/detail · reviewer ruth
+created 2026-02-27 10:00 · updated 2026-02-27 10:00
+scope: f1
+labels: render, golden
+parent: gt-ep [open] The epic
+depends on:
+  gt-dep [closed] Done before  ◇f2
+  gt-gone (missing)
+blocks:
+  gt-w [open] Waits on it
+children:
+  gt-k [open] A child of it
+
+Describe the ticket.
+
+Two paragraphs of it.
+
+Acceptance criteria:
+- every part is shown
+- the log is cut
+started 2026-02-27 11:00 by agent-7, at 0123456789ab, 2 uncommitted file(s)
+
+Log (3):
+    2d ago  ruth       create   Render the detail
+    2d ago  agent-7    status   open → in_progress
+    2d ago  agent-7    progress a long progress message that wraps over several lines a long
+                                progress message that wraps over several lines a long progress
+                                message that wraps over several lines a long progress message that
+                                wraps over several lines a long progress message that wraps over
+                                several lines a long progress message that wraps over several lines
+                                … 5 more lines
+  (long entries are cut: show gt-1 --full)
+
+=== bare
+gt-b  Bare
+open · P0 · bug
+created 2026-03-01 12:00 · updated 2026-03-01 12:00
+

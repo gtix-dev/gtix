@@ -21,6 +21,9 @@ type DetailOpts struct {
 	Since func(sha string) int
 }
 
+// clock is the time the log's ages count from: time.Now, pinned by the tests.
+var clock = time.Now
+
 // at describes the code commit an entry recorded: "at 1a2b3c4d5e6f, 2 uncommitted files".
 func at(e ticket.Entry, since func(string) int) string {
 	if len(e.Commit) < 12 {
@@ -180,7 +183,7 @@ func detailLog(w func(format string, v ...any), t *ticket.Ticket, log []ticket.E
 		}
 		cut := false
 		for _, e := range shown {
-			head := entryHead(e, time.Now())
+			head := entryHead(e, clock())
 			lines := wrap(EntryMsg(e), max(30, width-2-len([]rune(head))))
 			if !o.Full && len(lines) > entryLines {
 				lines = append(lines[:entryLines-1], fmt.Sprintf("… %d more lines", len(lines)-entryLines+1))
