@@ -87,7 +87,7 @@ func atHead(e ticket.Entry) ticket.Entry {
 	return e
 }
 
-func entry(id, kind, msg string) ticket.Entry {
+func entry(id string, kind ticket.Kind, msg string) ticket.Entry {
 	return ticket.Entry{TS: now(), Ticket: id, Actor: coderepo.Actor(), Branch: coderepo.Branch(), Kind: kind, Msg: msg}
 }
 

@@ -47,9 +47,10 @@ func (t *Ticket) Clean() {
 
 // Clean applies Clean to every text field of a parsed log entry.
 func (e *Entry) Clean() {
-	for _, f := range []*string{&e.Ticket, &e.Actor, &e.Branch, &e.Kind, &e.Commit} {
+	for _, f := range []*string{&e.Ticket, &e.Actor, &e.Branch, &e.Commit} {
 		*f = Clean(*f, false)
 	}
+	e.Kind = Kind(Clean(string(e.Kind), false))
 	e.Msg = Clean(e.Msg, true)
 	e.From, e.To = Status(Clean(string(e.From), false)), Status(Clean(string(e.To), false))
 	if h := e.Handoff; h != nil {

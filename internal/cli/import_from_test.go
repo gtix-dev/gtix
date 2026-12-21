@@ -133,7 +133,7 @@ func TestImportFromGitHub(t *testing.T) {
 	}
 	var kinds []string
 	for _, e := range log {
-		kinds = append(kinds, e.Kind+":"+e.Actor)
+		kinds = append(kinds, string(e.Kind)+":"+e.Actor)
 	}
 	if want := []string{"create:carol", "link:carol", "comment:bob", "comment:alice"}; !slices.Equal(kinds, want) {
 		t.Fatalf("log %q, want %q", kinds, want)

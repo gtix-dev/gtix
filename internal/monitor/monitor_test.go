@@ -1079,7 +1079,7 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 	if len(boxes) != 7 {
 		t.Fatalf("every box is a stop: %d of 7", len(boxes))
 	}
-	if got := highlight("│abc def│", 1, 4); ansi.Strip(got) != "│abc def│" {
+	if got := cursorRange("│abc def│", 1, 4); ansi.Strip(got) != "│abc def│" {
 		t.Fatalf("highlight changed the text: %q", ansi.Strip(got))
 	}
 	key(tea.KeyMsg{Type: tea.KeyEnter}) // a title opens nothing

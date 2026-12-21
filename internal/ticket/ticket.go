@@ -271,15 +271,21 @@ func (h *Handoff) Empty() bool {
 	return len(h.Done)+len(h.Remaining)+len(h.Decisions)+len(h.Uncertain) == 0
 }
 
-// Entry kinds written by gtix itself. Free-form kinds (progress, decision, blocker,
-// result, ...) are accepted from `gtix log --kind`.
+// Kind is what a log entry records. The set is open: free-form kinds (progress, result,
+// ...) are accepted from `gtix log --kind` and kept as they are.
+type Kind string
+
+// Entry kinds written by gtix itself.
 const (
-	KindCreate  = "create"
-	KindStatus  = "status"
-	KindHandoff = "handoff"
-	KindReview  = "review"
-	KindUpdate  = "update"
-	KindLink    = "link" // Msg: a commit, PR or URL the work is in
+	KindCreate  Kind = "create"
+	KindStatus  Kind = "status"
+	KindHandoff Kind = "handoff"
+	KindReview  Kind = "review"
+	KindUpdate  Kind = "update"
+	KindLink    Kind = "link" // Msg: a commit, PR or URL the work is in
+	// Free-form kinds that gtix writes too, and shows apart from the others.
+	KindDecision Kind = "decision"
+	KindBlocker  Kind = "blocker"
 )
 
 // Started is the entry of log that last moved the ticket from open into progress, or nil.
@@ -292,19 +298,13 @@ func Started(log []Entry) *Entry {
 	return nil
 }
 
-// Free-form kinds that gtix writes too, and shows apart from the others.
-const (
-	KindDecision = "decision"
-	KindBlocker  = "blocker"
-)
-
 // Entry is one line of a ticket's append-only log.
 type Entry struct {
 	TS      time.Time `json:"ts"`
 	Ticket  string    `json:"ticket"`
 	Actor   string    `json:"actor"`
 	Branch  string    `json:"branch,omitempty"`
-	Kind    string    `json:"kind"`
+	Kind    Kind      `json:"kind"`
 	Msg     string    `json:"msg,omitempty"`
 	From    Status    `json:"from,omitempty"`
 	To      Status    `json:"to,omitempty"`

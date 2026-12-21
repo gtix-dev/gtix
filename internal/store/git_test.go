@@ -413,3 +413,21 @@ func TestDetach(t *testing.T) {
 		t.Fatalf("not a session of its own: sid %s, pid %d", f[1], cmd.Process.Pid)
 	}
 }
+
+// A kind gtix does not know (gtix log --kind anything) is kept as it is, through a write and
+// a read: the set of kinds is open.
+func TestUnknownLogKindSurvives(t *testing.T) {
+	isolateGit(t)
+	s, _, err := InitWith(InitOptions{Dir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	tk := &ticket.Ticket{ID: "k-1", Title: "kinds", Status: ticket.Open, Type: "task", Priority: 2, Created: now, Updated: now}
+	put(t, s, tk, ticket.Entry{TS: now, Ticket: "k-1", Actor: "a", Kind: ticket.KindCreate})
+	put(t, s, tk, ticket.Entry{TS: now, Ticket: "k-1", Actor: "a", Kind: "experiment-42", Msg: "tried it"})
+	log, err := s.Log("k-1")
+	if err != nil || len(log) != 2 || log[1].Kind != "experiment-42" || log[1].Msg != "tried it" {
+		t.Fatalf("log %+v %v", log, err)
+	}
+}

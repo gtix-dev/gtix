@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 
 	"gtix.dev/internal/render"
 	"gtix.dev/internal/store"
@@ -609,7 +608,7 @@ func (d *data) boundary(f string) panel {
 }
 
 func (d *data) activityRow(e ticket.Entry) row {
-	kind := e.Kind
+	kind := string(e.Kind)
 	switch e.Kind {
 	case ticket.KindStatus, ticket.KindReview:
 		kind = sWarn.Render(kind)
@@ -820,7 +819,7 @@ func box(p panel, w, h, sel, off int, focused bool) string {
 	for i := off; i < len(p.rows) && len(lines) <= body; i++ {
 		text := p.rows[i].fitted(inner).line()
 		if i == sel {
-			text = sCursor.Render(trunc(ansi.Strip(text), inner))
+			text = cursorTrunc(text, inner)
 		}
 		if body > 1 && len(lines) == body && i < len(p.rows)-1 { // last visible line: say how much is hidden (with room for a row too)
 			text = sDim.Render(fmt.Sprintf("… +%d more", len(p.rows)-i))

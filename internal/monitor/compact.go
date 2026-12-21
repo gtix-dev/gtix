@@ -56,8 +56,7 @@ func card(r row, width, titleLines int, selected bool) []string {
 	}
 	if selected {
 		for i, l := range lines {
-			plain := ansi.Strip(l)
-			lines[i] = sCursor.Render(plain + strings.Repeat(" ", max(0, width-lipgloss.Width(plain))))
+			lines[i] = cursorPad(l, width)
 		}
 	}
 	return lines
@@ -359,31 +358,4 @@ func (m *model) compactFooter(y int, tabs []panelID) string {
 		bs = append([]footButton{m.filterChip()}, bs...)
 	}
 	return m.buttonBar(y, bs, m.tail("tap: open · swipe: scroll"))
-}
-
-// typing is a line where text is typed: the label, the text with its cursor, and the hint
-// when it fits; text too long for the width keeps its end, where the cursor is, in sight.
-func typing(label, text, hint string, w int) string {
-	line := label + text + "█"
-	if lipgloss.Width(line+hint) <= w {
-		return line + sDim.Render(hint)
-	}
-	if lipgloss.Width(line) <= w {
-		return line
-	}
-	if w < 3 { // too narrow for a character, "…" and the cursor: the cursor
-		return strings.Repeat("█", max(0, min(w, 1)))
-	}
-	if lipgloss.Width(label) > w-3 { // a label too wide: cut it, so that a character and the cursor show
-		label = trunc(label, max(0, w-3))
-	}
-	room := max(0, w-lipgloss.Width(label)-2) // "…" and the cursor
-	r := []rune(text)
-	for len(r) > 1 && lipgloss.Width(string(r)) > room {
-		r = r[1:]
-	}
-	if len(r) == 1 && lipgloss.Width(string(r)) > room { // a wide last character: it, and the cursor
-		return trunc(label, max(0, w-lipgloss.Width(string(r))-1)) + string(r) + "█"
-	}
-	return trunc(label+"…"+string(r)+"█", w)
 }

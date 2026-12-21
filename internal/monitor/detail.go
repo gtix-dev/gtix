@@ -376,10 +376,7 @@ func (m *model) detailView() string {
 	if m.detailSel >= 0 && (links[m.detailSel].line < m.detailOff || links[m.detailSel].line >= m.detailOff+view) {
 		m.detailSel = -1 // scrolled out of sight: nothing selected, as on Insights
 	}
-	mark := func(i int) {
-		plain := ansi.Strip(lines[i])
-		lines[i] = sCursor.Render(plain + strings.Repeat(" ", max(0, m.w-lipgloss.Width(plain))))
-	}
+	mark := func(i int) { lines[i] = cursorPad(lines[i], m.w) }
 	if m.detailHead && (m.detailSec > len(doc.heads) || m.detailSec > 0 && doc.heads[m.detailSec-1] != m.detailSecLine) {
 		m.detailHead = false // a reload moved the sections: no heading is the one tab moved to
 	}

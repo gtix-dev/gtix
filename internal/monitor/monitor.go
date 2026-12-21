@@ -1027,12 +1027,10 @@ func (m *model) scopeFindKey(k tea.KeyMsg) {
 	case tea.KeyEsc:
 		m.scopeTyping = false
 		m.findScope("")
-	case tea.KeyBackspace:
-		if r := []rune(m.o.scopeFind); len(r) > 0 {
-			m.findScope(string(r[:len(r)-1]))
+	default:
+		if text, ok := editText(m.o.scopeFind, k); ok {
+			m.findScope(text)
 		}
-	case tea.KeyRunes, tea.KeySpace:
-		m.findScope(m.o.scopeFind + string(k.Runes))
 	}
 }
 
@@ -1043,12 +1041,8 @@ func (m *model) filterKey(k tea.KeyMsg) {
 		m.filtering = false
 	case tea.KeyEsc:
 		m.filtering, m.filter = false, ""
-	case tea.KeyBackspace:
-		if r := []rune(m.filter); len(r) > 0 {
-			m.filter = string(r[:len(r)-1])
-		}
-	case tea.KeyRunes, tea.KeySpace:
-		m.filter += string(k.Runes)
+	default:
+		m.filter, _ = editText(m.filter, k)
 	}
 	m.sel, m.off = map[panelID]int{}, map[panelID]int{}
 	m.followFilter()

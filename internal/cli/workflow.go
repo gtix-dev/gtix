@@ -175,7 +175,7 @@ func logCmd() *cobra.Command {
 				return err
 			}
 			return s.Mutate(fmt.Sprintf("gtix: log %s by %s", id, coderepo.Actor()), func() error {
-				return s.Append(entry(id, kind, args[1]))
+				return s.Append(entry(id, ticket.Kind(kind), args[1]))
 			})
 		},
 	}

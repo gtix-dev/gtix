@@ -600,11 +600,6 @@ func (m *model) insReveal() {
 	}
 }
 
-// highlight draws the columns x0..x1 of a styled line as the cursor.
-func highlight(l string, x0, x1 int) string {
-	return ansi.Truncate(l, x0, "") + sCursor.Render(ansi.Strip(ansi.Cut(l, x0, x1))) + ansi.TruncateLeft(l, x1, "")
-}
-
 func (m *model) insightsView() string {
 	head := m.d.header(m.w)
 	if m.tabbed() {
@@ -627,7 +622,7 @@ func (m *model) insightsView() string {
 	for i, t := range targets { // to screen lines
 		if t.line >= m.insOff && t.line < end {
 			if i == m.insSel { // inside the box border
-				shown[t.line-m.insOff] = highlight(shown[t.line-m.insOff], t.x0+1, t.x1-1)
+				shown[t.line-m.insOff] = cursorRange(shown[t.line-m.insOff], t.x0+1, t.x1-1)
 			}
 			t.line += headH - m.insOff
 			m.insTargets = append(m.insTargets, t)

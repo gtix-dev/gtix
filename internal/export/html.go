@@ -112,7 +112,7 @@ func HTML(w io.Writer, d Data) error {
 			log := d.Logs[t.ID]
 			ht.LogTotal = len(log)
 			for _, e := range slices.Backward(log[max(0, len(log)-htmlLogN):]) {
-				ht.Log = append(ht.Log, htmlEntry{TS: stamp(e.TS), Actor: e.Actor, Kind: e.Kind, Msg: render.EntryMsg(e)})
+				ht.Log = append(ht.Log, htmlEntry{TS: stamp(e.TS), Actor: e.Actor, Kind: string(e.Kind), Msg: render.EntryMsg(e)})
 			}
 			hg.Tickets = append(hg.Tickets, ht)
 		}

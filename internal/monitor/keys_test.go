@@ -590,3 +590,48 @@ func TestActionPastTense(t *testing.T) {
 		t.Errorf("%d actions: name the past tense of the new one here", len(actions))
 	}
 }
+
+// The filter, the scope search and an action's reason edit their text alike: by characters,
+// not bytes, and backspace on nothing changes nothing.
+func TestTextInputsEditByCharacter(t *testing.T) {
+	isolatedRepo(t) // the scoped store reads the branch
+	s := scoped(t)
+	runes := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	bs := tea.KeyMsg{Type: tea.KeyBackspace}
+	for _, c := range []struct {
+		name  string
+		start func(m *model)
+		text  func(m *model) string
+	}{
+		{"filter", func(m *model) { m.Update(runeKey('/')) }, func(m *model) string { return m.filter }},
+		{"scope find", func(m *model) {
+			m.Update(runeKey('S'))
+			if m.Update(runeKey('/')); !m.scopeTyping {
+				t.Fatal("/ in Scopes does not search the scopes")
+			}
+		}, func(m *model) string { return m.o.scopeFind }},
+		{"reason", func(m *model) { m.Update(runeKey('C')) }, func(m *model) string { return m.ask.input }},
+	} {
+		m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
+		var err error
+		if m.d, err = load(s, m.l, m.o, nil); err != nil {
+			t.Fatal(err)
+		}
+		m.w, m.h = 140, 40
+		m.View()
+		c.start(m)
+		m.Update(bs) // nothing to take: still typing, still empty
+		m.Update(runes("ä界"))
+		m.Update(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}})
+		m.Update(runes("x"))
+		if got := c.text(m); got != "ä界 x" {
+			t.Fatalf("%s: typed %q", c.name, got)
+		}
+		for _, want := range []string{"ä界 ", "ä界", "ä", "", ""} {
+			m.Update(bs)
+			if got := c.text(m); got != want {
+				t.Fatalf("%s: backspace left %q, want %q", c.name, got, want)
+			}
+		}
+	}
+}

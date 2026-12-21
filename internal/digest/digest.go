@@ -144,7 +144,7 @@ func ParseDiff(out string) ([]string, map[string][]string) {
 }
 
 // notable are the free-form log kinds worth a line in the digest.
-var notable = map[string]string{ticket.KindBlocker: ChangeBlocker, ticket.KindDecision: ChangeDecision}
+var notable = map[ticket.Kind]string{ticket.KindBlocker: ChangeBlocker, ticket.KindDecision: ChangeDecision}
 
 // Ticket turns what the remote did to one ticket into changes: old is the ticket where
 // the branches diverged (nil if it is new), cur the fetched one (nil if it went away), added
@@ -269,7 +269,7 @@ func Ticket(old, cur *ticket.Ticket, added []ticket.Entry, me string) []Change {
 			}
 			add(ChangeHandoff, e.Actor, short(text))
 		case notable[e.Kind] != "":
-			add(notable[e.Kind], e.Actor, short(e.Kind+by(e.Actor)+": "+e.Msg))
+			add(notable[e.Kind], e.Actor, short(string(e.Kind)+by(e.Actor)+": "+e.Msg))
 		}
 	}
 	return out

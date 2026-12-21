@@ -173,12 +173,8 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 			args = append(args, "--reason", reason)
 		}
 		return m.run(verb(q.a.Name), q.id, args)
-	case tea.KeyBackspace:
-		if r := []rune(q.input); len(r) > 0 {
-			q.input = string(r[:len(r)-1])
-		}
-	case tea.KeyRunes, tea.KeySpace:
-		q.input += string(k.Runes)
+	default:
+		q.input, _ = editText(q.input, k)
 	}
 	return nil
 }
