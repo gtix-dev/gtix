@@ -92,7 +92,7 @@ synced, the scope in effect, and how many tickets there are in each status.`,
 			if err != nil {
 				return err
 			}
-			sn, err := (&store.Loader{S: s}).Load()
+			sn, err := load(s) // warns about files it could not read, as every command
 			if err != nil {
 				return err
 			}

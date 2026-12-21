@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -97,6 +99,22 @@ func TestStatusWithoutRemoteInAScope(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
 		}
+	}
+}
+
+// status warns on stderr about a ticket file it cannot read, as every command that loads them.
+func TestStatusWarnsAboutADamagedTicket(t *testing.T) {
+	dir := repoWithStore(t)
+	gtix(t, dir, "create", "fine")
+	if err := os.WriteFile(filepath.Join(dir, ".git", "gtix", "tickets", "bad-1.md"), []byte("not a ticket"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, errOut := gtix(t, dir, "status")
+	if !strings.Contains(errOut, "gtix: warning:") || !strings.Contains(errOut, "bad-1") {
+		t.Errorf("no warning about bad-1 on stderr: %q", errOut)
+	}
+	if strings.Contains(out, "warning") {
+		t.Errorf("the warning went to stdout:\n%s", out)
 	}
 }
 
