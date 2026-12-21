@@ -25,19 +25,22 @@ const scopeKey = "gtixScope"
 type ScopeInfo struct {
 	Name   string `json:"scope"`
 	Branch string `json:"branch,omitempty"`
-	How    string `json:"how"` // one of the How constants, or "--scope"
+	How    How    `json:"how"` // one of the How constants
 	From   string `json:"from,omitempty"`
 }
 
-// Where the scope in effect comes from: ScopeInfo.How.
+// How says where the scope in effect comes from: ScopeInfo.How.
+type How string
+
 const (
-	HowEnv       = "GTIX_SCOPE" // the variable names it
-	HowBound     = "bound"      // the branch is bound to it
-	HowInherited = "inherited"  // just now, from the branch From
-	HowNone      = "none"       // the branch is bound to no scope
-	HowUnbound   = "unbound"
-	HowDetached  = "detached"
-	HowNoGit     = "no git"
+	HowFlag      How = "--scope"    // the command line names it
+	HowEnv       How = "GTIX_SCOPE" // the variable names it
+	HowBound     How = "bound"      // the branch is bound to it
+	HowInherited How = "inherited"  // just now, from the branch From
+	HowNone      How = "none"       // the branch is bound to no scope
+	HowUnbound   How = "unbound"
+	HowDetached  How = "detached"
+	HowNoGit     How = "no git"
 )
 
 // branchScope reads the binding of a branch: the scope and whether one is set at all.

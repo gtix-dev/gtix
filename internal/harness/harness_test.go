@@ -2,6 +2,7 @@ package harness
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -494,4 +495,28 @@ func TestWriteKeepsALinkedConfiguration(t *testing.T) {
 	if entries, _ := os.ReadDir(filepath.Dir(target)); len(entries) != 1 {
 		t.Fatalf("left behind: %v", entries)
 	}
+}
+
+// Table is the markdown table of the harnesses in docs/agents.md, made from the registry so
+// the two cannot drift apart (a test compares them).
+func Table() string {
+	cell := func(m MCP, skills []string) string {
+		var parts []string
+		if m != nil {
+			parts = append(parts, m.describe())
+		}
+		if len(skills) > 0 {
+			parts = append(parts, "skill in `"+skills[0]+"`")
+		}
+		if len(parts) == 0 {
+			return "—"
+		}
+		return strings.Join(parts, "; ")
+	}
+	var b strings.Builder
+	b.WriteString("| Key | Harness | For the project | For you (`--user`) |\n|---|---|---|---|\n")
+	for _, h := range registry {
+		fmt.Fprintf(&b, "| `%s` | %s | %s | %s |\n", h.Key, h.Name, cell(h.ProjectMCP, h.ProjectSkills), cell(h.UserMCP, h.UserSkills))
+	}
+	return b.String()
 }

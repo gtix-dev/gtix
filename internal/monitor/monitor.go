@@ -18,6 +18,23 @@ import (
 	"gtix.dev/internal/ticket"
 )
 
+// Origin is the scope the monitor shows and where it comes from: How for the code, Text to
+// show (the CLI's words, or an error).
+type Origin struct {
+	Name string
+	How  coderepo.How
+	Text string
+}
+
+// howPicked is a scope chosen in the Scopes panel for this session.
+const howPicked coderepo.How = "picked"
+
+// unbound reports whether the branch has no scope bound, so the header suggests one. An
+// error that says so counts too (GTIX_SCOPE set to a scope that is "not bound"), as before.
+func (o Origin) unbound() bool {
+	return o.How == coderepo.HowUnbound || o.How == "" && strings.Contains(o.Text, "not bound")
+}
+
 // Options configure the monitor.
 type Options struct {
 	Interval  time.Duration // reload period
@@ -27,7 +44,7 @@ type Options struct {
 	InvertScroll bool
 	// Scope returns the scope worked in and how it was chosen, on every reload, so switching
 	// branches switches the scope; nil means no scope. All shows every ticket ("A" toggles).
-	Scope func() (name, how string)
+	Scope func() Origin
 	All   bool
 	// Act runs a gtix command (approve, reject, review, close, reopen, with its arguments)
 	// and returns its output; Edit gives the command that edits a ticket in $EDITOR. Without
@@ -62,16 +79,17 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 	}
 	now := o.now()
 	last := sn.LastActivity()
-	v, how := ticket.View{All: o.All}, ""
+	v, how := ticket.View{All: o.All}, Origin{}
 	var bound map[string][]string
 	branch := ""
 	if o.Scope != nil {
-		v.Scope, how = o.Scope()
+		how = o.Scope()
+		v.Scope = how.Name
 		bound, branch = coderepo.ScopeBranches(), coderepo.Branch()
 	}
 	branchScope := v.Scope
 	if o.pick != nil {
-		v.Scope, how = *o.pick, "picked"
+		v.Scope, how = *o.pick, Origin{Name: *o.pick, How: howPicked, Text: string(howPicked)}
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
 	d := &data{showClosed: o.closed, scopeFind: o.scopeFind, expanded: o.expanded, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
@@ -93,13 +111,10 @@ func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
 	height := func(p panel) int { return min(want(p), rows+3) }
 	var b strings.Builder
 	b.WriteString(d.header(width) + "\n")
-	colW := width / len(lay.cols)
+	ws := colWidths(width, len(lay.cols))
 	var cols []string
 	for ci, c := range lay.cols {
-		w := colW
-		if ci == len(lay.cols)-1 {
-			w = width - colW*(len(lay.cols)-1)
-		}
+		w := ws[ci]
 		var boxes []string
 		for _, i := range c {
 			boxes = append(boxes, box(ps[i], w, height(ps[i]), -1, 0, false))
@@ -130,6 +145,16 @@ func Frame(s *store.Store, o Options, width, height int, focus string) (string, 
 		m.focus, m.detail = "", focus
 	}
 	return m.View(), nil
+}
+
+// colWidths splits total columns into n: equal, the last taking what the division leaves.
+func colWidths(total, n int) []int {
+	ws := make([]int, n)
+	for i := range ws {
+		ws[i] = total / n
+	}
+	ws[n-1] = total - total/n*(n-1)
+	return ws
 }
 
 func newModel(s *store.Store, o Options) *model {
@@ -300,7 +325,7 @@ func (m *model) tabbed() bool {
 	case 2:
 		return false
 	}
-	return m.w < 110 || m.h < 30
+	return m.w < wideMinW || m.h < tallMinH
 }
 
 // screen returns the panels and their focus order for the current layout. The tabbed
@@ -441,7 +466,7 @@ func (m *model) showNews() {
 		// counted only, the panels show it
 		lines := digest.Lines(digest.InViewFirst(m.news, v), nil, 8)[1:]
 		for i, l := range lines {
-			lines[i] = trunc(l, max(min(m.w-4, 76)-4, 20))
+			lines[i] = trunc(l, max(min(m.w-4, popupMaxW)-4, 20))
 		}
 		if n := len(m.newsAll); n > 0 {
 			lines = append(lines, "", sDim.Render(fmt.Sprintf("and %d other change(s), not for you", n)))
@@ -512,7 +537,7 @@ func (m *model) cursorOnScope(key string) {
 // It reports whether it bound.
 func (m *model) bindScope(name string) bool {
 	branch := coderepo.Branch()
-	if branch == "" || branch == "HEAD" {
+	if branch == "" {
 		m.flash(sBad.Render("not on a branch: nothing to bind"))
 		return false
 	}
@@ -545,7 +570,7 @@ func (m *model) popup(st lipgloss.Style, title string, lines []string) {
 
 // overlay draws the popup over the middle of screen.
 func (m *model) overlay(screen string) string {
-	w := min(m.w-4, 76)
+	w := min(m.w-4, popupMaxW)
 	if w < 20 {
 		w = m.w
 	}
@@ -576,7 +601,7 @@ func (m *model) overlay(screen string) string {
 
 // tail is the footer's right part: a fresh note, else the given hint.
 func (m *model) tail(hint string) string {
-	if m.note != "" && m.o.now().Sub(m.noteAt) < 6*time.Second {
+	if m.note != "" && m.o.now().Sub(m.noteAt) < noteTTL {
 		return m.note
 	}
 	return hint
@@ -704,7 +729,7 @@ func isBack(key string) bool { return key == "esc" || key == "backspace" || key 
 
 // quitWindow is how long a first back on the board waits for the second: as long as its
 // note shows.
-const quitWindow = 6 * time.Second
+const quitWindow = noteTTL
 
 // fold expands (+) or collapses (-) the selected row's children; - on a child collapses its
 // parent and selects it; * expands every row of the panel that has children, or collapses
@@ -899,7 +924,7 @@ func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
 // scrolled into sight; past the first or the last, or with none, a line of the page. With
 // none selected (it scrolled away) j takes the first one on screen, k the last one.
 func (m *model) relatedStep(dir int) {
-	links, view := m.related(), max(m.h-1, 1)
+	links, view := m.related(), m.pageView()
 	on := func(l link) bool { return l.line >= m.detailOff && l.line < m.detailOff+view }
 	switch {
 	case m.detailSel >= 0 && m.detailSel+dir >= 0 && m.detailSel+dir < len(links):
@@ -919,7 +944,7 @@ func (m *model) relatedStep(dir int) {
 	}
 	m.detailAt = links[m.detailSel].id
 	if line := links[m.detailSel].line; !on(links[m.detailSel]) {
-		m.detailOff, m.detailSecOff = max(0, line-view/3), -1
+		m.detailOff, m.detailSecOff = revealAt(line, view), -1
 	}
 }
 
@@ -961,9 +986,9 @@ func (m *model) sectionJump(i int) {
 	if i < 0 || i >= len(secs) {
 		return
 	}
-	off := min(secs[i], max(0, n-max(m.h-1, 1))) // as the page is drawn: the last ones below the top
+	off := min(secs[i], max(0, n-m.pageView())) // as the page is drawn: the last ones below the top
 	m.detailSec, m.detailOff, m.detailSecOff, m.detailSecLine, m.detailSel, m.detailHead = i, off, off, secs[i], -1, i > 0
-	end := 1 << 30
+	end := offEnd
 	if i+1 < len(secs) {
 		end = secs[i+1]
 	}
@@ -1093,9 +1118,11 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 // of the board's panels and rows: tab, ←/→, [/] and 1..9 move between boxes, j/k and the
 // page keys between items, enter opens; i and the back keys go back to the board.
 func (m *model) insightsKey(key string) tea.Cmd {
-	switch key {
-	case "i", "esc", "backspace", "q":
+	if key == "i" || isBack(key) {
 		m.insights = false
+		return nil
+	}
+	switch key {
 	case "A":
 		m.toggleAll()
 	case "s":
@@ -1142,28 +1169,36 @@ func (m *model) insightsKey(key string) tea.Cmd {
 // screenButtons are the footer buttons of the board and of Insights, the same on both but
 // for the other screen's (i) and the last: "quit" (q, tapped twice), "back" (esc) or none.
 // A phone gets the short set, with the other screen's button in the same place.
-func (m *model) screenButtons(compact bool, other, last string) ([]string, []tea.KeyMsg) {
-	labels := []string{other, "/ filter", "s sync", "r reload", "? help"}
-	keys := []tea.KeyMsg{runeKey('i'), runeKey('/'), runeKey('s'), runeKey('r'), runeKey('?')}
+func (m *model) screenButtons(compact bool, other string, last lastButton) []footButton {
+	bs := []footButton{keyButton(other, runeKey('i')), keyButton("/ filter", runeKey('/')), keyButton("s sync", runeKey('s')),
+		keyButton("r reload", runeKey('r')), keyButton("? help", runeKey('?'))}
 	if compact {
-		labels = []string{"/ find", "s sync", other, "? help"}
-		keys = []tea.KeyMsg{runeKey('/'), runeKey('s'), runeKey('i'), runeKey('?')}
+		bs = []footButton{keyButton("/ find", runeKey('/')), keyButton("s sync", runeKey('s')), keyButton(other, runeKey('i')), keyButton("? help", runeKey('?'))}
 	}
-	if last == "quit" && (m.filter != "" || m.focus == "scopes" && m.o.scopeFind != "") {
-		last = "back" // q would clear the search first: the button says so
+	if last == lastQuit && (m.filter != "" || m.focus == "scopes" && m.o.scopeFind != "") {
+		last = lastBack // q would clear the search first: the button says so
 	}
 	switch {
-	case last == "back":
-		labels, keys = append(labels, "◀ back"), append(keys, tea.KeyMsg{Type: tea.KeyEsc})
-	case last == "quit" && m.quitting(): // after a first q: the note may be cut on a phone
-		labels, keys = append(labels, "q again"), append(keys, runeKey('q'))
-	case last == "quit" && compact:
-		labels, keys = append(labels, "q"), append(keys, runeKey('q'))
-	case last == "quit":
-		labels, keys = append(labels, "q quit"), append(keys, runeKey('q'))
+	case last == lastBack:
+		bs = append(bs, keyButton("◀ back", tea.KeyMsg{Type: tea.KeyEsc}))
+	case last == lastQuit && m.quitting(): // after a first q: the note may be cut on a phone
+		bs = append(bs, keyButton("q again", runeKey('q')))
+	case last == lastQuit && compact:
+		bs = append(bs, keyButton("q", runeKey('q')))
+	case last == lastQuit:
+		bs = append(bs, keyButton("q quit", runeKey('q')))
 	}
-	return labels, keys
+	return bs
 }
+
+// lastButton is what the last of a screen's footer buttons does.
+type lastButton int
+
+const (
+	lastNone lastButton = iota // no last button (Insights: its back button comes first)
+	lastQuit                   // quit, or "back" while a search would be cleared first
+	lastBack                   // back to the board
+)
 
 // navHint is the footer's reminder of the navigation keys, the same on both screens.
 func navHint(box, item string) string {
@@ -1186,6 +1221,18 @@ func (m *model) boardKey(key string) tea.Cmd {
 	}
 	if cmd, ok := m.actionKey(key); ok {
 		return cmd
+	}
+	if isBack(key) { // one step back: the search, a panel from the More menu, the menu
+		switch {
+		case m.filter != "":
+		case m.focus == "more":
+			m.focus = "ready"
+		case !m.hasTab(m.focus):
+			m.focus = "more"
+		}
+		m.filter = ""
+		m.followFilter()
+		return nil
 	}
 	switch key {
 	case "i":
@@ -1212,16 +1259,6 @@ func (m *model) boardKey(key string) tea.Cmd {
 			return nil
 		}
 		m.filtering = true
-	case "esc", "backspace", "q": // one step back: the search, a panel from the More menu, the menu
-		switch {
-		case m.filter != "":
-		case m.focus == "more":
-			m.focus = "ready"
-		case !m.hasTab(m.focus):
-			m.focus = "more"
-		}
-		m.filter = ""
-		m.followFilter()
 	case "m":
 		if m.tabbed() {
 			m.focus = "more"
@@ -1393,14 +1430,12 @@ func (m *model) screenView() string {
 		bottomH = min(max(bodyH/4, 6), 12)
 	}
 	colH := bodyH - bottomH
-	colW := m.w / len(lay.cols)
+	ws := colWidths(m.w, len(lay.cols))
+	colW := ws[0]
 	var cols []string
 	tallest := 0
 	for ci, c := range lay.cols {
-		w := colW
-		if ci == len(lay.cols)-1 {
-			w = m.w - colW*(len(lay.cols)-1)
-		}
+		w := ws[ci]
 		var sub []panel
 		for _, i := range c {
 			sub = append(sub, ps[i])
@@ -1441,9 +1476,20 @@ type button struct {
 	do        func(*model) // instead of a key
 }
 
-// clearFilterKey marks the footer's [✕ filter] chip: it clears the ticket search itself,
-// where esc would clear whatever is nearer first (the scope search).
-var clearFilterKey = tea.KeyMsg{Type: tea.KeyNull}
+// footButton is a footer button: its label, and the key it sends or, instead, what it does.
+type footButton struct {
+	label string
+	key   tea.KeyMsg
+	do    func(*model)
+}
+
+func keyButton(label string, k tea.KeyMsg) footButton { return footButton{label: label, key: k} }
+
+// filterChip is the footer's [✕ filter] chip: it clears the ticket search itself, where esc
+// would clear whatever is nearer first (the scope search).
+func (m *model) filterChip() footButton {
+	return footButton{label: "✕ " + m.filter, do: func(m *model) { m.filter = ""; m.followFilter() }}
+}
 
 // trunc cuts s to w columns, ending in "…" when it cut; styles are kept.
 func trunc(s string, w int) string { return ansi.Truncate(s, w, "…") }
@@ -1452,12 +1498,16 @@ func runeKey(r rune) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: [
 
 // buttonBar renders labels left to right on line y and records their click areas. The
 // label at index active (if any) is drawn as the selected tab.
-func (m *model) buttonBar(y int, labels []string, keys []tea.KeyMsg, tail string, active ...int) string {
-	return m.bar(y, labels, tail, active, func(i int) button {
-		if keys[i].Type == clearFilterKey.Type {
-			return button{do: func(m *model) { m.filter = ""; m.followFilter() }}
+func (m *model) buttonBar(y int, bs []footButton, tail string) string {
+	labels := make([]string, len(bs))
+	for i, b := range bs {
+		labels[i] = b.label
+	}
+	return m.bar(y, labels, tail, nil, func(i int) button {
+		if bs[i].do != nil {
+			return button{do: bs[i].do}
 		}
-		return button{key: keys[i]}
+		return button{key: bs[i].key}
 	})
 }
 
@@ -1509,16 +1559,15 @@ func (m *model) footer(y int) string {
 	if m.ask != nil {
 		return trunc(m.askLine(), m.w)
 	}
-	labels, keys := m.screenButtons(false, "i insights", "quit")
+	bs := m.screenButtons(false, "i insights", lastQuit)
 	tail := m.tail(navHint("panel", "row") + " · enter/tap: open · a approve x reject C close (? all keys)")
 	if m.filter != "" {
-		labels = append([]string{"✕ " + m.filter}, labels...)
-		keys = append([]tea.KeyMsg{clearFilterKey}, keys...)
+		bs = append([]footButton{m.filterChip()}, bs...)
 	}
 	if m.err != nil {
 		tail = m.err.Error()
 	}
-	return m.buttonBar(y, labels, keys, tail)
+	return m.buttonBar(y, bs, tail)
 }
 
 // mouse handles taps and wheel events. A tap opens what it hits (a ticket, a menu entry, a
@@ -1654,9 +1703,9 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 			return
 		}
 		line := e.Y - r.y - 2 // below the border and the title
-		if idx := m.off[r.key] + line; line >= 0 && line < r.h-3 && idx < len(p.rows) {
-			if line == r.h-4 && r.h > 4 && idx < len(p.rows)-1 { // the "+N more" line scrolls
-				m.scroll(*p, r.h-4)
+		if idx := m.off[r.key] + line; line >= 0 && line < r.h-boxChrome && idx < len(p.rows) {
+			if body := r.h - boxChrome; line == body-1 && body > 1 && idx < len(p.rows)-1 { // the "+N more" line scrolls
+				m.scroll(*p, body-1)
 				return
 			}
 			m.sel[r.key] = idx
@@ -1675,7 +1724,7 @@ func (m *model) box(p panel, w, h int) string {
 	focused := p.key == m.focus
 	sel := min(m.sel[p.key], max(0, len(p.rows)-1))
 	m.sel[p.key] = sel // fewer rows since (a reload): the cursor is on the last, for the keys too
-	visible := max(h-3, 1)
+	visible := max(h-boxChrome, 1)
 	span := visible
 	if len(p.rows) > visible && visible > 1 {
 		span = visible - 1 // the last line says how much is hidden (one line: the row itself)

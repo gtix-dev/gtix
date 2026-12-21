@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -353,16 +352,15 @@ func (m *model) compactFooter(y int, tabs []string) string {
 		return trunc(sBad.Render(m.err.Error()), m.w)
 	}
 	// on a panel from the More menu, and on the menu, the last button goes back
-	last := "quit"
+	last := lastQuit
 	if !slices.Contains(tabs, m.focus) {
-		last = "back"
+		last = lastBack
 	}
-	labels, keys := m.screenButtons(true, "i stats", last)
+	bs := m.screenButtons(true, "i stats", last)
 	if m.filter != "" {
-		labels = append([]string{"✕ " + m.filter}, labels...)
-		keys = append([]tea.KeyMsg{clearFilterKey}, keys...)
+		bs = append([]footButton{m.filterChip()}, bs...)
 	}
-	return m.buttonBar(y, labels, keys, m.tail("tap: open · swipe: scroll"))
+	return m.buttonBar(y, bs, m.tail("tap: open · swipe: scroll"))
 }
 
 // typing is a line where text is typed: the label, the text with its cursor, and the hint

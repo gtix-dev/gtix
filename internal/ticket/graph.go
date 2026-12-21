@@ -353,7 +353,7 @@ func (a *Analysis) rank(sorted []*Ticket, dependents map[string][]string) {
 			case d.Priority > t.Priority:
 				a.warn(Issue{Kind: IssuePriority, Tickets: []string{t.ID, d.ID},
 					Message: fmt.Sprintf("%s (P%d) waits on %s (P%d): raise %s, or drop the dependency", t.ID, t.Priority, d.ID, d.Priority, d.ID),
-					Fixes:   []string{cmdLine("update", d.ID, "-p", prio(t.Priority)), cmdLine("dep", "rm", t.ID, d.ID)}})
+					Fixes:   []string{cmdLine("update", d.ID, "-p", t.PriorityLabel()), cmdLine("dep", "rm", t.ID, d.ID)}})
 			}
 		}
 	}

@@ -562,7 +562,7 @@ func scopedIn(t *testing.T, dir string, now time.Time) *store.Store {
 
 func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	s := scoped(t)
-	o := Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "branch f1-base" }}
+	o := Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", Text: "branch f1-base"} }}
 	for _, size := range [][2]int{{48, 45}, {100, 30}, {160, 40}, {202, 54}} {
 		out, err := Frame(s, o, size[0], size[1], "")
 		if err != nil {
@@ -624,7 +624,9 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 
 	// no scope: no hint unless the branch is unbound, and "a" does nothing
-	m = newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound: gtix scope <name>" }})
+	m = newModel(s, Options{Interval: time.Hour, Scope: func() Origin {
+		return Origin{Name: "", How: coderepo.HowUnbound, Text: "branch main is not bound: gtix scope <name>"}
+	}})
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -685,9 +687,9 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 		}
 	}
 	t.Chdir(repo)
-	o := Options{Interval: time.Hour, Scope: func() (string, string) {
+	o := Options{Interval: time.Hour, Scope: func() Origin {
 		info, _ := coderepo.CurrentScope()
-		return info.Name, info.How
+		return Origin{Name: info.Name, How: info.How, Text: string(info.How)}
 	}}
 	m := newModel(s, o)
 	var err error
@@ -829,7 +831,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 // keeps it, enter again views the scope; esc clears it, and / elsewhere searches tickets.
 func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	s := scoped(t)
-	m := newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "bound" }})
+	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)
@@ -929,7 +931,7 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 
 func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	s := scoped(t)
-	o := Options{Interval: time.Hour, Scope: func() (string, string) { return "", "branch main is not bound" }}
+	o := Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "", How: coderepo.HowUnbound, Text: "branch main is not bound"} }}
 	m := newModel(s, o)
 	var err error
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
@@ -1546,7 +1548,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 // reload, c twice, the layout and a panel number on the board.
 func TestRemainingKeys(t *testing.T) {
 	s := scoped(t)
-	m := newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "bound" }})
+	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)

@@ -65,9 +65,7 @@ func bindScope(name string) error {
 		return err
 	}
 	if info.Branch == "" {
-		if b := coderepo.Branch(); b != "HEAD" {
-			info.Branch = b
-		}
+		info.Branch = coderepo.Branch()
 	}
 	if err := coderepo.BindScope(info.Branch, name); err != nil {
 		return err
@@ -162,5 +160,5 @@ func describe(info coderepo.ScopeInfo) string {
 	case coderepo.HowDetached:
 		return "detached HEAD"
 	}
-	return info.How
+	return string(info.How)
 }

@@ -232,12 +232,7 @@ func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
 			title = m.d.tag(r) + " " + sDim.Render(r.Title)
 		}
 		if ks := m.d.children(id); len(ks) > 0 { // a parent itself: how far its children are, before the title cut
-			closed := 0
-			for _, k := range ks {
-				if k.Status == ticket.Closed {
-					closed++
-				}
-			}
+			closed := closedOf(ks)
 			title = sDim.Render(fmt.Sprintf("▸%d/%d ", closed, len(ks))) + title
 		}
 		l.add(trunc(text+statusMark(r.Status)+" "+sBold.Render(id)+" "+title, w))
@@ -257,12 +252,7 @@ func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
 			rel("blocks  ", d.ID)
 		}
 		if len(children) > 0 {
-			closed := 0
-			for _, c := range children {
-				if c.Status == ticket.Closed {
-					closed++
-				}
-			}
+			closed := closedOf(children)
 			l.add(trunc(sDim.Render(fmt.Sprintf("children %d/%d closed ", closed, len(children)))+progressBar(ticket.Percent(closed, len(children)), max(10, min(40, (w-30)/2))), w)) // longer on a wide screen, cut on a narrow one
 			sortChildren(children)
 			for _, c := range children {
@@ -367,7 +357,7 @@ func (m *model) detailView() string {
 	}
 	doc := m.detailDoc(t)
 	lines, links := doc.out, doc.links
-	view := max(m.h-1, 1)
+	view := m.pageView()
 	moved := m.detailSel >= 0 && m.detailSel < len(links) && (m.detailBack || m.detailLine >= 0 && links[m.detailSel].line != m.detailLine)
 	m.detailBack = false
 	if m.detailSel >= 0 && m.detailAt != "" && (moved || m.detailSel >= len(links) || links[m.detailSel].id != m.detailAt) {
@@ -375,7 +365,7 @@ func (m *model) detailView() string {
 		// sight if it moved out. The page scrolled away from it (its line unchanged): none.
 		if m.detailSel = nearest(links, m.detailAt, m.detailSel); m.detailSel >= 0 {
 			if l := links[m.detailSel].line; l < m.detailOff || l >= m.detailOff+view {
-				m.detailOff = max(0, l-view/3)
+				m.detailOff = revealAt(l, view)
 			}
 		}
 	}
@@ -412,12 +402,23 @@ func (m *model) detailView() string {
 	if len(m.stack) > 0 {
 		back = "◀ " + m.stack[len(m.stack)-1].id
 	}
-	labels, keys := m.actionButtons(t)
-	keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}}, keys...)
-	foot := m.buttonBar(view, append([]string{back, "▲", "▼"}, labels...), keys,
+	bs := append([]footButton{keyButton(back, tea.KeyMsg{Type: tea.KeyEsc}), keyButton("▲", tea.KeyMsg{Type: tea.KeyPgUp}),
+		keyButton("▼", tea.KeyMsg{Type: tea.KeyPgDown})}, m.actionButtons(t)...)
+	foot := m.buttonBar(view, bs,
 		m.tail(fmt.Sprintf("%d-%d/%d%s", m.detailOff+1, end, len(lines), relatedHint(len(links)))))
 	if m.ask != nil {
 		foot = trunc(m.askLine(), m.w)
 	}
 	return strings.Join(lines[m.detailOff:end], "\n") + strings.Repeat("\n", view-(end-m.detailOff)) + "\n" + foot
+}
+
+// closedOf counts the closed tickets among ts.
+func closedOf(ts []*ticket.Ticket) int {
+	n := 0
+	for _, t := range ts {
+		if t.Status == ticket.Closed {
+			n++
+		}
+	}
+	return n
 }

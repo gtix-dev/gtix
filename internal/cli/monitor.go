@@ -47,15 +47,15 @@ func monCmd() *cobra.Command {
 				return err
 			}
 			o.All = allScopes
-			o.Scope = func() (string, string) {
+			o.Scope = func() monitor.Origin {
 				if scopeFlag != "" {
-					return scopeFlag, "--scope"
+					return monitor.Origin{Name: scopeFlag, How: coderepo.HowFlag, Text: "--scope"}
 				}
 				info, err := coderepo.CurrentScope()
 				if err != nil {
-					return "", err.Error()
+					return monitor.Origin{Text: err.Error()}
 				}
-				return info.Name, describe(info)
+				return monitor.Origin{Name: info.Name, How: info.How, Text: describe(info)}
 			}
 			if !once {
 				return monitor.Run(s, o)

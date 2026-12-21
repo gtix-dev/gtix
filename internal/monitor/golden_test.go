@@ -113,10 +113,10 @@ func TestGoldenFrames(t *testing.T) {
 	stores := []struct {
 		name  string
 		s     *store.Store
-		scope func() (string, string)
+		scope func() Origin
 	}{
 		{"fixture", fixtureIn(t, "fixture", goldenAt), nil},
-		{"scoped", scopedIn(t, "scoped", goldenAt), func() (string, string) { return "f1", "picked" }},
+		{"scoped", scopedIn(t, "scoped", goldenAt), func() Origin { return Origin{Name: "f1", How: howPicked, Text: "picked"} }},
 	}
 	for _, st := range stores {
 		st.s.Root = st.name // relative to the working directory: the header reads the same everywhere

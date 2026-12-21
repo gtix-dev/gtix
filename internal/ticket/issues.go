@@ -3,7 +3,6 @@ package ticket
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 )
 
@@ -92,8 +91,6 @@ func (a *Analysis) cycleIssue(msg string) Issue {
 	}
 	return is
 }
-
-func prio(p int) string { return "P" + strconv.Itoa(p) }
 
 func issueStale(t *Ticket, idle string) Issue {
 	return Issue{Kind: IssueStale, Tickets: []string{t.ID},

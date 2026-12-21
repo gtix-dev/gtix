@@ -454,22 +454,22 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 			targets = append(targets, itarget{line: base + 1, x0: x0, x1: x0 + tw + 2, box: box, last: last})
 		}
 	}
-	if w < 120 {
+	single := func(x p) { // a box the full width, with the digit that jumps to it
+		ls, acts := x.lines(w - 2)
+		lines := strings.Split(numbered(panelBox(x.title, ls, w, 0), box+1), "\n")
+		mark(len(out), len(lines), 0, w, x.title, acts)
+		out = append(out, lines...)
+	}
+	if w < insightsTwoColMinW {
 		for _, x := range []p{burn, gantt, aging, thru, times, cfd, mix} {
-			ls, acts := x.lines(w - 2)
-			lines := strings.Split(numbered(panelBox(x.title, ls, w, 0), box+1), "\n") // the digit that jumps to it
-			mark(len(out), len(lines), 0, w, x.title, acts)
-			out = append(out, lines...)
+			single(x)
 		}
 		return out, targets
 	}
 	left := w / 2
 	for _, row := range [][]p{{burn, thru}, {gantt}, {cfd, times}, {aging, mix}} {
 		if len(row) == 1 {
-			ls, acts := row[0].lines(w - 2)
-			lines := strings.Split(numbered(panelBox(row[0].title, ls, w, 0), box+1), "\n")
-			mark(len(out), len(lines), 0, w, row[0].title, acts)
-			out = append(out, lines...)
+			single(row[0])
 			continue
 		}
 		la, aa := row[0].lines(left - 2)
@@ -606,7 +606,7 @@ func (m *model) insReveal() {
 		return
 	}
 	if t.line < m.insOff+1 || t.line >= m.insOff+view-1 {
-		m.insOff = max(0, t.line-view/3)
+		m.insOff = revealAt(t.line, view)
 	}
 }
 
@@ -644,12 +644,12 @@ func (m *model) insightsView() string {
 		}
 	}
 	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.insOff))
-	labels, keys := m.screenButtons(m.tabbed(), "◀ board", "")
+	bs := m.screenButtons(m.tabbed(), "◀ board", lastNone)
 	hint := fmt.Sprintf("insights %d-%d/%d · %s · enter/tap: a ticket opens, a person, type or label filters",
 		m.insOff+1, end, len(lines), navHint("box", "item"))
 	if m.tabbed() {
 		hint = "tap: open · swipe: scroll" // as on the phone's board
 	}
-	foot := m.buttonBar(headH+view, labels, keys, m.tail(hint))
+	foot := m.buttonBar(headH+view, bs, m.tail(hint))
 	return head + "\n" + body + "\n" + foot
 }

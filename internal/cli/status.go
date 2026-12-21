@@ -174,9 +174,9 @@ func printStatus(o statusJSON, v ticket.View) {
 		case o.Scope.How == coderepo.HowInherited:
 			scope += " (inherited from " + o.Scope.From + ")"
 		case o.Scope.Branch != "":
-			scope += " (" + o.Scope.How + ", branch " + o.Scope.Branch + ")"
+			scope += " (" + string(o.Scope.How) + ", branch " + o.Scope.Branch + ")"
 		default:
-			scope += " (" + o.Scope.How + ")"
+			scope += " (" + string(o.Scope.How) + ")"
 		}
 		if v.All {
 			scope += ", showing all scopes"

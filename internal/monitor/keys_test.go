@@ -13,6 +13,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
@@ -365,7 +366,7 @@ func TestBindScopeRefusals(t *testing.T) {
 func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 	repo := isolatedRepo(t)
 	s := scoped(t)
-	m := newModel(s, Options{Interval: time.Hour, Scope: func() (string, string) { return "f1", "bound" }})
+	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
 	if m.d, err = load(s, m.l, m.o, nil); err != nil {
 		t.Fatal(err)

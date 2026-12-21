@@ -154,7 +154,7 @@ func changeMany(s *store.Store, partials []string, verb string, fn func(t *ticke
 // currentView is the scope the command works in: --scope, else GTIX_SCOPE or the branch
 // binding (inheriting it from the parent branch, which is reported once); -A shows all.
 func currentView() (ticket.View, coderepo.ScopeInfo, error) {
-	info := coderepo.ScopeInfo{Name: scopeFlag, How: "--scope"}
+	info := coderepo.ScopeInfo{Name: scopeFlag, How: coderepo.HowFlag}
 	if scopeFlag == "" {
 		var err error
 		if info, err = coderepo.CurrentScope(); err != nil {

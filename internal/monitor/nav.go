@@ -86,13 +86,11 @@ func (m *model) listKey(p panel, key string) bool {
 	return true
 }
 
-// detailKey handles the navigation keys of the open ticket; it reports whether it used the key.
-func (m *model) detailKey(key string) bool {
-	if scrollKey(&m.detailOff, key, max(1, m.h-2)) {
+// detailKey handles the scroll keys of the open ticket.
+func (m *model) detailKey(key string) {
+	if scrollKey(&m.detailOff, key, m.detailPage()) {
 		m.detailSecOff = -1 // scrolled: tab goes on from the section at the top
-		return true
 	}
-	return false
 }
 
 // scrollKey applies a navigation key to a line offset of a scrollable page.
@@ -113,7 +111,7 @@ func scrollKey(off *int, key string, page int) bool {
 	case "g", "home":
 		*off = 0
 	case "G", "end":
-		*off = 1 << 30 // clamped when drawn
+		*off = offEnd
 	default:
 		return false
 	}

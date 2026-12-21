@@ -98,7 +98,7 @@ type data struct {
 	sn          *store.Snapshot
 	a           *ticket.Analysis    // restricted to the scope worked in
 	full        *ticket.Analysis    // the whole plan
-	how         string              // how the scope was chosen
+	how         Origin              // the scope shown and where it comes from
 	branchScope string              // the scope of the branch, even while another is viewed
 	branch      string              // the checked-out code branch; "" or HEAD when none
 	bound       map[string][]string // local branches per scope
@@ -319,7 +319,7 @@ func (d *data) panels(filter string) []panel {
 		ps = append(ps, w)
 	}
 	for i := range ps {
-		if !slices.Contains([]string{"activity", "warnings", "scopes", "more"}, ps[i].key) {
+		if !slices.Contains([]string{"activity", "warnings", "scopes"}, ps[i].key) {
 			ps[i].rows = d.tree(ps[i].rows, f)
 		}
 	}
@@ -486,7 +486,7 @@ func (d *data) scopes() (panel, bool) {
 		return panel{}, false
 	}
 	on := "this branch"
-	if d.branch != "" && d.branch != "HEAD" {
+	if d.branch != "" {
 		on = "⎇" + d.branch
 	}
 	p := panel{key: "scopes", short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b default for %s · / find", len(stats), on)}
@@ -499,7 +499,7 @@ func (d *data) scopes() (panel, bool) {
 		}
 		p.n, p.title, p.empty = len(hit), fmt.Sprintf("Scopes (%d of %d) · /%s · esc clear", len(hit), len(stats), d.scopeFind), "no scope name contains "+d.scopeFind
 		stats = hit
-	} else if d.how == "picked" {
+	} else if d.how.How == howPicked {
 		name := d.branchScope
 		p.rows = append(p.rows, row{lead: sTitle.Render("↩ ") + sBold.Render("branch scope"),
 			title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
@@ -538,11 +538,7 @@ func (d *data) scopes() (panel, bool) {
 		lead := func(bar int) string {
 			return mark + title + " " + progressBar(s.Pct(), bar) + fmt.Sprintf("%4d%%", s.Pct())
 		}
-		// a space after each mark: fonts that draw it wider than its column would cover the digit
-		counts := fmt.Sprintf("%s %d %s %d %s %d %s %d", statusMark(ticket.Open), s.Counts[ticket.Open], statusMark(ticket.InProgress), s.Counts[ticket.InProgress],
-			statusMark(ticket.InReview), s.Counts[ticket.InReview], statusMark(ticket.Closed), s.Counts[ticket.Closed])
-		words := fmt.Sprintf("%s %d open · %s %d in progress · %s %d in review · %s %d closed", statusMark(ticket.Open), s.Counts[ticket.Open], statusMark(ticket.InProgress), s.Counts[ticket.InProgress],
-			statusMark(ticket.InReview), s.Counts[ticket.InReview], statusMark(ticket.Closed), s.Counts[ticket.Closed])
+		counts, words := statusCounts(s.Counts, false), statusCounts(s.Counts, true)
 		*wordsW, *countsW = max(*wordsW, lipgloss.Width(words)), max(*countsW, lipgloss.Width(counts))
 		var more []string
 		if s.Ready > 0 {
@@ -682,7 +678,7 @@ func (d *data) scopeLabel(short bool) string {
 			return sScope.Faint(false).Bold(true).Render("◇" + name)
 		}
 		viewing := ""
-		if d.how == "picked" {
+		if d.how.How == howPicked {
 			// an unbound branch shows every ticket; "(unscoped)" would name the tickets without a scope
 			viewing = " · viewing, branch: all tickets"
 			if d.branchScope != "" {
@@ -697,13 +693,12 @@ func (d *data) scopeLabel(short bool) string {
 		return sWarn.Render("◇ all scopes") + sDim.Render(" · A: back to "+ticket.ScopeTitle(v.Scope))
 	case short:
 		return ""
-	case strings.Contains(d.how, "not bound"):
+	case d.how.unbound():
 		return sDim.Render("◇ no scope · gtix scope <name>")
 	}
 	return ""
 }
 
-// header renders the two summary lines.
 // uncommitted says how many changes wait for s to commit them, or that some do.
 func (d *data) uncommitted() string {
 	switch {
@@ -715,6 +710,7 @@ func (d *data) uncommitted() string {
 	return ""
 }
 
+// header renders the two summary lines.
 func (d *data) header(width int) string {
 	line1 := withClock(d.fullTitle(), sDim.Render(d.now.Local().Format("15:04:05")), width)
 	return trunc(line1, width) + "\n" + trunc(d.countsLine(width), width)
@@ -829,7 +825,7 @@ func (d *data) countsLine(width int) string {
 func box(p panel, w, h, sel, off int, focused bool) string {
 	inner := w - 2
 	lines := []string{trunc(sTitle.Render(p.title), inner)}
-	body := h - 3
+	body := h - boxChrome
 	if len(p.rows) == 0 {
 		lines = append(lines, trunc(sDim.Render(p.empty), inner))
 	}
@@ -854,7 +850,7 @@ func box(p panel, w, h, sel, off int, focused bool) string {
 }
 
 // want is the height a panel needs to show every row.
-func want(p panel) int { return max(len(p.rows), 1) + 3 }
+func want(p panel) int { return max(len(p.rows), 1) + boxChrome }
 
 // share splits total lines among panels, round-robin, never below minimum and never above
 // what a panel wants, unless all are satisfied.
@@ -903,7 +899,7 @@ func makeLayout(ps []panel, width int) layout {
 	}
 	// Now, Review and Next first, as on the small board: 1, 2 and 3 are the same on every
 	// screen, the search results too
-	if width < 110 {
+	if width < wideMinW {
 		return layout{cols: [][]int{pick("active", "review", "ready", "found", "closed", "scopes", "boundary", "critical",
 			"blocked", "epics", "warnings", "activity")}}
 	}
@@ -920,4 +916,25 @@ func (l layout) order() []int {
 		out = append(out, c...)
 	}
 	return append(out, l.bottom...)
+}
+
+// statusCounts is a scope's tickets by status, each after its mark: "○ 6 ● 0 ◎ 0 ✓ 2", or
+// named, "○ 6 open · ● 0 in progress · …". A space follows each mark: fonts that draw it
+// wider than its column would cover the digit.
+func statusCounts(n map[ticket.Status]int, named bool) string {
+	var parts []string
+	for _, st := range []struct {
+		s    ticket.Status
+		name string
+	}{{ticket.Open, "open"}, {ticket.InProgress, "in progress"}, {ticket.InReview, "in review"}, {ticket.Closed, "closed"}} {
+		part := fmt.Sprintf("%s %d", statusMark(st.s), n[st.s])
+		if named {
+			part += " " + st.name
+		}
+		parts = append(parts, part)
+	}
+	if named {
+		return strings.Join(parts, " · ")
+	}
+	return strings.Join(parts, " ")
 }

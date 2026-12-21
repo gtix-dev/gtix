@@ -278,20 +278,19 @@ func (m *model) askLine() string {
 }
 
 // actionButtons are the actions the open ticket allows, as footer buttons.
-func (m *model) actionButtons(t *ticket.Ticket) ([]string, []tea.KeyMsg) {
-	var labels []string
-	var keys []tea.KeyMsg
+func (m *model) actionButtons(t *ticket.Ticket) []footButton {
+	var bs []footButton
 	if m.o.Act != nil {
 		for _, a := range actions {
 			if a.fits(t) {
-				labels, keys = append(labels, a.key+" "+a.Name), append(keys, runeKey(rune(a.key[0])))
+				bs = append(bs, keyButton(a.key+" "+a.Name, runeKey(rune(a.key[0]))))
 			}
 		}
 	}
 	if m.o.Edit != nil {
-		labels, keys = append(labels, "e edit"), append(keys, runeKey('e'))
+		bs = append(bs, keyButton("e edit", runeKey('e')))
 	}
-	return append(labels, "y copy id"), append(keys, runeKey('y'))
+	return append(bs, keyButton("y copy id", runeKey('y')))
 }
 
 // copyCmd puts text on the clipboard of the terminal (OSC 52), which also works over ssh.

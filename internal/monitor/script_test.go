@@ -206,7 +206,7 @@ func (sc script) run(t *testing.T) string {
 		return fakeAct(t, st, args, to)
 	}
 	if sc.scope {
-		o.Scope = func() (string, string) { return "f1", "picked" }
+		o.Scope = func() Origin { return Origin{Name: "f1", How: howPicked, Text: "picked"} }
 	}
 	m := loaded(t, st, o, sc.w, sc.h)
 	var b strings.Builder
