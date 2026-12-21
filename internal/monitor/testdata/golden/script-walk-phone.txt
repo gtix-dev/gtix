@@ -1,0 +1,242 @@
+### start 40x14
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0
+off: active=0
+span: active=7
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store             12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+╭──────────────────────────────────────╮
+│In progress (1)                       │
+│P2 ● c Third step 3h                  │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q]
+### key tab (cmd=false settled=false)
+focus="review" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 review=0
+off: active=0 review=0
+span: active=7 review=7
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store             12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+╭──────────────────────────────────────╮
+│In review (1)                         │
+│P0 ◎ r Awaiting review 3h             │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q]
+### key tab (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 ready=0 review=0
+off: active=0 ready=0 review=0
+span: active=7 ready=7 review=7
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store             12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+╭──────────────────────────────────────╮
+│Ready (1) · ▶ next                    │
+│▶ P1 ○ a First step long title long t…│
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q]
+### key tab (cmd=false settled=false)
+focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=0 ready=0 review=0
+off: active=0 more=0 ready=0 review=0
+span: active=7 more=4 ready=7 review=7
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store             12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+More panels
+Blocked  2                              
+  tickets waiting on unresolved …       
+Critical  3
+  longest dependency chain, and what …
+Epics  1
+  progress of open epics and parent …
+Activity
+  newest log entries from every clone
+… +1 more · swipe or j/k
+[/ find] [s sync] [i stats] [? help] ta…
+### key tab (cmd=false settled=false)
+focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 epics=0 more=0 ready=0 review=0
+off: active=0 epics=0 more=0 ready=0 review=0
+span: active=7 epics=7 more=4 ready=7 review=7
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store             12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Epics ▾]
+╭──────────────────────────────────────╮
+│Epics (1)                             │
+│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big ep…│
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
+### key enter (cmd=false settled=false)
+focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 epics=0 more=0 ready=0 review=0
+off: active=0 epics=0 more=0 ready=0 review=0
+span: active=7 epics=7 more=4 ready=7 review=7
+detail="ep" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+ ep    OPEN   P1 · epic
+Big epic
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+children 1/5 closed ██░░░░░░░░
+  child  ◎ r Awaiting review
+  child  ○ a First step long title long…
+  child  ○ b Second step
+  child  ● c Third step
+  child  ✓ z Done
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] …
+### key j (cmd=false settled=false)
+focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 epics=0 more=0 ready=0 review=0
+off: active=0 epics=0 more=0 ready=0 review=0
+span: active=7 epics=7 more=4 ready=7 review=7
+detail="ep" off=0 sel=0 at="r" line=6 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+ ep    OPEN   P1 · epic
+Big epic
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+children 1/5 closed ██░░░░░░░░
+  child  ◎ r Awaiting review            
+  child  ○ a First step long title long…
+  child  ○ b Second step
+  child  ● c Third step
+  child  ✓ z Done
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] …
+### key j (cmd=false settled=false)
+focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 epics=0 more=0 ready=0 review=0
+off: active=0 epics=0 more=0 ready=0 review=0
+span: active=7 epics=7 more=4 ready=7 review=7
+detail="ep" off=0 sel=1 at="a" line=7 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+ ep    OPEN   P1 · epic
+Big epic
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+children 1/5 closed ██░░░░░░░░
+  child  ◎ r Awaiting review
+  child  ○ a First step long title long…
+  child  ○ b Second step
+  child  ● c Third step
+  child  ✓ z Done
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] …
+### key enter (cmd=false settled=false)
+focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 epics=0 more=0 ready=0 review=0
+off: active=0 epics=0 more=0 ready=0 review=0
+span: active=7 epics=7 more=4 ready=7 review=7
+detail="a" off=0 sel=-1 at="a" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[{ep 0 1 a 7}]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step
+[◀ ep] [▲] [▼] [C close] [y copy id] 1-…
+### key esc (cmd=false settled=false)
+focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 epics=0 more=0 ready=0 review=0
+off: active=0 epics=0 more=0 ready=0 review=0
+span: active=7 epics=7 more=4 ready=7 review=7
+detail="ep" off=0 sel=1 at="a" line=7 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+ ep    OPEN   P1 · epic
+Big epic
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+children 1/5 closed ██░░░░░░░░
+  child  ◎ r Awaiting review
+  child  ○ a First step long title long…
+  child  ○ b Second step
+  child  ● c Third step
+  child  ✓ z Done
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] …
+### key esc (cmd=false settled=false)
+focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 epics=0 more=0 ready=0 review=0
+off: active=0 epics=0 more=0 ready=0 review=0
+span: active=7 epics=7 more=4 ready=7 review=7
+detail="" off=0 sel=-1 at="a" line=7 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store             12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Epics ▾]
+╭──────────────────────────────────────╮
+│Epics (1)                             │
+│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big ep…│
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…

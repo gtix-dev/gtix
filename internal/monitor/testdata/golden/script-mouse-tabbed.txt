@@ -1,0 +1,180 @@
+### start 48x12
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0
+off: active=0
+span: active=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+╭──────────────────────────────────────────────╮
+│In progress (1)                               │
+│P2 ● c Third step 3h                          │
+│                                              │
+│                                              │
+│                                              │
+│                                              │
+╰──────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: o…
+### tap button Review (cmd=false settled=false)
+focus="review" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 review=0
+off: active=0 review=0
+span: active=5 review=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+╭──────────────────────────────────────────────╮
+│In review (1)                                 │
+│P0 ◎ r Awaiting review 3h                     │
+│                                              │
+│                                              │
+│                                              │
+│                                              │
+╰──────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: o…
+### tap button More (cmd=false settled=false)
+focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=0 review=0
+off: active=0 more=0 review=0
+span: active=5 more=3 review=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+More panels
+Blocked  2                                      
+  tickets waiting on unresolved dependencies    
+Critical  3
+  longest dependency chain, and what unblocks …
+Epics  1
+  progress of open epics and parent tickets
+… +2 more · swipe or j/k
+[/ find] [s sync] [i stats] [? help] [◀ back] t…
+### tap +N more (cmd=false settled=false)
+focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=3 review=0
+off: active=0 more=2 review=0
+span: active=5 more=3 review=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+More panels
+Epics  1
+  progress of open epics and parent tickets
+Activity                                        
+  newest log entries from every clone           
+Insights
+  burn-down, throughput, forecast, flow, cycle …
+
+[/ find] [s sync] [i stats] [? help] [◀ back] t…
+### wheel  down=false (cmd=false settled=false)
+focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=2 review=0
+off: active=0 more=1 review=0
+span: active=5 more=3 review=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+More panels
+Critical  3
+  longest dependency chain, and what unblocks …
+Epics  1                                        
+  progress of open epics and parent tickets     
+Activity
+  newest log entries from every clone
+… +1 more · swipe or j/k
+[/ find] [s sync] [i stats] [? help] [◀ back] t…
+### wheel  down=false (cmd=false settled=false)
+focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=1 review=0
+off: active=0 more=0 review=0
+span: active=5 more=3 review=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+More panels
+Blocked  2
+  tickets waiting on unresolved dependencies
+Critical  3                                     
+  longest dependency chain, and what unblocks … 
+Epics  1
+  progress of open epics and parent tickets
+… +2 more · swipe or j/k
+[/ find] [s sync] [i stats] [? help] [◀ back] t…
+### wheel  down=true (cmd=false settled=false)
+focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=2 review=0
+off: active=0 more=1 review=0
+span: active=5 more=3 review=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+More panels
+Critical  3
+  longest dependency chain, and what unblocks …
+Epics  1                                        
+  progress of open epics and parent tickets     
+Activity
+  newest log entries from every clone
+… +1 more · swipe or j/k
+[/ find] [s sync] [i stats] [? help] [◀ back] t…
+### tap button Now (cmd=false settled=false)
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=2 review=0
+off: active=0 more=1 review=0
+span: active=5 more=3 review=5
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                     12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+╭──────────────────────────────────────────────╮
+│In progress (1)                               │
+│P2 ● c Third step 3h                          │
+│                                              │
+│                                              │
+│                                              │
+│                                              │
+╰──────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: o…
+### tap active row 0 (cmd=false settled=false)
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 more=2 review=0
+off: active=0 more=1 review=0
+span: active=5 more=3 review=5
+detail="c" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ c    IN PROGRESS   P2 · task
+Third step
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───
+parent   ○ ep ▸1/5 Big epic
+waits on ○ b Second step
+
+── Log · newest first · 1 of 1 ─────────────────
+3h ago @agent-1 progress
+[◀ back] [▲] [▼] [R review] [C close] 1-11/12 ·…

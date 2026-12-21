@@ -1,0 +1,330 @@
+### start 140x40
+focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                                                                                              12:33:53
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
+╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
+│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
+╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In progress (1)                                                     ││most unblocking:                                                    │
+│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
+╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
+│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
+                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Epics (1)                                                           │
+                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Activity                                                                                                                                  │
+│  3h c @agent-1 progress halfway                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
+### tap ready row 0 (cmd=false settled=false)
+focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+detail="a" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title long title long title long title long
+title long title long title long title long title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
+### key esc (cmd=false settled=false)
+focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                                                                                              12:33:53
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
+╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
+│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
+╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In progress (1)                                                     ││most unblocking:                                                    │
+│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
+╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
+│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
+                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Epics (1)                                                           │
+                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Activity                                                                                                                                  │
+│  3h c @agent-1 progress halfway                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
+### tap epics marker 0 (cmd=false settled=false)
+focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=6 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                                                                                              12:33:53
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
+╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
+│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
+╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In progress (1)                                                     ││most unblocking:                                                    │
+│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
+╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
+│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
+                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Epics (1)                                                           │
+                                                                      │▾ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      │    P0 ◎ r Awaiting review                                          │
+                                                                      │    P1 ○ a First step long title long title long title long title l…│
+                                                                      │    P2 ○ b Second step                                              │
+                                                                      │    P2 ● c Third step                                               │
+                                                                      │    P2 ✓ z Done                                                     │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Activity                                                                                                                                  │
+│  3h c @agent-1 progress halfway                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
+### tap epics marker 0 (cmd=false settled=false)
+focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                                                                                              12:33:53
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
+╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
+│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
+╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In progress (1)                                                     ││most unblocking:                                                    │
+│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
+╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
+│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
+                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Epics (1)                                                           │
+                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Activity                                                                                                                                  │
+│  3h c @agent-1 progress halfway                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
+### tap button ? help (cmd=false settled=false)
+focus="epics" layout=0 tabbed=false help=true insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix monitor · board
+
+Move
+  tab ⇧tab ← → [ ]  panel
+  1..9              panel N
+  j k ↑ ↓           row; past the ends: the
+                    next / previous panel
+  d u  f b  g G     half page, page, top / end
+  enter, tap        open
+  + - *             children: show, hide, all
+  swipe, wheel      scroll
+  esc ⌫ q           back, clear the search;
+                    twice on the board: quit
+
+View
+  /  search         i  Insights
+  S  scopes         A  scope / all scopes
+  c  closed tickets v  layout
+  m  More (tabs)    s  sync   r  reload
+
+In Scopes (S)
+  enter, tap        view it (this session)
+  b                 default for this branch
+  /                 find a scope by name
+
+Selected ticket
+  a  approve        x  reject
+  R  to review      C  close
+  O  reopen         e  edit
+  n  new            y  copy id
+  Y  copy markdown
+### key esc (cmd=false settled=false)
+focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                                                                                              12:33:53
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
+╭────────────────────────────────────────────────────────────────────╮╭────────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                  ││Critical path (3)                                                   │
+│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step                                              │
+╭────────────────────────────────────────────────────────────────────╮│ 3. P2 ● c Third step                                               │
+│In progress (1)                                                     ││most unblocking:                                                    │
+│P2 ● c Third step 3h                                                ││P1 ○ a First step long title long title long title long title long …│
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step unblocks 1                                       │
+╭────────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│In review (1)                                                       │╭────────────────────────────────────────────────────────────────────╮
+│P0 ◎ r Awaiting review 3h                                           ││Blocked (2)                                                         │
+╰────────────────────────────────────────────────────────────────────╯│P2 ○ b Second step ⟵ a                                              │
+                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Epics (1)                                                           │
+                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Activity                                                                                                                                  │
+│  3h c @agent-1 progress halfway                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
+### tap epics row 0 (cmd=false settled=false)
+focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+off: active=0 activity=0 blocked=0 critical=0 epics=0 ready=0 review=0
+span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+detail="ep" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+ ep    OPEN   P1 · epic
+Big epic
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────────────────────────────────────────────
+children 1/5 closed ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+  child  ◎ r Awaiting review
+  child  ○ a First step long title long title long title long title long title long title long title long title long title long title long …
+  child  ○ b Second step
+  child  ● c Third step
+  child  ✓ z Done
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-11/11 · ↑↓: related · tab: section · enter: open
