@@ -11,7 +11,10 @@ import (
 )
 
 // The tabbed layout is for phones and small terminals: a two-line summary, a tab bar with the
-// primary panels and a "More" menu for the others, one panel at full height, rows as cards.
+// primary panels and a "More" menu for the others. The primary panels (in progress, in
+// review, next) are stacked, full width, each as tall as its rows need, so all three are in
+// sight; the others, and the primary ones on a screen too short for three, show one at a
+// time at full height, rows as cards.
 
 // compactHeader is the summary in two short lines.
 func (d *data) compactHeader(width int) string {
@@ -83,6 +86,9 @@ func (m *model) tabbedView() string {
 	labels = append(labels, more)
 	panels = append(panels, "more")
 	tabs := m.tabBar(2, labels, panels, active)
+	if band := m.stacked(ps, p); band != nil {
+		return m.stackedView(head, tabs, band)
+	}
 
 	// Panel title line, then cards.
 	title := sTitle.Render(p.title)
@@ -141,21 +147,62 @@ func (m *model) tabbedView() string {
 		body = append(body, "")
 	}
 
-	footLabels, footKeys := screenButtons(true, "i stats", "q")
-	tail := m.tail("tap: open · swipe: scroll")
-	if m.filter != "" {
-		footLabels = append([]string{"✕ " + m.filter}, footLabels...)
-		footKeys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, footKeys...)
-	}
-	if m.filtering {
-		tail = ""
-	}
-	foot := m.buttonBar(bodyTop+bodyH, footLabels, footKeys, tail)
-	if m.filtering {
-		foot = sTitle.Render("find: ") + m.filter + "█" + sDim.Render("  enter ok · esc clear")
-	}
-	if m.err != nil {
-		foot = trunc(sBad.Render(m.err.Error()), w)
-	}
+	foot := m.compactFooter(bodyTop + bodyH)
 	return strings.Join(append([]string{head, tabs, trunc(title, w)}, append(body, foot)...), "\n")
+}
+
+// stacked returns the primary panels to stack when p is one of them and the screen has room
+// for each with a row; nil for one panel at a time.
+func (m *model) stacked(ps []panel, p panel) []panel {
+	if !slices.Contains(tabbedKeys, p.key) {
+		return nil
+	}
+	var band []panel
+	for _, k := range tabbedKeys {
+		for _, q := range ps {
+			if q.key == k {
+				band = append(band, q)
+			}
+		}
+	}
+	if 3+4*len(band)+1 > m.h { // the header and tabs, a border, title and row each, the footer
+		return nil
+	}
+	return band
+}
+
+// stackedView draws the primary panels one below the other, full width, as the dashboard
+// draws a column: each as tall as its rows need while they fit, tapped and scrolled the same
+// way (by their rectangles).
+func (m *model) stackedView(head, tabs string, band []panel) string {
+	top := 3
+	hs := share(band, m.h-top-1, 4)
+	lines := []string{head, tabs}
+	y := top
+	for i, p := range band {
+		lines = append(lines, m.box(p, m.w, hs[i]))
+		m.rects = append(m.rects, rect{key: p.key, x: 0, y: y, w: m.w, h: hs[i]})
+		y += hs[i]
+	}
+	for ; y < m.h-1; y++ {
+		lines = append(lines, "")
+	}
+	return strings.Join(append(lines, m.compactFooter(y)), "\n")
+}
+
+// compactFooter is the tabbed layout's last line: its buttons, the filter being typed, or an
+// error.
+func (m *model) compactFooter(y int) string {
+	if m.err != nil {
+		return trunc(sBad.Render(m.err.Error()), m.w)
+	}
+	if m.filtering {
+		return sTitle.Render("find: ") + m.filter + "█" + sDim.Render("  enter ok · esc clear")
+	}
+	labels, keys := screenButtons(true, "i stats", "q")
+	if m.filter != "" {
+		labels = append([]string{"✕ " + m.filter}, labels...)
+		keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}}, keys...)
+	}
+	return m.buttonBar(y, labels, keys, m.tail("tap: open · swipe: scroll"))
 }

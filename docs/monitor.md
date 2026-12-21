@@ -45,9 +45,12 @@ wheel (a swipe on touch terminals) scrolls the content — 2 rows on the dashboa
 phone, 3 lines in a ticket — and the selection keeps a margin of context from the edge
 (lazygit's scrollOffMargin).
 
-On a phone or any terminal under 110×30 the monitor switches to tabs: one panel at full
-height, rows as cards with the title wrapped, the primary panels **Now** (in progress),
-**Review** and **Next** as tabs, and **More ▾** for the rest. Tap a tab, a card or a menu entry to open it, and swipe to scroll (`--invert-scroll` or
+On a phone or any terminal under 110×30 the monitor switches to tabs: the primary panels
+**Now** (in progress), **Review** and **Next** are stacked, full width and each as tall as its
+tickets need, so all three stay in sight; the tab bar marks the focused one, and **More ▾**
+opens the others, one at a time at full height, rows as cards with the title wrapped. A
+screen too short for three panels shows the primary ones that way too. Tap a tab, a ticket
+or a menu entry to open it, and swipe a panel to scroll it (`--invert-scroll` or
 `GTIX_INVERT_SCROLL=1` if your terminal sends the opposite direction). The footer labels are
 buttons. In a ticket, tap a parent, dependency, blocked ticket or child to open it, and `[◀ …]`
 to go back. `v` cycles the layout

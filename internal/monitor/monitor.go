@@ -1058,7 +1058,7 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		m.insightsMouse(e, wheel)
 	case m.detail != "":
 		m.detailMouse(e, wheel)
-	case m.tabbed():
+	case m.tabbed() && m.rects == nil: // one panel at a time; stacked panels have rectangles
 		m.tabbedMouse(e, wheel)
 	default:
 		m.panelMouse(e, wheel)

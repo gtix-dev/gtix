@@ -252,16 +252,33 @@ func TestSwipeScrollsContentAndCanBeInverted(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for _, invert := range []bool{false, true} {
+	// 20 lines stack the primary panels; 14 show one panel at a time, rows as cards
+	for _, tc := range []struct {
+		invert bool
+		height int
+	}{{false, 20}, {true, 20}, {false, 14}, {true, 14}} {
+		invert := tc.invert
 		m := newModel(s, Options{Interval: time.Hour, InvertScroll: invert})
 		var err error
 		if m.d, err = load(s, m.l, m.o, nil); err != nil {
 			t.Fatal(err)
 		}
-		m.Update(tea.WindowSizeMsg{Width: 48, Height: 20})
+		m.Update(tea.WindowSizeMsg{Width: 48, Height: tc.height})
 		m.focus = "ready"
-		m.View()
-		swipe := tea.MouseMsg{X: 5, Y: 8, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown}
+		view := ansi.Strip(m.View())
+		if stacked := m.rects != nil; stacked != (tc.height == 20) {
+			t.Fatalf("height %d: stacked %v", tc.height, stacked)
+		}
+		if tc.height == 14 && !strings.Contains(view, "Ready number 00") {
+			t.Fatalf("one panel: no cards:\n%s", view)
+		}
+		y := 8 // inside the one panel, or the Next panel stacked below the others
+		for _, r := range m.rects {
+			if r.key == "ready" {
+				y = r.y + 3
+			}
+		}
+		swipe := tea.MouseMsg{X: 5, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown}
 		for range 5 {
 			m.Update(swipe)
 			m.View()
@@ -1181,5 +1198,96 @@ func TestMonitorHelpShowsVersion(t *testing.T) {
 	m.help = true
 	if v := m.View(); !strings.HasPrefix(v, "gtix monitor v9.9.9\n") {
 		t.Fatalf("help page: %q", firstLine(v))
+	}
+}
+
+// On a small screen the primary panels are stacked, full width and each as tall as its rows,
+// so in progress, in review and next are all in sight: a tap opens a ticket in any of them,
+// and the wheel scrolls the panel under the pointer. A screen too short for three falls back
+// to one panel at a time, and the More menu still opens one panel.
+func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
+	s := fixture(t)
+	m := newModel(s, Options{Interval: time.Hour})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 50, Height: 40})
+	view := ansi.Strip(m.View())
+	for _, want := range []string{"In progress (", "In review (", "Ready (", "[Now ", "More ▾]"} {
+		if !strings.Contains(view, want) {
+			t.Fatalf("missing %q in\n%s", want, view)
+		}
+	}
+	if h := strings.Count(m.View(), "\n") + 1; h != 40 {
+		t.Errorf("frame is %d lines, want 40", h)
+	}
+	var keys []string
+	for _, r := range m.rects {
+		keys = append(keys, r.key)
+		if r.w != 50 {
+			t.Errorf("%s is %d wide, want the full 50", r.key, r.w)
+		}
+		if p := m.d.panels(""); r.h > want(p[slices.IndexFunc(p, func(q panel) bool { return q.key == r.key })]) {
+			t.Errorf("%s is %d tall, more than its rows need", r.key, r.h)
+		}
+	}
+	if strings.Join(keys, ",") != "active,review,ready" {
+		t.Fatalf("stacked %v", keys)
+	}
+	// a tap on a row of the Next panel opens that ticket and focuses the panel
+	x, y := at(t, m.View(), "First step")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.detail != "a" || m.focus != "ready" {
+		t.Fatalf("tap in Next: detail %q focus %q", m.detail, m.focus)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	// tab walks the stacked panels, then the More menu, which shows one panel
+	m.focus = "active"
+	for _, want := range []string{"review", "ready", "more"} {
+		m.Update(tea.KeyMsg{Type: tea.KeyTab})
+		m.View()
+		if m.focus != want {
+			t.Fatalf("tab: focus %q, want %q", m.focus, want)
+		}
+	}
+	if m.rects != nil {
+		t.Fatalf("the More menu is stacked: %v", m.rects)
+	}
+	// searching adds the Found panel on top; the footer shows the search, while typing too,
+	// and an error in its place
+	m.focus, m.filter = "active", "step"
+	view = ansi.Strip(m.View())
+	if len(m.rects) != 4 || m.rects[0].key != "found" || !strings.Contains(view, "✕ step") {
+		t.Fatalf("search: %v\n%s", m.rects, view)
+	}
+	m.filtering = true
+	if view = ansi.Strip(m.View()); !strings.Contains(view, "find: step█") {
+		t.Fatalf("typing a search:\n%s", view)
+	}
+	m.filtering, m.filter, m.err = false, "", errors.New("the store is gone")
+	if view = ansi.Strip(m.View()); !strings.Contains(view, "the store is gone") {
+		t.Fatalf("error:\n%s", view)
+	}
+	m.err = nil
+	// too short for three panels: one at a time, as before
+	m.focus = "active"
+	m.Update(tea.WindowSizeMsg{Width: 50, Height: 14})
+	view = ansi.Strip(m.View())
+	if m.rects != nil || strings.Contains(view, "In review (") {
+		t.Fatalf("a short screen stacked:\n%s", view)
+	}
+	// there the panel's title names the search, and moving down keeps the selected card in sight
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 10}) // wide enough for the title, too short to stack
+	m.focus, m.filter = "found", "step"
+	if view = ansi.Strip(m.View()); !strings.Contains(view, `filter "step"`) {
+		t.Fatalf("the title does not name the search:\n%s", view)
+	}
+	for range 2 {
+		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+		m.View()
+	}
+	if m.sel["found"] != 2 || m.off["found"] == 0 {
+		t.Fatalf("j j: sel %d off %d", m.sel["found"], m.off["found"])
 	}
 }
