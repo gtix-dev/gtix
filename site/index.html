@@ -7,42 +7,176 @@
 <meta name="go-source" content="gtix.dev https://github.com/gtix-dev/gtix https://github.com/gtix-dev/gtix/tree/main{/dir} https://github.com/gtix-dev/gtix/blob/main{/dir}/{file}#L{line}">
 <title>gtix: tickets in git, for humans and agents</title>
 <meta name="description" content="A git-distributed ticket tracker for humans and AI agents, with a live terminal monitor.">
+<meta name="theme-color" content="#0b0d10">
 <style>
-  :root { color-scheme: light dark; --fg: #1d1d1f; --muted: #5f6368; --bg: #fdfdfc; --code: #f1f1ee; --accent: #2f6f4f; }
-  @media (prefers-color-scheme: dark) { :root { --fg: #e8e8e3; --muted: #a0a29c; --bg: #151614; --code: #22241f; --accent: #8cc7a1; } }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 44rem; margin: 0 auto; padding: 4rem 1.5rem; }
-  h1 { font-size: 2.4rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
-  .lede { color: var(--muted); font-size: 1.15rem; margin: 0 0 2.5rem; }
-  h2 { font-size: 1.1rem; margin: 2.5rem 0 .5rem; }
-  pre { background: var(--code); padding: 1rem 1.25rem; border-radius: 8px; overflow-x: auto; font-size: .92rem; line-height: 1.5; }
-  code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-  ul { padding-left: 1.2rem; } li { margin: .35rem 0; }
-  a { color: var(--accent); }
-  footer { margin-top: 3.5rem; color: var(--muted); font-size: .9rem; }
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d10; --panel: #12161b; --line: #222831; --fg: #e6e8eb; --muted: #9aa3ad;
+    --accent: #7ee2a8; --accent2: #6cb6ff;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background-image:
+      radial-gradient(60rem 30rem at 15% -10%, rgba(126, 226, 168, .10), transparent 60%),
+      radial-gradient(50rem 28rem at 95% 0%, rgba(108, 182, 255, .10), transparent 60%);
+    background-repeat: no-repeat;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: .92em; }
+  .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.5rem; }
+
+  nav { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem 0; }
+  .logo { font-family: var(--mono); font-weight: 700; font-size: 1.15rem; color: var(--fg); }
+  .logo span { color: var(--accent); }
+  nav .links a { color: var(--muted); margin-left: 1.5rem; font-size: .95rem; }
+  nav .links a:hover { color: var(--fg); text-decoration: none; }
+
+  .hero { text-align: center; padding: 4.5rem 0 3rem; }
+  h1 {
+    font-size: clamp(2.2rem, 5.5vw, 3.6rem); line-height: 1.1; letter-spacing: -.03em; margin: 0 0 1rem;
+    background: linear-gradient(90deg, #fff 0%, #cfe9ff 45%, var(--accent) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .lede { color: var(--muted); font-size: 1.2rem; max-width: 38rem; margin: 0 auto 2.25rem; }
+
+  .install {
+    display: inline-flex; align-items: center; gap: .9rem; max-width: 100%;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: .7rem .7rem .7rem 1.2rem; font-family: var(--mono); font-size: .98rem;
+  }
+  .install .prompt { color: var(--accent); user-select: none; }
+  .install code { white-space: nowrap; overflow-x: auto; }
+  .install button {
+    font: 600 .85rem/1 system-ui, sans-serif; color: var(--bg); background: var(--accent);
+    border: 0; border-radius: 8px; padding: .55rem .8rem; cursor: pointer; flex: none;
+  }
+  .install button:hover { filter: brightness(1.1); }
+  .actions { margin-top: 1.25rem; font-size: .95rem; color: var(--muted); }
+
+  .terminal {
+    margin: 1rem auto 0; max-width: 1028px; border-radius: 14px; overflow: hidden;
+    border: 1px solid var(--line); background: #282a36;
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .02), 0 0 120px -40px rgba(126, 226, 168, .25);
+  }
+  .bar { display: flex; align-items: center; gap: .45rem; padding: .7rem .9rem; background: #1b1d26; border-bottom: 1px solid #2c2f3b; }
+  .bar i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .bar i:nth-child(1) { background: #ff5f57; } .bar i:nth-child(2) { background: #febc2e; } .bar i:nth-child(3) { background: #28c840; }
+  .bar span { flex: 1; text-align: center; color: #8b8fa3; font: .82rem var(--mono); margin-right: 42px; }
+  .terminal img { display: block; width: 100%; height: auto; }
+  .caption { text-align: center; color: var(--muted); font-size: .9rem; margin: 1rem 0 0; }
+
+  section { padding: 4.5rem 0 1rem; }
+  h2 { font-size: 1.7rem; letter-spacing: -.02em; margin: 0 0 .4rem; text-align: center; }
+  .sub { text-align: center; color: var(--muted); margin: 0 0 2.5rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+  .card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .03), transparent), var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; padding: 1.4rem 1.4rem 1.2rem;
+    transition: border-color .2s, transform .2s;
+  }
+  .card:hover { border-color: #33404d; transform: translateY(-2px); }
+  .card .icon { font-family: var(--mono); color: var(--accent); font-size: 1.3rem; margin-bottom: .6rem; }
+  .card h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+  .card code { white-space: nowrap; color: var(--fg); background: rgba(255, 255, 255, .06); padding: .05rem .3rem; border-radius: 4px; }
+
+  pre.start {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 1.2rem 1.4rem;
+    max-width: 40rem; margin: 0 auto; overflow-x: auto; font: .95rem/1.7 var(--mono);
+  }
+  pre.start .c { color: #6b7480; } pre.start .p { color: var(--accent); user-select: none; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 5rem; padding: 2rem 0 3rem; color: var(--muted); font-size: .9rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+  @media (max-width: 40rem) {
+    .hero { padding-top: 2.5rem; }
+    nav .links a:not(:last-child) { display: none; }
+    .bar span { display: none; }
+    .install { font-size: .82rem; gap: .6rem; padding-left: .9rem; }
+    .install code { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>gtix</h1>
-  <p class="lede">Tickets in git, for humans and AI agents, with a live terminal monitor.</p>
+<div class="wrap">
+  <nav>
+    <a class="logo" href="/">gtix<span>_</span></a>
+    <div class="links">
+      <a href="https://github.com/gtix-dev/gtix#readme">Docs</a>
+      <a href="https://github.com/gtix-dev/gtix/releases">Releases</a>
+      <a href="https://github.com/gtix-dev/gtix">GitHub</a>
+    </div>
+  </nav>
 
-  <pre><code>go install gtix.dev/gtix@latest
-cd your-repo &amp;&amp; gtix init
-gtix create "Fix the parser" -p P1
-gtix mon</code></pre>
+  <header class="hero">
+    <h1>Tickets in git,<br>for humans and AI agents</h1>
+    <p class="lede">A ticket tracker that lives in your repository, syncs through <code>origin</code>, and comes with a live terminal monitor. No server, no database, no account.</p>
+    <div class="install">
+      <span class="prompt">$</span>
+      <code id="cmd">go install gtix.dev/gtix@latest</code>
+      <button type="button" id="copy" aria-label="Copy the install command">Copy</button>
+    </div>
+    <p class="actions">Go 1.24+, git 2.42+, Linux or macOS · or download a <a href="https://github.com/gtix-dev/gtix/releases/latest">release binary</a></p>
+  </header>
 
-  <h2>What it is</h2>
-  <ul>
-    <li><strong>Distributed through git.</strong> Tickets are markdown files on their own branch, checked out in a hidden worktree. <code>gtix sync</code> exchanges them through <code>origin</code>; code diffs never contain ticket churn.</li>
-    <li><strong>Made for agents.</strong> <code>next</code>, <code>claim</code>, <code>handoff</code>, review that the implementer cannot approve, and <code>--json</code> everywhere.</li>
-    <li><strong>Scopes per feature.</strong> Bind a branch to a feature once; its branches and worktrees follow, while dependencies on other features stay visible.</li>
-    <li><strong>A monitor you leave open:</strong> what is next, who works on what, the critical path, a forecast, burn-down and flow, on a wide screen or a phone.</li>
-  </ul>
+  <div class="terminal">
+    <div class="bar"><i></i><i></i><i></i><span>gtix mon</span></div>
+    <img src="demo.gif" width="1028" height="804" alt="gtix mon: a scoped board, a ticket with its handoff, another team's scope and the insights charts">
+  </div>
+  <p class="caption"><code>gtix mon</code>: a feature's board, a ticket and its handoff, another team's scope, then the insights.</p>
+
+  <section>
+    <h2>What it is</h2>
+    <p class="sub">Plain files on their own branch. The tools you already use.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="icon">⎇</div>
+        <h3>Distributed through git</h3>
+        <p>Tickets are markdown files on their own branch, checked out in a hidden worktree. <code>gtix sync</code> exchanges them through <code>origin</code>; code diffs never contain ticket churn.</p>
+      </div>
+      <div class="card">
+        <div class="icon">◎</div>
+        <h3>Made for agents</h3>
+        <p><code>next</code>, <code>claim</code>, <code>handoff</code>, a review the implementer cannot approve, and <code>--json</code> everywhere.</p>
+      </div>
+      <div class="card">
+        <div class="icon">◇</div>
+        <h3>Scopes per feature</h3>
+        <p>Bind a branch to a feature once; its branches and worktrees follow, while dependencies on other features stay visible.</p>
+      </div>
+      <div class="card">
+        <div class="icon">▶</div>
+        <h3>A monitor you leave open</h3>
+        <p>What is next, who works on what, the critical path, a forecast, burn-down and flow, on a wide screen or a phone.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Start in a minute</h2>
+    <p class="sub">In any git repository.</p>
+<pre class="start"><code><span class="p">$ </span>gtix init                          <span class="c"># the store, on its own branch</span>
+<span class="p">$ </span>gtix create "Fix the parser" -p P1
+<span class="p">$ </span>gtix next                          <span class="c"># the best ticket to take</span>
+<span class="p">$ </span>gtix mon                           <span class="c"># the live board</span></code></pre>
+  </section>
 
   <footer>
-    <a href="https://github.com/gtix-dev/gtix">Source on GitHub</a> · MIT license · Linux and macOS
+    <span><a href="https://github.com/gtix-dev/gtix">Source on GitHub</a> · MIT license</span>
+    <span>Linux and macOS</span>
   </footer>
-</main>
+</div>
+<script>
+  document.getElementById("copy").addEventListener("click", function () {
+    var b = this;
+    navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(function () {
+      b.textContent = "Copied";
+      setTimeout(function () { b.textContent = "Copy"; }, 1500);
+    });
+  });
+</script>
 </body>
 </html>

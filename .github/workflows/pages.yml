@@ -5,7 +5,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: [site/**, .github/workflows/pages.yml]
+    paths: [site/**, docs/demo.gif, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - run: cp docs/demo.gif site/ # the README's demo, shown on the landing page too
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
