@@ -28,7 +28,10 @@ How the directory is found (`store.Open`, `storeDir`): `.git/gtix.dev` is used w
 a `tickets/` directory and `.git/gtix` does not; otherwise `.git/gtix`. If the directory is
 missing but the clone's config names a central repository, or a ticket branch (configured,
 `gtix`, or `gtix.dev`, in that order) exists locally, gtix creates the worktree again on
-its own.
+its own. A clone without that config, without a `.gtix` and without either branch locally,
+which is how a fresh clone starts, does the same from `origin/gtix` or else `origin/gtix.dev`
+when the clone has it (`branchOnOrigin`: refs already fetched, no network). With a `.gtix`
+it stops and says to run `gtix init`, the only command that reads that file.
 
 `gtix init` without configuration takes the branch that already exists locally or on
 `origin`, `gtix` before `gtix.dev`, and creates an orphan `gtix` when neither exists

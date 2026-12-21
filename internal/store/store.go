@@ -89,6 +89,7 @@ func Open() (*Store, error) {
 		if err := restore(common, top, root); err != nil {
 			return nil, err
 		}
+		root = storeDir(common) // a store on gtix.dev is set up where earlier versions look for it
 	}
 	if err := repairWorktree(root); err != nil {
 		return nil, err
@@ -140,6 +141,8 @@ func treeHas(dir, path string) bool {
 // restore sets up a store whose directory is gone (deleted by hand), from what init saved
 // for this clone, never from .gtix, which only init reads. A central clone that is still
 // there only lost files: they are checked out again, so commits not pushed yet survive.
+// A fresh clone of a repository that keeps its tickets on a branch is set up the same way,
+// from the branch the clone already has from origin.
 func restore(common, top, root string) error {
 	p := pinned(top)
 	if p.Repo != "" && exists(filepath.Join(root, ".git")) {
@@ -150,17 +153,54 @@ func restore(common, top, root string) error {
 		return nil
 	}
 	o := InitOptions{Repo: p.Repo, Branch: p.Branch}
+	first := false
 	if p.Repo == "" {
 		if o.Branch = branchToRestore(top, p.Branch); o.Branch == "" {
-			return ErrNotInitialized
+			if p.Branch != "" { // init pinned a branch that is gone: not for gtix to guess
+				return ErrNotInitialized
+			}
+			if _, ok := fileSettings(top); ok {
+				return notInitialized{"no gtix store in this clone yet: this repository's " + SettingsFile +
+					" says where its tickets are; `gtix init` sets this clone up from it"}
+			}
+			if o.Branch = branchOnOrigin(top); o.Branch == "" {
+				return ErrNotInitialized
+			}
+			first = true
 		}
 	}
 	s, _, err := InitWith(o)
 	if err != nil {
+		if first {
+			return fmt.Errorf("set up the store from %s/%s: %w", Remote, o.Branch, err)
+		}
 		return fmt.Errorf("restore the store: %w", err)
+	}
+	if first {
+		Notify("first use in this clone: set up the store from " + Remote + "/" + o.Branch + " at " + s.Root +
+			"; `gtix init --wizard` connects agents (AGENTS.md, harnesses)")
+		return nil
 	}
 	Notify("the store was missing; set it up again at " + s.Root + " (" + s.Where() + ")")
 	return nil
+}
+
+// notInitialized is ErrNotInitialized with a hint that fits the repository.
+type notInitialized struct{ msg string }
+
+func (e notInitialized) Error() string        { return e.msg }
+func (e notInitialized) Is(target error) bool { return target == ErrNotInitialized }
+
+// branchOnOrigin is the ticket branch that a clone has from origin without a local branch
+// of it, as a fresh clone has: gtix, else the earlier gtix.dev; "" when origin has neither.
+// Only refs the clone already has count, so no command waits on the network for this.
+func branchOnOrigin(top string) string {
+	for _, b := range []string{DefaultBranch, LegacyBranch} {
+		if refExists(top, "refs/remotes/"+Remote+"/"+b) {
+			return b
+		}
+	}
+	return ""
 }
 
 // branchToRestore is the ticket branch of the code repository that a missing worktree held:

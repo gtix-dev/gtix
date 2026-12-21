@@ -21,8 +21,10 @@ keeps the version with the newer `updated` time and keeps both sides of the log.
 ## The ticket branch (default)
 
 By default on the branch `gtix` of the code repository, checked out in `.git/gtix` and
-exchanged through `origin`. A fresh clone's `gtix init` fetches the branch, so the team's
-board is there.
+exchanged through `origin`. In a fresh clone the first gtix command sets the store up from
+the clone's `origin/gtix` on its own, so the team's board is there without `gtix init`; run
+`init` anyway for its questions about `AGENTS.md` and agent harnesses, or when the repository
+has a `.gtix`, which only `init` reads.
 
 On a terminal, the first `gtix init` in a clone asks a few questions: where the tickets live
 (the branch `gtix`, another branch, a central repository, a plain directory), whether to add
@@ -58,7 +60,7 @@ git add .gtix && git commit -m "tickets live in acme/tickets"   # for teammates
   is not switched to a central one; copy them over with `gtix export -A -c` and `gtix import`,
 then commit a `.gtix` that names the new place for everyone to adopt.
 - Stores made by earlier versions, on the branch `gtix.dev` in `.git/gtix.dev`, keep working
-  as they are, and a fresh clone of such a repository adopts that branch.
+  as they are, and a fresh clone of such a repository adopts that branch on first use.
 
 ## A plain directory
 

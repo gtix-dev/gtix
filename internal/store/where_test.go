@@ -1125,3 +1125,59 @@ func TestSharedRelativeRepositoryThroughALink(t *testing.T) {
 		t.Fatalf(".gtix has %q", got)
 	}
 }
+
+// A fresh clone of a repository that keeps its tickets on a branch needs no init: the first
+// command sets the store up from the branch the clone has from origin, under the current
+// name or the earlier one.
+func TestFreshCloneSetsUpTheStoreFromOrigin(t *testing.T) {
+	for _, branch := range []string{DefaultBranch, LegacyBranch} {
+		t.Run(branch, func(t *testing.T) {
+			isolateGit(t)
+			remote := bare(t, t.TempDir(), "remote.git")
+			a := clone(t, remote, "a")
+			addTicket(t, a, "rp-1", "from a")
+			if _, err := a.Sync(); err != nil {
+				t.Fatal(err)
+			}
+			if branch != DefaultBranch {
+				run(t, remote, "git", "branch", "-m", DefaultBranch, branch)
+			}
+			run(t, filepath.Dir(remote), "git", "clone", "-q", remote, "b")
+			t.Chdir(filepath.Join(filepath.Dir(remote), "b"))
+			var notes []string
+			prev := SetNotify(func(m string) { notes = append(notes, m) })
+			t.Cleanup(func() { SetNotify(prev) })
+			s, err := Open()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s.Branch != branch || filepath.Base(s.Root) != branch {
+				t.Fatalf("branch %s at %s, want %s", s.Branch, s.Root, branch)
+			}
+			if _, err := os.Stat(filepath.Join(s.Root, "tickets", "rp-1.md")); err != nil {
+				t.Fatalf("the tickets from origin are missing: %v", err)
+			}
+			if len(notes) != 1 || !strings.Contains(notes[0], "first use in this clone") || !strings.Contains(notes[0], "origin/"+branch) {
+				t.Fatalf("%q", notes)
+			}
+		})
+	}
+}
+
+// Without a ticket branch on origin a fresh clone still needs init; with a .gtix it is init's
+// to read, and the error says so instead of setting up a branch store.
+func TestFreshCloneWithoutTicketBranchOrWithSettingsFile(t *testing.T) {
+	isolateGit(t)
+	code := codeClone(t, bare(t, t.TempDir(), "public.git"), "code")
+	if _, err := Open(); !errors.Is(err, ErrNotInitialized) {
+		t.Fatalf("no ticket branch: %v", err)
+	}
+	run(t, code, "git", "config", "-f", ".gtix", "gtix.repo", "../tickets.git")
+	_, err := Open()
+	if !errors.Is(err, ErrNotInitialized) || !strings.Contains(err.Error(), ".gtix") {
+		t.Fatalf("with .gtix: %v", err)
+	}
+	if refs := refsMatching(t, code, "refs/heads/"+DefaultBranch); len(refs) != 0 {
+		t.Fatalf("set up a branch store: %v", refs)
+	}
+}

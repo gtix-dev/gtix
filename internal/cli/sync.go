@@ -55,7 +55,8 @@ connects harnesses without questions.`,
 			if ask && c.Flags().NFlag() > 1 {
 				return errors.New("--wizard asks for what the other flags give: use one or the other")
 			}
-			if ask || (!flags && interactive()) {
+			asked := !flags && interactive()
+			if ask || asked {
 				if setup := store.Inspect(); ask || !setup.Store {
 					return runWizard(c, setup)
 				}
@@ -65,6 +66,9 @@ connects harnesses without questions.`,
 				return err
 			}
 			fmt.Println(msg)
+			if asked { // the store is there already, set up by an earlier init or on first use
+				fmt.Fprintln(c.ErrOrStderr(), "gtix init --wizard asks again about AGENTS.md and the agent harnesses to connect")
+			}
 			return nil
 		},
 	}
