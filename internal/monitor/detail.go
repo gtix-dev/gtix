@@ -3,7 +3,6 @@ package monitor
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -36,7 +35,7 @@ func idBadge(id string) string {
 
 // section is a full-width rule with a title: "── Depends on (2) ─────".
 func section(title string, width int) string {
-	t := "── " + title + " "
+	t := trunc("── "+title+" ", width) // a narrow screen cuts the title
 	return sHead.Render(t) + sDim.Render(strings.Repeat("─", max(0, width-lipgloss.Width(t))))
 }
 
@@ -133,6 +132,12 @@ type link struct {
 // detailLines renders a ticket: identity and state, relations (tappable), the last handoff,
 // acceptance criteria, description, and the log newest first.
 func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
+	l := m.detailDoc(t)
+	return l.out, l.links
+}
+
+// detailDoc renders a ticket with its related tickets (links) and where its sections start.
+func (m *model) detailDoc(t *ticket.Ticket) *detailBuf {
 	l := &detailBuf{w: m.w}
 	log := m.d.sn.Logs[t.ID]
 	m.detailIdentity(l, t)
@@ -140,7 +145,7 @@ func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
 	m.detailHandoff(l, log) // the current working state: before the long texts
 	detailTexts(l, t)
 	m.detailLog(l, log)
-	return l.out, l.links
+	return l
 }
 
 // detailBuf collects the lines of the detail view and the ticket each tappable line opens.
@@ -148,9 +153,16 @@ type detailBuf struct {
 	w     int
 	out   []string
 	links []link
+	heads []int // the lines of the section headings: what tab moves between
 }
 
 func (l *detailBuf) add(ls ...string) { l.out = append(l.out, ls...) }
+
+// heading starts a section: its title rule, remembered as a stop for tab.
+func (l *detailBuf) heading(title string) {
+	l.heads = append(l.heads, len(l.out))
+	l.add(section(title, l.w))
+}
 
 // blank separates sections: one empty line, none at the top.
 func (l *detailBuf) blank() {
@@ -162,6 +174,14 @@ func (l *detailBuf) blank() {
 // detailIdentity is the id, status, priority, type and scope, the title, labels, people and dates.
 func (m *model) detailIdentity(l *detailBuf, t *ticket.Ticket) {
 	w := l.w
+	if path := m.ancestors(t); len(path) > 0 { // where it is in the tree: a tap goes up one level
+		var parts []string
+		for _, a := range path {
+			parts = append(parts, sDim.Render(a.ID+" "+a.Title))
+		}
+		l.links = append(l.links, link{len(l.out), t.Parent})
+		l.add(trunc(sDim.Render("↑ ")+strings.Join(parts, sDim.Render(" › ")), w))
+	}
 	scope := ""
 	if t.Scope != "" {
 		scope = "  " + sScope.Faint(false).Render("◇"+t.Scope)
@@ -211,13 +231,22 @@ func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
 		if m.d.foreign(r) {
 			title = m.d.tag(r) + " " + sDim.Render(r.Title)
 		}
+		if ks := m.d.children(id); len(ks) > 0 { // a parent itself: how far its children are, before the title cut
+			closed := 0
+			for _, k := range ks {
+				if k.Status == ticket.Closed {
+					closed++
+				}
+			}
+			title = sDim.Render(fmt.Sprintf("▸%d/%d ", closed, len(ks))) + title
+		}
 		l.add(trunc(text+statusMark(r.Status)+" "+sBold.Render(id)+" "+title, w))
 	}
 	children := a.Children(t.ID)
 	dependents := a.Dependents(t.ID)
 	if t.Parent != "" || len(t.Deps) > 0 || len(dependents) > 0 || len(children) > 0 {
 		l.blank()
-		l.add(section("Relations · tap to open", w))
+		l.heading("Relations · ↑↓ select, enter or tap opens")
 		if t.Parent != "" {
 			rel("parent  ", t.Parent)
 		}
@@ -234,25 +263,24 @@ func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
 					closed++
 				}
 			}
-			l.add(sDim.Render(fmt.Sprintf("children %d/%d closed ", closed, len(children))) + progressBar(ticket.Percent(closed, len(children)), 10))
-			slices.SortFunc(children, func(x, y *ticket.Ticket) int {
-				if (x.Status == ticket.Closed) != (y.Status == ticket.Closed) {
-					if x.Status == ticket.Closed {
-						return 1
-					}
-					return -1
-				}
-				return ticket.ByPriority(x, y)
-			})
-			for i, c := range children {
-				if i == 12 {
-					l.add(sDim.Render(fmt.Sprintf("         … +%d more", len(children)-i)))
-					break
-				}
+			l.add(trunc(sDim.Render(fmt.Sprintf("children %d/%d closed ", closed, len(children)))+progressBar(ticket.Percent(closed, len(children)), max(10, min(40, (w-30)/2))), w)) // longer on a wide screen, cut on a narrow one
+			sortChildren(children)
+			for _, c := range children {
 				rel("  child ", c.ID)
 			}
 		}
 	}
+}
+
+// ancestors are the parents of t up to the root, root first; a cycle stops it.
+func (m *model) ancestors(t *ticket.Ticket) []*ticket.Ticket {
+	var path []*ticket.Ticket
+	seen := map[string]bool{t.ID: true}
+	for p := m.d.full.ByID[t.Parent]; p != nil && !seen[p.ID]; p = m.d.full.ByID[p.Parent] {
+		seen[p.ID] = true
+		path = append([]*ticket.Ticket{p}, path...)
+	}
+	return path
 }
 
 // detailHandoff is the last handoff of log.
@@ -260,7 +288,7 @@ func (m *model) detailHandoff(l *detailBuf, log []ticket.Entry) {
 	w := l.w
 	if h := render.LastHandoff(log); h != nil {
 		l.blank()
-		l.add(section(fmt.Sprintf("Handoff · %s · %s ago", h.Actor, ticket.Age(m.d.now.Sub(h.TS))), w))
+		l.heading(fmt.Sprintf("Handoff · %s · %s ago", h.Actor, ticket.Age(m.d.now.Sub(h.TS))))
 		marks := []string{sOK.Render("✓ "), sWarn.Render("○ "), sReview.Render("◆ "), sBad.Render("? ")} // in the order of Sections
 		for i, sec := range h.Handoff.Sections() {
 			for _, it := range sec.Items {
@@ -275,12 +303,12 @@ func detailTexts(l *detailBuf, t *ticket.Ticket) {
 	w := l.w
 	if t.Acceptance != "" {
 		l.blank()
-		l.add(section("Acceptance criteria", w))
+		l.heading("Acceptance criteria")
 		l.add(markdown(t.Acceptance, w, "")...)
 	}
 	if t.Description != "" {
 		l.blank()
-		l.add(section("Description", w))
+		l.heading("Description")
 		l.add(markdown(t.Description, w, "")...)
 	}
 }
@@ -291,7 +319,7 @@ func (m *model) detailLog(l *detailBuf, log []ticket.Entry) {
 	if len(log) > 0 {
 		l.blank()
 		shown := min(len(log), 30)
-		l.add(section(fmt.Sprintf("Log · newest first · %d of %d", shown, len(log)), w))
+		l.heading(fmt.Sprintf("Log · newest first · %d of %d", shown, len(log)))
 		for i := len(log) - 1; i >= len(log)-shown; i-- {
 			e := log[i]
 			r := m.d.activityRow(e)
@@ -309,16 +337,70 @@ func (m *model) detailLog(l *detailBuf, log []ticket.Entry) {
 	}
 }
 
+// relatedHint tells, after the line counter, how to walk to the related tickets.
+func relatedHint(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return " · ↑↓: related · tab: section · enter: open"
+}
+
+// nearest is the link to id nearest to index i, or -1.
+func nearest(links []link, id string, i int) int {
+	best := -1
+	for j, l := range links {
+		if l.id == id && (best < 0 || abs(j-i) < abs(best-i)) {
+			best = j
+		}
+	}
+	return best
+}
+
+func abs(x int) int { return max(x, -x) }
+
 // detailView shows the open ticket with a footer of buttons.
 func (m *model) detailView() string {
 	t := m.d.a.ByID[m.detail]
 	if t == nil {
-		m.detail = ""
+		m.detail, m.stack, m.detailSel = "", nil, -1 // nothing to go back through: the board
 		return "ticket disappeared"
 	}
-	lines, links := m.detailLines(t)
+	doc := m.detailDoc(t)
+	lines, links := doc.out, doc.links
 	view := max(m.h-1, 1)
+	moved := m.detailSel >= 0 && m.detailSel < len(links) && (m.detailBack || m.detailLine >= 0 && links[m.detailSel].line != m.detailLine)
+	m.detailBack = false
+	if m.detailSel >= 0 && m.detailAt != "" && (moved || m.detailSel >= len(links) || links[m.detailSel].id != m.detailAt) {
+		// the links or their lines changed (a reload): the same ticket, or none; scrolled into
+		// sight if it moved out. The page scrolled away from it (its line unchanged): none.
+		if m.detailSel = nearest(links, m.detailAt, m.detailSel); m.detailSel >= 0 {
+			if l := links[m.detailSel].line; l < m.detailOff || l >= m.detailOff+view {
+				m.detailOff = max(0, l-view/3)
+			}
+		}
+	}
+	if m.detailSel >= len(links) {
+		m.detailSel = -1
+	}
 	m.detailOff = max(0, min(m.detailOff, len(lines)-view))
+	if m.detailSel >= 0 && (links[m.detailSel].line < m.detailOff || links[m.detailSel].line >= m.detailOff+view) {
+		m.detailSel = -1 // scrolled out of sight: nothing selected, as on Insights
+	}
+	mark := func(i int) {
+		plain := ansi.Strip(lines[i])
+		lines[i] = sCursor.Render(plain + strings.Repeat(" ", max(0, m.w-lipgloss.Width(plain))))
+	}
+	if m.detailHead && (m.detailSec > len(doc.heads) || m.detailSec > 0 && doc.heads[m.detailSec-1] != m.detailSecLine) {
+		m.detailHead = false // a reload moved the sections: no heading is the one tab moved to
+	}
+	if m.detailHead && m.detailSec > 0 { // the section tab moved to
+		mark(doc.heads[m.detailSec-1])
+	}
+	m.detailLine = -1
+	if m.detailSel >= 0 { // the selected related ticket, highlighted
+		mark(links[m.detailSel].line)
+		m.detailLine = links[m.detailSel].line
+	}
 	end := min(len(lines), m.detailOff+view)
 	m.links = nil
 	for _, l := range links {
@@ -333,7 +415,7 @@ func (m *model) detailView() string {
 	labels, keys := m.actionButtons(t)
 	keys = append([]tea.KeyMsg{{Type: tea.KeyEsc}, {Type: tea.KeyPgUp}, {Type: tea.KeyPgDown}}, keys...)
 	foot := m.buttonBar(view, append([]string{back, "▲", "▼"}, labels...), keys,
-		m.tail(fmt.Sprintf("%d-%d/%d", m.detailOff+1, end, len(lines))))
+		m.tail(fmt.Sprintf("%d-%d/%d%s", m.detailOff+1, end, len(lines), relatedHint(len(links)))))
 	if m.ask != nil {
 		foot = trunc(m.askLine(), m.w)
 	}

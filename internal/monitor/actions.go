@@ -144,10 +144,11 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		args := []string{q.a.Name, q.id}
 		switch {
 		case q.create:
-			args = []string{"create", reason}
+			args = []string{"create"}
 			if q.id != "" {
 				args = append(args, "--parent", q.id)
 			}
+			args = append(args, "--", reason) // last, after "--": a title may start with "-"
 		case reason != "":
 			args = append(args, "--reason", reason)
 		}
@@ -273,7 +274,7 @@ func (m *model) askLine() string {
 			head += " under " + q.id
 		}
 	}
-	return sTitle.Render(head) + need + q.input + "█" + sDim.Render("  enter "+q.a.Name+" · esc cancel")
+	return typing(sTitle.Render(head)+need, q.input, "  enter "+q.a.Name+" · esc cancel", m.w)
 }
 
 // actionButtons are the actions the open ticket allows, as footer buttons.

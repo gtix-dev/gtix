@@ -42,6 +42,7 @@ type Options struct {
 	pick   *string // scope chosen in the scopes panel for this session; nil follows the branch
 	// scopeFind narrows the scopes panel to the scopes whose name contains it ("/" there)
 	scopeFind string
+	expanded  map[string]bool // tickets whose children the board shows under them (+, -, *)
 }
 
 func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error) {
@@ -63,7 +64,7 @@ func load(s *store.Store, l *store.Loader, o Options, prev *data) (*data, error)
 		v.Scope, how = *o.pick, "picked"
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{showClosed: o.closed, scopeFind: o.scopeFind, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
+	d := &data{showClosed: o.closed, scopeFind: o.scopeFind, expanded: o.expanded, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
 		last: last, sync: s.Status(), now: now}
 	if prev != nil {
 		d.syncedAt, d.syncMsg = prev.syncedAt, prev.syncMsg
@@ -122,7 +123,7 @@ func Frame(s *store.Store, o Options, width, height int, focus string) (string, 
 }
 
 func newModel(s *store.Store, o Options) *model {
-	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, sel: map[string]int{}, off: map[string]int{}, span: map[string]int{}}
+	return &model{s: s, l: &store.Loader{S: s}, o: o, insSel: -1, detailSel: -1, sel: map[string]int{}, off: map[string]int{}, span: map[string]int{}}
 }
 
 // noteBox collects what the store repaired while the TUI owns the terminal (sync runs in a
@@ -187,16 +188,24 @@ type model struct {
 	d     *data
 	w, h  int
 
-	focus       string         // key of the focused panel
-	sel, off    map[string]int // cursor and scroll per panel key
-	filter      string
-	filtering   bool
-	help        bool
-	syncing     bool
-	syncErr     string    // the error of the last sync, if it failed
-	quitAt      time.Time // the first q: a second one within quitWindow quits
-	scopeTyping bool      // the scope search is typed: keys edit it
-	err         error
+	focus         string         // key of the focused panel
+	sel, off      map[string]int // cursor and scroll per panel key
+	filter        string
+	filtering     bool
+	help          bool
+	syncing       bool
+	syncErr       string    // the error of the last sync, if it failed
+	quitAt        time.Time // the first q: a second one within quitWindow quits
+	detailSel     int       // the related ticket selected in the open one (-1: none)
+	detailSec     int       // the section of the open ticket tab moved to
+	detailHead    bool      // tab moved to the section: its heading is highlighted
+	detailSecOff  int       // where sectionJump left the page: scrolled since when it differs
+	detailSecLine int       // where that section began then: a reload that moved it means scrolled
+	detailBack    bool      // back just restored the selection: scroll it into sight once
+	detailAt      string    // the id of the selected related ticket, found again after a reload
+	detailLine    int       // the line the selected related ticket was drawn on (-1: none)
+	scopeTyping   bool      // the scope search is typed: keys edit it
+	err           error
 
 	ask    *ask   // an action waiting for confirmation in the footer
 	acting string // the action whose command runs, "" for none: no other starts meanwhile
@@ -229,15 +238,20 @@ type model struct {
 }
 
 type opened struct {
-	id  string
-	off int
+	id   string
+	off  int
+	sel  int    // the related ticket selected in it (-1: none)
+	at   string // its id, to find it again when the ticket's links changed
+	line int    // the line it was drawn on, to follow it when a reload moved it
 }
 
 // back closes the open ticket, returning to the previous one if there is one.
 func (m *model) back() {
-	m.detail = ""
-	if n := len(m.stack); n > 0 {
-		m.detail, m.detailOff = m.stack[n-1].id, m.stack[n-1].off
+	m.detail, m.detailSel, m.detailSec, m.detailHead, m.detailSecOff = "", -1, 0, false, -1
+	if n := len(m.stack); n > 0 { // the ticket we came from, with what was selected in it
+		o := m.stack[n-1]
+		m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine = o.id, o.off, o.sel, o.at, o.line
+		m.detailBack = true // its selection is shown again, even if the screen shrank meanwhile
 		m.stack = m.stack[:n-1]
 	}
 }
@@ -256,13 +270,16 @@ func (m *model) followFilter() {
 // show opens a ticket; from an open ticket it remembers where to go back to.
 func (m *model) show(id string) {
 	if m.detail != "" && m.detail != id {
-		m.stack = append(m.stack, opened{m.detail, m.detailOff})
+		m.stack = append(m.stack, opened{m.detail, m.detailOff, m.detailSel, m.detailAt, m.detailLine})
 	}
-	m.detail, m.detailOff = id, 0
+	m.detail, m.detailOff, m.detailSel, m.detailSec, m.detailHead, m.detailSecOff = id, 0, -1, 0, false, -1
 }
 
 // hit is where a card of the focused panel was drawn in the tabbed layout.
-type hit struct{ y0, y1, idx int }
+type hit struct {
+	y0, y1, idx int
+	more        bool // the "+N more" line: a tap selects the entry it hides, opening nothing
+}
 
 // tabbed reports whether the small-screen layout is in use: one panel at a time.
 func (m *model) tabbed() bool {
@@ -283,8 +300,9 @@ func (m *model) screen() ([]panel, []int) {
 		return ps, makeLayout(ps, m.w).order()
 	}
 	menu := panel{key: "more", short: "More", n: -1, title: "More panels", empty: ""}
+	bar := m.tabLayout(ps)
 	for _, p := range ps {
-		if slices.Contains(tabbedKeys, p.key) {
+		if slices.Contains(bar.keys, p.key) { // it has a tab: not in the menu
 			continue
 		}
 		count := ""
@@ -302,8 +320,14 @@ func (m *model) screen() ([]panel, []int) {
 		menu.rows = append(menu.rows, row{lead: sBold.Render(label), title: sDim.Render(hint), open: "all"})
 	}
 	ps = append(ps, menu)
-	var order []int
-	for _, k := range append(append([]string{}, tabbedKeys...), "more", "closed", "scopes", "boundary", "blocked", "critical", "epics", "activity", "warnings") {
+	var order []int // as the tab bar: the panels with a tab, More, then those only in the menu
+	keys := append(slices.Clone(bar.keys), "more")
+	for _, k := range secondaryTabs {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	for _, k := range keys {
 		for i, p := range ps {
 			if p.key == k {
 				order = append(order, i)
@@ -312,6 +336,9 @@ func (m *model) screen() ([]panel, []int) {
 	}
 	return ps, order
 }
+
+// secondaryTabs are the panels after the primary ones in the tab bar, as many as fit.
+var secondaryTabs = []string{"closed", "epics", "blocked", "critical", "scopes", "boundary", "activity", "warnings"}
 
 var hints = map[string]string{
 	"scopes":   "every feature: progress, switch the view, the branch's default",
@@ -655,7 +682,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	case isBack(key) && m.focus == "scopes" && m.o.scopeFind != "": // back: the scope search first
 		m.findScope("")
 		return nil
-	case isBack(key) && m.filter == "" && (m.focus == "ready" || !m.tabbed() || slices.Contains(tabbedKeys, m.focus)):
+	case isBack(key) && m.filter == "" && m.hasTab(m.focus): // on the board itself
 		return m.quitKey(armed) // nothing left to go back from: twice quits
 	}
 	return m.boardKey(key)
@@ -667,6 +694,272 @@ func isBack(key string) bool { return key == "esc" || key == "backspace" || key 
 // quitWindow is how long a first back on the board waits for the second: as long as its
 // note shows.
 const quitWindow = 6 * time.Second
+
+// fold expands (+) or collapses (-) the selected row's children; - on a child collapses its
+// parent and selects it; * expands every row of the panel that has children, or collapses
+// them all when each is open.
+func (m *model) fold(p panel, key string) {
+	if m.o.expanded == nil {
+		m.o.expanded = map[string]bool{}
+		m.d.expanded = m.o.expanded
+	}
+	i := m.sel[p.key]
+	if i >= len(p.rows) {
+		return
+	}
+	r := p.rows[i]
+	// the panels share the trees (a panel may list a ticket twice, too): each keeps its
+	// cursor on the row it was on, found again after the rows moved
+	keep := map[string]place{}
+	before, _ := m.screen()
+	for _, q := range before {
+		if j := m.sel[q.key]; j < len(q.rows) {
+			keep[q.key] = placeOf(q.rows, j)
+		}
+	}
+	defer func() {
+		after, _ := m.screen()
+		for _, q := range after {
+			if at, ok := keep[q.key]; ok {
+				if j := at.find(q.rows); j >= 0 {
+					m.sel[q.key] = j
+				}
+			}
+		}
+	}()
+	if key == "±" { // a tap on the marker: the other way
+		key = "+"
+		if m.o.expanded[r.id] {
+			key = "-"
+		}
+	}
+	switch {
+	case key == "+" && r.kids:
+		m.o.expanded[r.id] = true
+	case key == "+" && r.id != "": // say why nothing opens
+		m.flash(sDim.Render(r.id + " has no children to show (▸ marks the rows that have)"))
+	case key == "-" && r.kids && m.o.expanded[r.id]: // a tree row (not Activity's) that is open
+		delete(m.o.expanded, r.id)
+	case key == "-" && r.under != "":
+		delete(m.o.expanded, r.under)
+		for j := i - 1; j >= 0; j-- { // the parent's row, above
+			if p.rows[j].id == r.under {
+				keep[p.key] = placeOf(p.rows, j)
+				break
+			}
+		}
+	case key == "*" && slices.ContainsFunc(p.rows, func(q row) bool { return q.kids }):
+		open := true // every level shown: * hides them all, else shows them all
+		for _, q := range p.rows {
+			open = open && (!q.kids || m.o.expanded[q.id])
+		}
+		var all func(id string, seen map[string]bool)
+		all = func(id string, seen map[string]bool) { // id and its descendants with children
+			if seen[id] {
+				return
+			}
+			seen[id] = true
+			if ks := m.d.visibleChildren(id); len(ks) > 0 {
+				if open {
+					delete(m.o.expanded, id)
+				} else {
+					m.o.expanded[id] = true
+				}
+				for _, k := range ks {
+					all(k.ID, seen)
+				}
+			}
+		}
+		// the row under the cursor stays under it (folded away: its top row), found again as
+		// the same ticket under the same parent, the n-th such row: headers have no ticket,
+		// and a panel may list a ticket twice
+		c := i
+		for open && c > 0 && p.rows[c].depth > 0 {
+			c--
+		}
+		keep[p.key] = placeOf(p.rows, c)
+		seen := map[string]bool{}
+		for _, q := range p.rows {
+			if q.under == "" {
+				all(q.id, seen)
+			}
+		}
+	}
+}
+
+// place is where a row is in a panel, found again after its trees opened or closed: the
+// same ticket under the same parents, the n-th such row (a panel may list a ticket twice).
+type place struct {
+	path []string
+	nth  []int // for each ticket on the path, which of the rows with its path above it is its own
+}
+
+func placeOf(rows []row, i int) place {
+	at := place{path: pathOf(rows, i)}
+	rowsUp := []int{i} // the row of each ticket on the path, from the bottom
+	for d, j := rows[i].depth, i-1; d > 0 && j >= 0; j-- {
+		if rows[j].depth < d {
+			rowsUp, d = append(rowsUp, j), rows[j].depth
+		}
+	}
+	slices.Reverse(rowsUp)
+	for n, k := range rowsUp {
+		nth := 0
+		for j := range k {
+			if slices.Equal(pathOf(rows, j), at.path[:n+1]) {
+				nth++
+			}
+		}
+		at.nth = append(at.nth, nth)
+	}
+	return at
+}
+
+// find is the row at the place, or the nearest one above it that is still shown (its
+// parent, folded); -1 when the panel no longer has it.
+func (at place) find(rows []row) int {
+	for n := len(at.path); n > 0; n-- {
+		nth := at.nth[n-1]
+		for j := range rows {
+			if slices.Equal(pathOf(rows, j), at.path[:n]) {
+				if nth == 0 {
+					return j
+				}
+				nth--
+			}
+		}
+	}
+	return -1
+}
+
+// pathOf is row i's place in a panel's tree: the tickets from its top row down to it.
+func pathOf(rows []row, i int) []string {
+	path := []string{rows[i].id}
+	for d, j := rows[i].depth, i-1; d > 0 && j >= 0; j-- {
+		if rows[j].depth < d {
+			path, d = append(path, rows[j].id), rows[j].depth
+		}
+	}
+	slices.Reverse(path)
+	return path
+}
+
+// related are the tickets the open one links to, by line: what tab walks and enter opens.
+func (m *model) related() []link {
+	t := m.d.a.ByID[m.detail]
+	if t == nil {
+		return nil
+	}
+	_, links := m.detailLines(t)
+	return links
+}
+
+// crossKey moves on from the edge of a panel, as on Insights: down past its last row (or in
+// an empty one) to the first row of the next panel, up past its first row to the last row of
+// the one before, in the tab bar's order. It stops at the ends and at More: the panels with a
+// tab stay among themselves.
+func (m *model) crossKey(ps []panel, order []int, cur int, key string) bool {
+	p := ps[order[cur]]
+	if m.tabbed() && !slices.Contains(m.tabLayout(ps).keys, p.key) {
+		return false // the More menu and its panels: their rows only
+	}
+	dir := 0
+	switch {
+	case (key == "j" || key == "down") && m.sel[p.key] >= len(p.rows)-1:
+		dir = 1
+	case (key == "k" || key == "up") && m.sel[p.key] <= 0:
+		dir = -1
+	default:
+		return false
+	}
+	if i := cur + dir; i >= 0 && i < len(order) && ps[order[i]].key != "more" {
+		q := ps[order[i]]
+		m.focus = q.key
+		if dir > 0 {
+			m.sel[q.key] = 0
+		} else {
+			m.sel[q.key] = max(0, len(q.rows)-1)
+		}
+	}
+	return true // at an end, or at the More menu: stay
+}
+
+// relatedStep is j and k in a ticket, as on Insights: the next (previous) related ticket,
+// scrolled into sight; past the first or the last, or with none, a line of the page. With
+// none selected (it scrolled away) j takes the first one on screen, k the last one.
+func (m *model) relatedStep(dir int) {
+	links, view := m.related(), max(m.h-1, 1)
+	on := func(l link) bool { return l.line >= m.detailOff && l.line < m.detailOff+view }
+	switch {
+	case m.detailSel >= 0 && m.detailSel+dir >= 0 && m.detailSel+dir < len(links):
+		m.detailSel += dir
+	case m.detailSel < 0 && dir > 0 && slices.ContainsFunc(links, on):
+		m.detailSel = slices.IndexFunc(links, on)
+	case m.detailSel < 0 && dir < 0 && slices.ContainsFunc(links, on):
+		for i := len(links) - 1; i >= 0; i-- {
+			if on(links[i]) {
+				m.detailSel = i
+				break
+			}
+		}
+	default:
+		m.detailOff, m.detailSecOff = max(0, m.detailOff+dir), -1 // clamped when drawn; scrolled
+		return
+	}
+	m.detailAt = links[m.detailSel].id
+	if line := links[m.detailSel].line; !on(links[m.detailSel]) {
+		m.detailOff, m.detailSecOff = max(0, line-view/3), -1
+	}
+}
+
+// sections are where the open ticket's sections start: its top, then each heading.
+func (m *model) sections() ([]int, []link) {
+	secs, links, _ := m.sectionsOf()
+	return secs, links
+}
+
+// sectionsOf is sections with how many lines the ticket has.
+func (m *model) sectionsOf() ([]int, []link, int) {
+	t := m.d.a.ByID[m.detail]
+	if t == nil {
+		return []int{0}, nil, 0
+	}
+	l := m.detailDoc(t)
+	return append([]int{0}, l.heads...), l.links, len(l.out)
+}
+
+// sectionStep is tab in a ticket, as between the boxes of Insights: the next (previous)
+// section at the top of the screen, around; its first related ticket is selected.
+func (m *model) sectionStep(dir int) {
+	secs, _ := m.sections()
+	cur := m.detailSec
+	if cur >= len(secs) || m.detailOff != m.detailSecOff || secs[cur] != m.detailSecLine {
+		cur = 0 // scrolled since: the section at the top of the screen
+		for i, l := range secs {
+			if l <= m.detailOff {
+				cur = i
+			}
+		}
+	}
+	m.sectionJump((cur + dir + len(secs)) % len(secs))
+}
+
+// sectionJump shows section i (1..9 is i+1) at the top and selects its first related ticket.
+func (m *model) sectionJump(i int) {
+	secs, links, n := m.sectionsOf()
+	if i < 0 || i >= len(secs) {
+		return
+	}
+	off := min(secs[i], max(0, n-max(m.h-1, 1))) // as the page is drawn: the last ones below the top
+	m.detailSec, m.detailOff, m.detailSecOff, m.detailSecLine, m.detailSel, m.detailHead = i, off, off, secs[i], -1, i > 0
+	end := 1 << 30
+	if i+1 < len(secs) {
+		end = secs[i+1]
+	}
+	if j := slices.IndexFunc(links, func(l link) bool { return l.line >= secs[i] && l.line < end }); j >= 0 {
+		m.detailSel, m.detailAt = j, links[j].id
+	}
+}
 
 // quitting says a first back on the board waits for the second.
 func (m *model) quitting() bool { return !m.quitAt.IsZero() && time.Since(m.quitAt) < quitWindow }
@@ -698,7 +991,7 @@ func (m *model) focusPanel(panel string) {
 
 // scopeFindLine is the footer while the scope search is typed.
 func (m *model) scopeFindLine() string {
-	return trunc(sTitle.Render("find scope: ")+m.o.scopeFind+"█"+sDim.Render("  enter ok · esc clear"), m.w)
+	return typing(sTitle.Render("find scope: "), m.o.scopeFind, "  enter ok · esc clear", m.w)
 }
 
 // findScope narrows the scopes panel to the scopes whose name contains text, from its top;
@@ -760,11 +1053,26 @@ func (m *model) detailModeKey(key string) tea.Cmd {
 		return cmd
 	}
 	switch {
+	case key == "enter" && m.detailSel >= 0 && m.detailSel < len(m.related()): // into the related ticket
+		m.show(m.related()[m.detailSel].id)
 	case isBack(key) || key == "enter":
 		m.back()
+	case key == "j" || key == "down": // as on Insights: the items, the related tickets
+		m.detailHead = false
+		m.relatedStep(1)
+	case key == "k" || key == "up":
+		m.detailHead = false
+		m.relatedStep(-1)
+	case key == "tab" || key == "l" || key == "right" || key == "]": // the boxes, its sections
+		m.sectionStep(1)
+	case key == "shift+tab" || key == "h" || key == "left" || key == "[":
+		m.sectionStep(-1)
+	case len(key) == 1 && key[0] >= '1' && key[0] <= '9':
+		m.sectionJump(int(key[0] - '1'))
 	case key == "?":
 		m.help = true
 	default:
+		m.detailHead = false
 		m.detailKey(key)
 	}
 	return nil
@@ -883,6 +1191,8 @@ func (m *model) boardKey(key string) tea.Cmd {
 		}
 	case "S":
 		m.focus = "scopes"
+	case "+", "-", "*":
+		m.fold(p, key)
 	case "?":
 		m.help = true
 	case "/":
@@ -896,7 +1206,7 @@ func (m *model) boardKey(key string) tea.Cmd {
 		case m.filter != "":
 		case m.focus == "more":
 			m.focus = "ready"
-		case m.tabbed() && !slices.Contains(tabbedKeys, m.focus):
+		case !m.hasTab(m.focus):
 			m.focus = "more"
 		}
 		m.filter = ""
@@ -920,6 +1230,9 @@ func (m *model) boardKey(key string) tea.Cmd {
 			m.open(p.rows[i])
 		}
 	default:
+		if m.crossKey(ps, order, cur, key) {
+			return nil
+		}
 		if m.listKey(p, key) {
 			return nil
 		}
@@ -947,9 +1260,11 @@ const (
 Move
   tab ⇧tab ← → [ ]  panel
   1..9              panel N
-  j k ↑ ↓           row
+  j k ↑ ↓           row; past the ends: the
+                    next / previous panel
   d u  f b  g G     half page, page, top / end
   enter, tap        open
+  + - *             children: show, hide, all
   swipe, wheel      scroll
   esc ⌫ q           back, clear the search;
                     twice on the board: quit
@@ -995,11 +1310,15 @@ View
 	helpTicket = `gtix monitor · ticket
 
 Move
-  j k ↑ ↓           line
+  tab ⇧tab ← → [ ]  section
+  1..9              section N
+  j k ↑ ↓           related ticket (parent,
+                    dependencies, children);
+                    past them a line
   d u  f b  g G     half page, page, top / end
   swipe, wheel      scroll
-  tap a ticket      open it
-  esc ⌫ q, enter    back
+  enter, tap        open it
+  esc ⌫ q           back (up the tree)
 
 This ticket
   a  approve        x  reject
@@ -1025,6 +1344,9 @@ func (m *model) View() string {
 	v := m.screenView()
 	if m.pop != nil && m.w > 0 {
 		v = m.overlay(v)
+	}
+	if ls := strings.Split(v, "\n"); m.h > 0 && len(ls) > m.h { // a screen too short for the layout's least: its top
+		v = strings.Join(ls[:m.h], "\n")
 	}
 	return v
 }
@@ -1146,18 +1468,28 @@ func (m *model) bar(y int, labels []string, tail string, active []int, act func(
 		if slices.Contains(active, i) {
 			st = sCursor.Bold(true)
 		}
-		b.WriteString(st.Render(text) + " ")
+		if i > 0 {
+			b.WriteString(" ") // between the buttons: a last one that ends at the edge keeps its "]"
+		}
+		b.WriteString(st.Render(text))
 		bt := act(i)
 		bt.x0, bt.x1, bt.y = x, x+w, y
 		m.buttons = append(m.buttons, bt)
 		x += w + 1
 	}
-	return trunc(b.String()+sDim.Render(tail), m.w)
+	if tail != "" && b.Len() > 0 {
+		tail = " " + tail
+	}
+	room := m.w - lipgloss.Width(b.String()) // the tail is cut, never the last button's "]"
+	if room < 2 {
+		return b.String()
+	}
+	return b.String() + trunc(sDim.Render(tail), room)
 }
 
 func (m *model) footer(y int) string {
 	if m.filtering {
-		return sTitle.Render("filter: ") + m.filter + "█" + sDim.Render("  enter apply · esc clear")
+		return typing(sTitle.Render("filter: "), m.filter, "  enter apply · esc clear", m.w)
 	}
 	if m.scopeTyping {
 		return m.scopeFindLine()
@@ -1255,12 +1587,16 @@ func (m *model) insightsMouse(e tea.MouseMsg, wheel int) {
 // detailMouse scrolls an open ticket, or opens the related ticket a tap hits.
 func (m *model) detailMouse(e tea.MouseMsg, wheel int) {
 	if wheel != 0 {
-		m.detailOff = max(0, m.detailOff+wheelLines*wheel)
+		m.detailOff, m.detailHead, m.detailSecOff = max(0, m.detailOff+wheelLines*wheel), false, -1 // scrolled: tab goes on from the top
 		return
 	}
 	for _, l := range m.links {
-		if e.Y == l.line {
+		if e.Y == l.line { // selected, as with j and k, so that back returns to it
+			if i := slices.IndexFunc(m.related(), func(r link) bool { return r.line == l.line+m.detailOff }); i >= 0 {
+				m.detailSel, m.detailAt, m.detailLine = i, l.id, l.line+m.detailOff
+			}
 			m.show(l.id)
+			return
 		}
 	}
 }
@@ -1275,8 +1611,10 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 	}
 	for _, h := range m.hits {
 		if e.Y >= h.y0 && e.Y < h.y1 && h.idx < len(p.rows) {
-			m.sel[p.key] = h.idx
-			m.open(p.rows[h.idx])
+			m.sel[p.key] = h.idx // cards are the More menu's entries only: no tree to fold
+			if !h.more {
+				m.open(p.rows[h.idx])
+			}
 			return
 		}
 	}
@@ -1305,11 +1643,15 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 		}
 		line := e.Y - r.y - 2 // below the border and the title
 		if idx := m.off[r.key] + line; line >= 0 && line < r.h-3 && idx < len(p.rows) {
-			if line == r.h-4 && idx < len(p.rows)-1 { // the "+N more" line scrolls
+			if line == r.h-4 && r.h > 4 && idx < len(p.rows)-1 { // the "+N more" line scrolls
 				m.scroll(*p, r.h-4)
 				return
 			}
 			m.sel[r.key] = idx
+			if p.rows[idx].onMark(e.X - r.x - 1) { // the marker, inside the border: fold, not open
+				m.fold(*p, "±")
+				return
+			}
 			m.open(p.rows[idx])
 		}
 		return
@@ -1320,10 +1662,11 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 func (m *model) box(p panel, w, h int) string {
 	focused := p.key == m.focus
 	sel := min(m.sel[p.key], max(0, len(p.rows)-1))
+	m.sel[p.key] = sel // fewer rows since (a reload): the cursor is on the last, for the keys too
 	visible := max(h-3, 1)
 	span := visible
-	if len(p.rows) > visible {
-		span = visible - 1 // the last line says how much is hidden
+	if len(p.rows) > visible && visible > 1 {
+		span = visible - 1 // the last line says how much is hidden (one line: the row itself)
 	}
 	off := m.off[p.key]
 	if focused {

@@ -1,11 +1,13 @@
 package monitor
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -252,7 +254,7 @@ func TestSwipeScrollsContentAndCanBeInverted(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	// 20 lines stack the primary panels; 14 show one panel at a time, rows as cards
+	// 20 lines stack the primary panels; 14 show one panel at a time, in its box
 	for _, tc := range []struct {
 		invert bool
 		height int
@@ -266,11 +268,11 @@ func TestSwipeScrollsContentAndCanBeInverted(t *testing.T) {
 		m.Update(tea.WindowSizeMsg{Width: 48, Height: tc.height})
 		m.focus = "ready"
 		view := ansi.Strip(m.View())
-		if stacked := m.rects != nil; stacked != (tc.height == 20) {
+		if stacked := len(m.rects) > 1; stacked != (tc.height == 20) {
 			t.Fatalf("height %d: stacked %v", tc.height, stacked)
 		}
 		if tc.height == 14 && !strings.Contains(view, "Ready number 00") {
-			t.Fatalf("one panel: no cards:\n%s", view)
+			t.Fatalf("one panel: no rows:\n%s", view)
 		}
 		y := 8 // inside the one panel, or the Next panel stacked below the others
 		for _, r := range m.rects {
@@ -790,7 +792,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 		if press() != nil || !strings.Contains(ansi.Strip(m.View()), "[q again]") {
 			t.Fatalf("one %s on the board quit, or the button does not say q again:\n%s", back, ansi.Strip(m.View()))
 		}
-		key("j") // any other key cancels it
+		key("g") // any other key cancels it
 		if press() != nil {
 			t.Fatalf("%s, j, %s quit", back, back)
 		}
@@ -1270,7 +1272,7 @@ func TestMonitorCreatesTickets(t *testing.T) {
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("New work")})
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m.Update(cmd())
-	if len(ran) != 1 || strings.Join(ran[0], "|") != "create|New work|--parent|ep" {
+	if len(ran) != 1 || strings.Join(ran[0], "|") != "create|--parent|ep|--|New work" {
 		t.Fatalf("ran %q", ran)
 	}
 	if m.detail != "a" || !strings.Contains(m.note, "created a") {
@@ -1458,7 +1460,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 			t.Errorf("%s is %d tall, more than its rows need", r.key, r.h)
 		}
 	}
-	if strings.Join(keys, ",") != "active,review,ready" {
+	if !strings.HasPrefix(strings.Join(keys, ","), "active,review,ready") { // then the other tabs that fit
 		t.Fatalf("stacked %v", keys)
 	}
 	// a tap on a row of the Next panel opens that ticket and focuses the panel
@@ -1468,9 +1470,9 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 		t.Fatalf("tap in Next: detail %q focus %q", m.detail, m.focus)
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
-	// tab walks the stacked panels, then the More menu, which shows one panel
+	// tab walks the panels with a tab, then the More menu, which shows one panel
 	m.focus = "active"
-	for _, want := range []string{"review", "ready", "more"} {
+	for _, want := range append(m.tabLayout(m.d.panels("")).keys[1:], "more") {
 		m.Update(tea.KeyMsg{Type: tea.KeyTab})
 		m.View()
 		if m.focus != want {
@@ -1484,7 +1486,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	// and an error in its place
 	m.focus, m.filter = "active", "step"
 	view = ansi.Strip(m.View())
-	if len(m.rects) != 4 || m.rects[0].key != "found" || !strings.Contains(view, "✕ step") {
+	if len(m.rects) < 4 || m.rects[0].key != "found" || !strings.Contains(view, "✕ step") {
 		t.Fatalf("search: %v\n%s", m.rects, view)
 	}
 	m.filtering = true
@@ -1500,10 +1502,10 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	m.focus = "active"
 	m.Update(tea.WindowSizeMsg{Width: 50, Height: 14})
 	view = ansi.Strip(m.View())
-	if m.rects != nil || strings.Contains(view, "In review (") {
+	if len(m.rects) != 1 || strings.Contains(view, "In review (") {
 		t.Fatalf("a short screen stacked:\n%s", view)
 	}
-	// there the panel's title names the search, and moving down keeps the selected card in sight
+	// there the panel's title names the search, and moving down keeps the selected row in sight
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 10}) // wide enough for the title, too short to stack
 	m.focus, m.filter = "found", "step"
 	if view = ansi.Strip(m.View()); !strings.Contains(view, `filter "step"`) {
@@ -1513,8 +1515,8 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 		m.View()
 	}
-	if m.sel["found"] != 2 || m.off["found"] == 0 {
-		t.Fatalf("j j: sel %d off %d", m.sel["found"], m.off["found"])
+	if sel, off := m.sel["found"], m.off["found"]; sel != 2 || sel < off || sel >= off+m.span["found"] {
+		t.Fatalf("j j: sel %d off %d span %d", sel, off, m.span["found"])
 	}
 }
 
@@ -1701,5 +1703,1706 @@ func TestTabsNamedInFullWhenTheyFit(t *testing.T) {
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 40})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "[Now ") || strings.Contains(v, "[In progress") {
 		t.Fatalf("phone tabs:\n%s", v)
+	}
+}
+
+// A row whose ticket has children is marked ▸; + shows them under it (▾), open first, closed
+// last, indented; - on a child folds its parent and selects it; * opens or folds them all; a
+// tap on the marker folds, a tap on the row opens the ticket.
+func TestBoardExpandsChildren(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 202, 54)
+	m.focus = "epics"
+	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
+	epics := func() panel {
+		for _, p := range m.d.panels(m.filter) {
+			if p.key == "epics" {
+				return p
+			}
+		}
+		t.Fatal("no epics panel")
+		return panel{}
+	}
+	if p := epics(); len(p.rows) != 1 || !p.rows[0].kids || !strings.HasPrefix(ansi.Strip(p.rows[0].line()), "▸ ") {
+		t.Fatalf("epic row: %+v", p.rows)
+	}
+	key("+")
+	p := epics()
+	var ids []string
+	for _, r := range p.rows {
+		ids = append(ids, r.id)
+	}
+	if strings.Join(ids, " ") != "ep r a b c z" || p.rows[1].under != "ep" || p.rows[1].depth != 1 ||
+		!strings.HasPrefix(ansi.Strip(p.rows[0].line()), "▾ ") || !strings.HasPrefix(ansi.Strip(p.rows[1].line()), "    P0") {
+		t.Fatalf("expanded: %v\n%s", ids, ansi.Strip(m.View()))
+	}
+	key("j")
+	key("j")
+	if m.selected().ID != "a" {
+		t.Fatalf("selected %q", m.selected().ID)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // a child row opens its ticket
+	if m.detail != "a" {
+		t.Fatalf("enter on a child opened %q", m.detail)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	key("-") // on a child: folds the parent, selects it
+	if len(epics().rows) != 1 || m.sel["epics"] != 0 {
+		t.Fatalf("- on a child: %d rows, sel %d", len(epics().rows), m.sel["epics"])
+	}
+	key("-") // nothing to fold
+	m.focus = "ready"
+	key("+") // a row without children: says so
+	if !strings.Contains(m.note, "has no children") {
+		t.Fatalf("+ on a row without children: note %q", m.note)
+	}
+	m.focus = "epics"
+	key("*")
+	if len(epics().rows) != 6 {
+		t.Fatal("* did not expand")
+	}
+	key("*")
+	if len(epics().rows) != 1 {
+		t.Fatal("* did not fold")
+	}
+	x, y := at(t, m.View(), "▸ ")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if len(epics().rows) != 6 || m.detail != "" {
+		t.Fatalf("a tap on ▸: %d rows, detail %q", len(epics().rows), m.detail)
+	}
+	x, y = at(t, m.View(), "▾ ")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if len(epics().rows) != 1 {
+		t.Fatal("a tap on ▾ did not fold")
+	}
+	x, y = at(t, m.View(), "Big epic")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.detail != "ep" {
+		t.Fatalf("a tap on the row opened %q", m.detail)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.reload() // what is expanded outlives a reload
+	key("+")
+	m.reload()
+	if len(epics().rows) != 6 {
+		t.Fatal("a reload folded the epic")
+	}
+	// on a phone, a tap on the marker folds too
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 20})
+	m.focusPanel("epics")
+	x, y = at(t, m.View(), "▾ ")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if len(epics().rows) != 1 || m.detail != "" {
+		t.Fatalf("a tap on a card's ▾: %d rows, detail %q", len(epics().rows), m.detail)
+	}
+}
+
+// In a ticket the keys are those of Insights: j and k step through its related tickets
+// (scrolled into sight, past them a line), tab and 1..9 move between its sections (the first
+// related ticket of one selected), enter opens the selected ticket and back returns to it,
+// still selected; without a selection enter goes back. A child shows where it is in the
+// tree, and a tap there goes up.
+func TestTicketViewWalksTheTree(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 120, 12)
+	m.show("ep")
+	key := func(k tea.KeyType) { m.Update(tea.KeyMsg{Type: k}) }
+	run := func(r string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(r)}) }
+	if v := ansi.Strip(m.View()); len(m.related()) != 5 || !strings.Contains(v, "↑↓: related") {
+		t.Fatalf("links of the epic: %v\n%s", m.related(), v)
+	}
+	lineOf := func(i int) string { return strings.Split(m.View(), "\n")[m.related()[i].line-m.detailOff] }
+	if w := lipgloss.Width(lineOf(0)); w >= 120 {
+		t.Fatalf("r's line is %d wide unselected", w)
+	}
+	key(tea.KeyDown)                              // the first on screen
+	if w := lipgloss.Width(lineOf(0)); w != 120 { // the cursor spans the line (colours are off in tests)
+		t.Fatalf("the selected line is not highlighted: %d wide", w)
+	}
+	key(tea.KeyDown)
+	if m.detailSel != 1 || m.related()[1].id != "a" {
+		t.Fatalf("down down: sel %d", m.detailSel)
+	}
+	key(tea.KeyEnter)
+	if m.detail != "a" || m.detailSel != -1 || !strings.Contains(ansi.Strip(m.View()), "↑ ep Big epic") {
+		t.Fatalf("enter: detail %q sel %d\n%s", m.detail, m.detailSel, ansi.Strip(m.View()))
+	}
+	key(tea.KeyEsc)
+	if m.detail != "ep" || m.detailSel != 1 {
+		t.Fatalf("back: detail %q sel %d", m.detail, m.detailSel)
+	}
+	run("k")
+	run("k") // before the first: the page, which is at its top
+	if m.detailSel != 0 || m.detailOff != 0 {
+		t.Fatalf("k past the first: sel %d off %d", m.detailSel, m.detailOff)
+	}
+	for range 4 {
+		run("j")
+	}
+	run("j") // past the last: a line down, z still selected while on screen
+	if m.detailSel != 4 || m.detailOff != 1 {
+		t.Fatalf("j past the last: sel %d off %d", m.detailSel, m.detailOff)
+	}
+	// tab: the sections, the first related ticket of one selected; 1 the top
+	m.detailOff, m.detailSel = 0, -1
+	secs, _ := m.sections()
+	key(tea.KeyTab)
+	_, _, total := m.sectionsOf()
+	if m.detailSec != 1 || m.detailOff != min(secs[1], total-(m.h-1)) || m.related()[m.detailSel].id != "r" {
+		t.Fatalf("tab: section %d off %d sel %d (sections %v)", m.detailSec, m.detailOff, m.detailSel, secs)
+	}
+	key(tea.KeyShiftTab)
+	if m.detailSec != 0 || m.detailOff != 0 || m.detailSel != -1 {
+		t.Fatalf("shift+tab: section %d off %d sel %d", m.detailSec, m.detailOff, m.detailSel)
+	}
+	key(tea.KeyShiftTab) // around: the last section (relations: the epic has no log)
+	if m.detailSec != len(secs)-1 {
+		t.Fatalf("shift+tab around: section %d sel %d", m.detailSec, m.detailSel)
+	}
+	before := [3]int{m.detailSec, m.detailOff, m.detailSel}
+	run("9") // no such section: nothing changes
+	if after := [3]int{m.detailSec, m.detailOff, m.detailSel}; after != before {
+		t.Fatalf("9 without a ninth section: %v, was %v", after, before)
+	}
+	run("2")
+	if m.detailSec != 1 {
+		t.Fatalf("2: section %d", m.detailSec)
+	}
+	key(tea.KeyEnter)
+	if m.detail != "r" {
+		t.Fatalf("enter after 2: %q", m.detail)
+	}
+	m.back()
+	m.show("a") // a child: its path is in its top section, 1 selects it, a tap opens the parent
+	run("1")
+	if m.detailSel != 0 || m.related()[0].id != "ep" {
+		t.Fatalf("1 in a child: sel %d", m.detailSel)
+	}
+	x, y := at(t, m.View(), "↑ ep")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.detail != "ep" {
+		t.Fatalf("a tap on the path opened %q", m.detail)
+	}
+	m.detailSel = -1
+	key(tea.KeyEnter) // nothing selected: back
+	if m.detail != "a" {
+		t.Fatalf("enter without a selection: detail %q", m.detail)
+	}
+	m.show("q-missing") // a ticket gone: j scrolls, tab has the top only
+	m.relatedStep(1)
+	m.sectionStep(1)
+	if m.detailSel != -1 || m.detailSec != 0 {
+		t.Fatalf("a missing ticket: sel %d section %d", m.detailSel, m.detailSec)
+	}
+}
+
+// The edges of walking the tree: a selection below the screen scrolls into sight, one gone
+// after a reload is dropped, no hint without related tickets, + without a row does nothing,
+// children of the same priority keep a stable order.
+func TestTreeEdges(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 120, 6)
+	m.show("ep")
+	for range 20 { // down to the last child: below a 5-line screen, j scrolls to them first
+		if m.relatedStep(1); m.detailSel == 4 {
+			break
+		}
+	}
+	if m.detailSel != 4 || m.detailOff == 0 {
+		t.Fatalf("the last related ticket was not scrolled into sight: sel %d off %d", m.detailSel, m.detailOff)
+	}
+	m.relatedStep(-1)
+	m.detailOff = 99 // scrolled away: k takes the last one on screen
+	m.View()
+	m.relatedStep(-1)
+	m.relatedStep(1)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 12})
+	m.detailOff = 0
+	m.detailSel = -1
+	m.relatedStep(-1) // at the top, none selected, the first ones on screen: k takes the last on screen
+	if m.detailSel < 0 {
+		t.Fatal("k with none selected took none on screen")
+	}
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 6})
+	m.detailSel, m.detailAt = 4, m.related()[4].id
+	m.View() // drawn where it is
+	m.detailOff = 0
+	m.View()
+	if m.detailSel != -1 { // the page scrolled away from it: dropped
+		t.Fatalf("a selection past the related tickets stayed: %d", m.detailSel)
+	}
+	if relatedHint(0) != "" {
+		t.Fatal("a hint without related tickets")
+	}
+	m.back()
+	m.focus, m.sel["epics"] = "epics", 99
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("+")})
+	if len(m.o.expanded) != 0 {
+		t.Fatalf("+ without a row expanded %v", m.o.expanded)
+	}
+	x := &ticket.Ticket{ID: "x2", Priority: 2, Status: ticket.Open}
+	y := &ticket.Ticket{ID: "x1", Priority: 2, Status: ticket.Open}
+	ts := []*ticket.Ticket{x, y}
+	sortChildren(ts)
+	if ts[0].ID != "x1" {
+		t.Fatalf("same priority: %s first", ts[0].ID)
+	}
+}
+
+// j and k move on past the edge of a panel and through empty ones; they stop at the ends and
+// at the More menu; inside a panel they move its rows.
+func TestRowKeysCrossPanels(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 40)
+	rows := func(n int) []row { return make([]row, n) }
+	ps := []panel{{key: "p1", rows: rows(2)}, {key: "empty"}, {key: "more", rows: rows(3)}, {key: "p2", rows: rows(3)}}
+	order := []int{0, 1, 2, 3}
+	m.sel = map[string]int{"p1": 0}
+	if m.crossKey(ps, order, 0, "j") || m.crossKey(ps, order, 0, "x") {
+		t.Fatal("j inside a panel, or another key, crossed")
+	}
+	m.sel["p1"] = 1
+	if !m.crossKey(ps, order, 0, "j") || m.focus != "empty" {
+		t.Fatalf("j past the last row: %q", m.focus)
+	}
+	if !m.crossKey(ps, order, 1, "down") || m.focus != "empty" {
+		t.Fatalf("down into the More menu: %q", m.focus)
+	}
+	m.focus, m.sel["p2"] = "p2", 0
+	if !m.crossKey(ps, order, 3, "k") || m.focus != "p2" {
+		t.Fatalf("k back into the More menu: %q", m.focus)
+	}
+	m.focus = "empty"
+	if !m.crossKey(ps, order, 1, "up") || m.focus != "p1" || m.sel["p1"] != 1 {
+		t.Fatalf("up from an empty panel: %q sel %d", m.focus, m.sel["p1"])
+	}
+	m.sel["p1"] = 0
+	if !m.crossKey(ps, order, 0, "k") || m.focus != "p1" {
+		t.Fatalf("k at the first panel left it: %q", m.focus)
+	}
+	m.sel["p2"] = 2
+	m.focus = "p2"
+	if !m.crossKey(ps, order, 3, "j") || m.focus != "p2" {
+		t.Fatalf("j at the last panel left it: %q", m.focus)
+	}
+	// on the stacked board: down from in progress's only row to review, up back to it
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 40})
+	m.focusPanel("active")
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	if m.focus != "review" {
+		t.Fatalf("j on the last row of in progress: %q", m.focus)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyUp})
+	if m.focus != "active" {
+		t.Fatalf("up on the first row of review: %q", m.focus)
+	}
+}
+
+// The tab bar shows the other panels after the primary ones while they fit, More always last;
+// a focused panel without a tab names More.
+func TestTabBarShowsMorePanelsWhileTheyFit(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 20)
+	tabs := func() string { return strings.Split(ansi.Strip(m.View()), "\n")[2] }
+	if bar := tabs(); !strings.Contains(bar, "[Epics 1]") || !strings.HasSuffix(strings.TrimSpace(bar), "[More ▾]") || lipgloss.Width(bar) > 160 {
+		t.Fatalf("wide tab bar: %q", bar)
+	}
+	m.focusPanel("epics")
+	if bar := tabs(); !strings.HasSuffix(strings.TrimSpace(bar), "[More ▾]") {
+		t.Fatalf("focused tab: %q", bar)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 40})
+	m.focusPanel("ready")
+	bar := tabs()
+	if lipgloss.Width(bar) > 48 || !strings.Contains(bar, "More") {
+		t.Fatalf("phone tab bar: %q", bar)
+	}
+	m.focusPanel("activity") // no room for its tab: More is named after it
+	if bar := tabs(); strings.Contains(bar, "[Activity]") || !strings.Contains(bar, "[Activity ▾]") {
+		t.Fatalf("a panel without a tab: %q", bar)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 20}) // primary in full, no other tab fits
+	m.focusPanel("ready")
+	if bar := tabs(); !strings.Contains(bar, "[In progress 1]") {
+		t.Fatalf("100 columns: %q", bar)
+	}
+}
+
+// At every width the panels with a tab are the board: tab and → visit exactly the tab bar's
+// panels in its order, then More; the More menu lists only the panels without a tab; each
+// panel with a tab is drawn as a box, as Now, Review and Next.
+func TestTabsMenuAndOrderAgreeAtEveryWidth(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 160, 25)
+	for w := 40; w <= 200; w += 4 {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
+		if !m.tabbed() {
+			continue
+		}
+		ps := m.d.panels(m.filter)
+		bar := m.tabLayout(ps)
+		m.focusPanel(bar.keys[0])
+		var walked []string
+		for range len(bar.keys) {
+			walked = append(walked, m.focus)
+			m.View()
+			if m.rects == nil { // stacked or alone, every tab is a box (25 lines: room for the stack)
+				t.Fatalf("width %d: the %s tab is not drawn as a box", w, m.focus)
+			}
+			m.Update(tea.KeyMsg{Type: tea.KeyRight})
+		}
+		if strings.Join(walked, " ") != strings.Join(bar.keys, " ") || m.focus != "more" {
+			t.Fatalf("width %d: → walked %v then %q, the bar has %v", w, walked, m.focus, bar.keys)
+		}
+		all, _ := m.screen()
+		for _, p := range all {
+			if p.key != "more" {
+				continue
+			}
+			for _, r := range p.rows {
+				if slices.Contains(bar.keys, r.open) {
+					t.Fatalf("width %d: the More menu lists %q, which has a tab", w, r.open)
+				}
+			}
+		}
+		// back on a panel with a tab is the board's: the quit button, again to quit
+		m.focusPanel(bar.keys[len(bar.keys)-1])
+		if v := ansi.Strip(m.View()); strings.Contains(v, "[◀ back]") {
+			t.Fatalf("width %d: the %s tab has ◀ back", w, m.focus)
+		}
+		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+		if !m.quitting() {
+			t.Fatalf("width %d: esc on the %s tab did not ask to quit", w, m.focus)
+		}
+		m.quitAt = time.Time{}
+	}
+}
+
+// tab in a ticket highlights the heading of the section it moved to; after the page scrolled,
+// it goes on from the section at the top, not from the one it moved to before. A related
+// ticket that is a parent shows how far its children are.
+func TestTicketSectionsFollowTheScroll(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	if err := s.Mutate("long", func() error {
+		d := &ticket.Ticket{ID: "d", Title: "Long one", Status: ticket.Open, Type: "task", Priority: 2, Parent: "ep", Created: now, Updated: now,
+			Acceptance: "it works", Description: strings.Repeat("a line of the description\n\n", 30)}
+		if err := s.Put(d); err != nil {
+			return err
+		}
+		if err := s.Append(ticket.Entry{TS: now, Ticket: "d", Actor: "x", Kind: ticket.KindHandoff, Handoff: &ticket.Handoff{Done: []string{"half"}}}); err != nil {
+			return err
+		}
+		for i := range 30 {
+			if err := s.Append(ticket.Entry{TS: now.Add(time.Duration(i) * time.Second), Ticket: "d", Actor: "x", Kind: "progress", Msg: fmt.Sprintf("step %d", i)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	defer lipgloss.SetColorProfile(lipgloss.ColorProfile())
+	lipgloss.SetColorProfile(2) // termenv.ANSI: the cursor is drawn, and seen
+	m := loaded(t, s, Options{}, 100, 20)
+	m.show("d")
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "ep ▸1/6 Big epic") {
+		t.Fatalf("the parent's progress is not shown:\n%s", v)
+	}
+	secs, _ := m.sections()
+	all, _ := m.detailLines(m.d.a.ByID["d"])
+	var heads []string
+	for _, l := range secs[1:] {
+		heads = append(heads, strings.Fields(ansi.Strip(all[l]))[1])
+	}
+	if strings.Join(heads, " ") != "Relations Handoff Acceptance Description Log" {
+		t.Fatalf("the sections tab stops at: %v", heads)
+	}
+	m.detailSel = 99 // gone (the ticket changed): none selected
+	m.View()
+	if m.detailSel != -1 {
+		t.Fatalf("a selection past the related tickets stays: %d", m.detailSel)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	head := func() string { return strings.Split(m.View(), "\n")[0] }
+	marked := func(l string) bool { return strings.HasPrefix(l, sCursor.Render("──")[:4]) }
+	if m.detailSec != 1 || !marked(head()) || !strings.Contains(ansi.Strip(head()), "Relations") {
+		t.Fatalf("tab: section %d, top line %q", m.detailSec, ansi.Strip(head()))
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("k")}) // the path above: the heading is no longer marked
+	rel := ""
+	for _, l := range strings.Split(m.View(), "\n") {
+		if strings.Contains(ansi.Strip(l), "── Relations") {
+			rel = l
+		}
+	}
+	if marked(rel) || rel == "" {
+		t.Fatalf("the heading stays marked after k: %q", ansi.Strip(rel))
+	}
+	for m.detailOff < secs[len(secs)-1] { // page down into the log
+		m.Update(tea.KeyMsg{Type: tea.KeyPgDown})
+		m.View()
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyShiftTab}) // from the log, not from Relations: the description
+	if m.detailSec != len(secs)-2 {
+		t.Fatalf("shift+tab after paging into the log: section %d of %v", m.detailSec, secs)
+	}
+	m.sectionJump(len(secs) - 1) // the last one, its start clamped below the top, is still the current one
+	m.View()
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.detailSec != 0 {
+		t.Fatalf("tab from the last section: %d", m.detailSec)
+	}
+}
+
+// A panel with a tab takes taps and the wheel as Now does; the More menu's panels keep j and k
+// to their own rows; the Scopes tab searches and opens as from the menu.
+func TestSecondaryTabsAreBoardPanels(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	if err := s.Mutate("scoped", func() error {
+		return s.Put(&ticket.Ticket{ID: "sc", Title: "Scoped", Status: ticket.Open, Type: "task", Priority: 3, Scope: "alpha", Created: now, Updated: now})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m := loaded(t, s, Options{}, 100, 30)
+	if !slices.Contains(m.tabLayout(m.d.panels("")).keys, "epics") {
+		t.Fatal("no Epics tab at 100 wide")
+	}
+	m.focusPanel("epics")
+	v := m.View()
+	x, y := at(t, v, "▸")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if !m.o.expanded["ep"] {
+		t.Fatalf("a tap on ▸ in the Epics tab did not expand:\n%s", ansi.Strip(v))
+	}
+	m.Update(tea.MouseMsg{X: 10, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	x, y = at(t, m.View(), "Second step")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.detail != "b" {
+		t.Fatalf("taps on a child in the Epics tab opened %q", m.detail)
+	}
+	m.back()
+
+	// a panel only in the More menu: j past its last row stays
+	ps, order := m.screen()
+	bar := m.tabLayout(ps)
+	var only string // one with rows and a panel after it
+	for n, i := range order[:len(order)-1] {
+		if k := ps[i].key; only == "" && k != "more" && !slices.Contains(bar.keys, k) && len(ps[i].rows) > 0 && n > 0 {
+			only = k
+		}
+	}
+	if only == "" {
+		t.Fatalf("no panel in the More menu to try: %v", bar.keys)
+	}
+	m.focusPanel(only)
+	m.sel[only] = 1 << 20
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
+	if m.focus != only {
+		t.Fatalf("j past the last row of %s (More menu) moved to %s", only, m.focus)
+	}
+
+	m.Update(tea.WindowSizeMsg{Width: 260, Height: 25}) // wide and short: Scopes has a tab
+	if !slices.Contains(m.tabLayout(m.d.panels("")).keys, "scopes") {
+		t.Fatalf("no Scopes tab at 220x25: %v", m.tabLayout(m.d.panels("")).keys)
+	}
+	m.focusPanel("scopes")
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	if !m.scopeTyping {
+		t.Fatal("/ on the Scopes tab does not search the scopes")
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if m.focus == "scopes" || m.focus == "more" {
+		t.Fatalf("enter on the Scopes tab stayed on %q", m.focus)
+	}
+}
+
+// Warnings, when they have a tab, say so with "! " on it; when they do not, More carries the "!".
+func TestWarningsTabOrMoreMark(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	if err := s.Mutate("broken", func() error {
+		return s.Put(&ticket.Ticket{ID: "w", Title: "Broken", Status: ticket.Open, Type: "task", Priority: 2, Deps: []string{"gone"}, Created: now, Updated: now})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m := loaded(t, s, Options{}, 300, 25)
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "[! Warn") || strings.Contains(v, "!More") {
+		t.Fatalf("wide: no Warnings tab, or More still marked:\n%s", strings.Split(v, "\n")[2])
+	}
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 25})
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "!More") {
+		t.Fatalf("narrow: More is not marked:\n%s", strings.Split(v, "\n")[2])
+	}
+}
+
+// The room the primary panels leave goes to the other panels with a tab, in the bar's order:
+// in full, or the last with a few rows; focused, they are shown in that same stack; a panel
+// with a tab that has no room in it is shown alone, as a box.
+func TestStackTakesTheOtherTabsInItsRoom(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 100, 53)
+	ps, _ := m.screen()
+	keys := func(p string) []string {
+		var ks []string
+		i := slices.IndexFunc(ps, func(q panel) bool { return q.key == p })
+		for _, q := range m.stacked(ps, ps[i]) {
+			ks = append(ks, q.key)
+		}
+		return ks
+	}
+	bar := m.tabLayout(ps).keys
+	if got := keys("ready"); len(got) <= 3 || !slices.Equal(got, bar[:len(got)]) {
+		t.Fatalf("tall: the stack is %v, the bar %v", got, bar)
+	}
+	if got := keys(bar[3]); len(got) <= 3 {
+		t.Fatalf("%s focused: stack %v", bar[3], got)
+	}
+	m.focusPanel(bar[3])
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "In progress (") || len(m.rects) <= 3 {
+		t.Fatalf("%s focused is not shown in the stack:\n%s", bar[3], v)
+	}
+	// Now, Review, Ready and Epics want 4 lines each, Blocked 5; 4 go to the header and footer
+	for _, c := range []struct {
+		h    int
+		want string
+	}{
+		{16, "active review ready"},                        // the primary ones exactly
+		{20, "active review ready epics"},                  // Epics in full
+		{24, "active review ready epics"},                  // 4 left for Blocked: not enough
+		{26, "active review ready epics blocked"},          // 6 left: Blocked, scrolled
+		{31, "active review ready epics blocked"},          // 6 left: too few for Critical's 3 rows and "+N more"
+		{32, "active review ready epics blocked critical"}, // 7 left for Critical, which wants more
+	} {
+		m.Update(tea.WindowSizeMsg{Width: 100, Height: c.h})
+		ps, _ = m.screen()
+		if got := strings.Join(keys("ready"), " "); got != c.want {
+			t.Fatalf("height %d: the stack is %q, want %q", c.h, got, c.want)
+		}
+	}
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 16})
+	ps, _ = m.screen()
+	if got := keys("epics"); len(got) != 1 {
+		t.Fatalf("no room, Epics focused: %v", got)
+	}
+}
+
+// The review's findings: tab after scrolling goes on from the section at the top; * opens and
+// closes every level and does nothing without children; a search filters the children shown;
+// a reload that changes the links keeps the same ticket selected; the wheel ends the heading
+// mark; the tab bar keeps only the room the More label needs.
+func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	put := func(x *ticket.Ticket) {
+		t.Helper()
+		x.Created, x.Updated, x.Type = now, now, cmp.Or(x.Type, "task")
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// in Blocked: p1, its closed child q1 (not in Blocked itself), and q1's closed child q2
+	put(&ticket.Ticket{ID: "p1", Title: "Blocked parent", Status: ticket.Open, Priority: 2, Deps: []string{"b"}})
+	put(&ticket.Ticket{ID: "q1", Title: "Done child", Status: ticket.Closed, Priority: 2, Parent: "p1"})
+	put(&ticket.Ticket{ID: "q2", Title: "Done grandchild", Status: ticket.Closed, Priority: 2, Parent: "q1"})
+	put(&ticket.Ticket{ID: "n1", Title: "Another leaf", Status: ticket.Open, Priority: 3})
+	m := loaded(t, s, Options{}, 120, 40)
+
+	// * on every level, and back
+	m.focus = "blocked"
+	bl := func() panel {
+		ps, _ := m.screen()
+		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })]
+	}
+	m.fold(bl(), "*")
+	if !m.o.expanded["p1"] || !m.o.expanded["q1"] || !slices.ContainsFunc(bl().rows, func(r row) bool { return r.id == "q2" }) {
+		t.Fatalf("* did not open every level: %v", m.o.expanded)
+	}
+	m.fold(bl(), "*")
+	if len(m.o.expanded) != 0 {
+		t.Fatalf("* left levels open: %v", m.o.expanded)
+	}
+	// no children in Ready (its rows are leaves here): * does nothing, the cursor stays
+	m.focus = "ready"
+	ps, _ := m.screen()
+	rp := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "ready" })]
+	if len(rp.rows) < 2 || slices.ContainsFunc(rp.rows, func(r row) bool { return r.kids }) {
+		t.Fatalf("Ready for the no-op: %d rows", len(rp.rows))
+	}
+	m.sel["ready"] = 1
+	m.fold(rp, "*")
+	if len(m.o.expanded) != 0 || m.sel["ready"] != 1 {
+		t.Fatalf("* without children: %v, cursor %d", m.o.expanded, m.sel["ready"])
+	}
+	// a search filters the children
+	m.o.expanded["ep"] = true
+	m.filter = "Big" // the epic matches, its children do not
+	m.focus = "epics"
+	var ids []string
+	ps, _ = m.screen()
+	for _, p := range ps {
+		if p.key == "found" {
+			for _, r := range p.rows {
+				ids = append(ids, r.id)
+			}
+		}
+	}
+	if !slices.Contains(ids, "ep") || slices.Contains(ids, "a") || slices.Contains(ids, "r") {
+		t.Fatalf("children that do not match are shown: %v", ids)
+	}
+	m.filter = "step" // the epic does not match; its children that do are the ones * would open
+	m.d.panels(m.filter)
+	if ks := m.d.visibleChildren("ep"); len(ks) != 3 {
+		t.Fatalf("the children matching step: %d", len(ks))
+	}
+	m.filter = ""
+
+	// sections: scrolled up with the heading still on screen, tab goes on from the top
+	m.show("a")
+	m.sectionJump(1)
+	m.detailOff--
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.detailSec != 1 {
+		t.Fatalf("tab after scrolling up: section %d", m.detailSec)
+	}
+	m.Update(tea.MouseMsg{X: 1, Y: 1, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	if m.detailHead {
+		t.Fatal("the wheel left the heading marked")
+	}
+
+	// the links change under the selection: the same ticket stays selected
+	m.show("ep")
+	for m.detailSel < 0 || m.related()[m.detailSel].id != "b" {
+		m.relatedStep(1)
+	}
+	put(&ticket.Ticket{ID: "a0", Title: "Before them all", Status: ticket.Open, Priority: 0, Parent: "ep"})
+	m.reload()
+	m.View()
+	if m.detailSel < 0 || m.related()[m.detailSel].id != "b" {
+		t.Fatalf("after the links changed the selection is %d", m.detailSel)
+	}
+	if nearest(m.related(), "gone", 0) != -1 {
+		t.Fatal("nearest found a missing ticket")
+	}
+	if ls := []link{{id: "x"}, {id: "y"}, {id: "x"}, {id: "x"}}; nearest(ls, "x", 1) != 0 || nearest(ls, "x", 3) != 3 || nearest(ls, "x", 9) != 3 {
+		t.Fatal("nearest is not the nearest one, the first of two as near")
+	}
+
+	// the tab bar keeps no more room than More needs: every panel has a tab from exactly the
+	// width of that bar on, More ▾ last, not from a wider one
+	all := 0
+	for _, p := range m.d.panels("") {
+		if slices.Contains(tabbedKeys, p.key) || slices.Contains(secondaryTabs, p.key) {
+			all++
+		}
+	}
+	for w := 40; w <= 400; w++ {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
+		if bar := m.tabLayout(m.d.panels("")); len(bar.keys) == all {
+			if need := barWidth(append(bar.labels, "More ▾")); need != w {
+				t.Fatalf("every panel has a tab from %d wide, its bar is %d", w, need)
+			}
+			return
+		}
+	}
+	t.Fatal("no width up to 400 gives every panel a tab")
+}
+
+// * on a tree with a parent cycle ends: each ticket once.
+func TestStarOnACycleEnds(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	if err := s.Mutate("cycle", func() error {
+		for _, x := range []*ticket.Ticket{
+			{ID: "y1", Title: "One", Status: ticket.Open, Type: "task", Priority: 2, Parent: "y2", Deps: []string{"b"}},
+			{ID: "y2", Title: "Two", Status: ticket.Closed, Type: "task", Priority: 2, Parent: "y1"},
+		} {
+			x.Created, x.Updated = now, now
+			if err := s.Put(x); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m := loaded(t, s, Options{}, 120, 40)
+	ps, _ := m.screen()
+	m.fold(ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })], "*")
+	if !m.o.expanded["y1"] || !m.o.expanded["y2"] {
+		t.Fatalf("* on a cycle: %v", m.o.expanded)
+	}
+}
+
+// Rows use the width they get: the Scopes rows a longer bar, the same on every row, and the
+// marks named when every row has room; the Epics rows a bar of an eighth of the line. A panel
+// opened from the More menu is drawn in a box like the tabs.
+func TestRowsUseTheWidth(t *testing.T) {
+	m := loaded(t, scoped(t), Options{}, 100, 20)
+	sp, ok := m.d.scopes()
+	if !ok {
+		t.Fatal("no scopes")
+	}
+	bars := func(w int) (map[int]bool, string) {
+		lens, all := map[int]bool{}, ""
+		for _, r := range sp.rows {
+			l := ansi.Strip(r.fitted(w).line())
+			if n := strings.Count(l, "█") + strings.Count(l, "░"); n > 0 {
+				lens[n] = true
+			}
+			all += l + "\n"
+		}
+		return lens, all
+	}
+	narrow, _ := bars(40) // too narrow for a bar next to the rest: none, the rest stays
+	wide, text := bars(240)
+	if len(narrow) != 0 || len(wide) != 1 || wide[6] {
+		t.Fatalf("bars: narrow %v, wide %v", narrow, wide)
+	}
+	if !strings.Contains(text, "open ·") || !strings.Contains(text, "in progress") {
+		t.Fatalf("240 wide: the marks are not named:\n%s", text)
+	}
+	if _, text = bars(60); strings.Contains(text, "in progress") {
+		t.Fatalf("60 wide: the marks are named:\n%s", text)
+	}
+	for _, r := range sp.rows { // the bar and named counts never push the row past the room it had
+		if r.grow != nil {
+			base := lipgloss.Width(r.lead + " " + r.suffix)
+			for w := 30; w <= 240; w++ {
+				l := r.fitted(w)
+				if got := lipgloss.Width(l.lead + " " + l.suffix); got > max(w, base) {
+					t.Fatalf("%d wide: bar and counts take %d (%d without growing)", w, got, base)
+				}
+			}
+		}
+	}
+
+	ep := slices.IndexFunc(m.d.panels(""), func(q panel) bool { return q.key == "epics" })
+	for _, w := range []int{60, 200} {
+		r := m.d.panels("")[ep].rows[0].fitted(w)
+		if n := strings.Count(ansi.Strip(r.lead), "█") + strings.Count(ansi.Strip(r.lead), "░"); n != max(10, min(20, w/8)) {
+			t.Fatalf("%d wide: the epic's bar is %d", w, n)
+		}
+	}
+
+	// from the More menu: a box, the frame and the title in it
+	bar := m.tabLayout(m.d.panels(""))
+	if slices.Contains(bar.keys, "scopes") {
+		t.Fatalf("scopes has a tab at 100x20: %v", bar.keys)
+	}
+	m.focusPanel("scopes")
+	v := ansi.Strip(m.View())
+	if len(m.rects) != 1 || !strings.Contains(v, "│Scopes (") || !strings.Contains(v, "╭") {
+		t.Fatalf("Scopes from the More menu is not a box:\n%s", v)
+	}
+	if !regexp.MustCompile(`│[ ▶] \S+ +[█░]{7,}`).MatchString(v) { // the box draws the rows for its width
+		t.Fatalf("the Scopes box keeps the narrow bar:\n%s", v)
+	}
+	if !regexp.MustCompile(`✓ \d+ · `).MatchString(v) {
+		t.Fatalf("the counts run into the rest:\n%s", v)
+	}
+}
+
+// The second review: tab after back goes on from where the page is; a tap on a related
+// ticket selects it, so back returns to it; a parent cycle is shown once; a reload that
+// moves the selected ticket out of sight scrolls to it.
+func TestReviewRoundTwo(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	put := func(x *ticket.Ticket) {
+		t.Helper()
+		x.Created, x.Updated, x.Type = now, now, cmp.Or(x.Type, "task")
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := loaded(t, s, Options{}, 120, 12)
+
+	// tab, enter, back, tab: on to the next section, not the same again (a short screen, so
+	// that the sections move the page)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 6})
+	m.show("ep")
+	m.sectionJump(1)
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.sectionJump(0) // tab in the child: back must not take its place for the parent's
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.detail != "ep" || m.detailSecOff != -1 {
+		t.Fatalf("back: %q, the child's section place %d kept", m.detail, m.detailSecOff)
+	}
+	secs, _ := m.sections()
+	top := 0
+	for i, l := range secs {
+		if l <= m.detailOff {
+			top = i
+		}
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if want := (top + 1) % len(secs); top == 0 || m.detailSec != want {
+		t.Fatalf("tab after back from section %d of %v: section %d, want %d", top, secs, m.detailSec, want)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 12})
+
+	// a tap selects
+	m.show("ep")
+	m.detailSel = -1
+	x, y := at(t, m.View(), " a ")
+	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.detail != "a" {
+		t.Fatalf("tap opened %q", m.detail)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.detailSel < 0 || m.related()[m.detailSel].id != "a" {
+		t.Fatalf("back after a tap: sel %d", m.detailSel)
+	}
+
+	// a reload moves the selection below the screen: scrolled to it
+	m.show("ep")
+	for m.detailSel < 0 || m.related()[m.detailSel].id != "z" {
+		m.relatedStep(1)
+	}
+	m.detailOff = 0
+	for i := range 12 {
+		put(&ticket.Ticket{ID: fmt.Sprintf("n%02d", i), Title: "New child", Status: ticket.Open, Priority: 0, Parent: "ep"})
+	}
+	m.reload()
+	m.View()
+	if m.detailSel < 0 || m.related()[m.detailSel].id != "z" || m.detailOff == 0 {
+		t.Fatalf("after the reload: sel %d off %d", m.detailSel, m.detailOff)
+	}
+
+	// a parent cycle, both expanded: each once
+	put(&ticket.Ticket{ID: "y1", Title: "One", Status: ticket.Open, Priority: 2, Parent: "y2", Deps: []string{"b"}})
+	put(&ticket.Ticket{ID: "y2", Title: "Two", Status: ticket.Closed, Priority: 2, Parent: "y1"})
+	m.reload()
+	m.o.expanded = map[string]bool{"y1": true, "y2": true}
+	m.d.expanded = m.o.expanded
+	ps, _ := m.screen()
+	var ids []string
+	for _, r := range ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })].rows {
+		ids = append(ids, r.id)
+	}
+	if n := strings.Count(" "+strings.Join(ids, " ")+" ", " y1 "); n != 1 {
+		t.Fatalf("y1 is shown %d times: %v", n, ids)
+	}
+}
+
+// On the small board an action's question is in the footer, as on the dashboard; a new
+// ticket's title goes after "--", so that one starting with "-" is not taken for a flag.
+func TestAskOnTheSmallBoardAndADashTitle(t *testing.T) {
+	s := fixture(t)
+	var ran [][]string
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+		ran = append(ran, args)
+		return "a\n", nil
+	}})
+	var err error
+	if m.d, err = load(s, m.l, m.o, nil); err != nil {
+		t.Fatal(err)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	m.focusPanel("ready")
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	if m.ask == nil || !m.tabbed() {
+		t.Fatal("n did not ask on the small board")
+	}
+	if foot := ansi.Strip(m.View()); !strings.Contains(foot[strings.LastIndex(foot, "\n")+1:], "title:") {
+		t.Fatalf("the question is not in the small board's footer:\n%s", foot)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("-x first")})
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.Update(cmd())
+	if len(ran) != 1 || ran[0][len(ran[0])-2] != "--" || ran[0][len(ran[0])-1] != "-x first" {
+		t.Fatalf("ran %q", ran)
+	}
+}
+
+// The third review: with Warnings the bar keeps More at every width; a box stores the
+// cursor it clamped; a reload that moves the selected related ticket's line scrolls to it;
+// * keeps the cursor on its ticket; the Epics bar is an eighth of the line after the marker.
+func TestReviewRoundThree(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	put := func(x *ticket.Ticket) {
+		t.Helper()
+		x.Created, x.Updated, x.Type = now, now, cmp.Or(x.Type, "task")
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(&ticket.Ticket{ID: "w", Title: "Broken", Status: ticket.Open, Priority: 2, Deps: []string{"gone"}})
+	put(&ticket.Ticket{ID: "e2", Title: "Second epic", Status: ticket.Open, Priority: 3, Type: "epic"})
+	put(&ticket.Ticket{ID: "e2a", Title: "Its child", Status: ticket.Open, Priority: 3, Parent: "e2"})
+	m := loaded(t, s, Options{}, 100, 25)
+	for w := 40; w <= 200; w++ {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
+		m.focusPanel("active")
+		if bar := strings.Split(ansi.Strip(m.View()), "\n")[2]; !strings.Contains(bar, "▾]") {
+			t.Fatalf("%d wide: More is not in the bar %q", w, bar)
+		}
+	}
+
+	// * keeps the cursor on its ticket: e2 below ep, whose children open above it
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.focus = "epics"
+	ep := func() panel {
+		ps, _ := m.screen()
+		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "epics" })]
+	}
+	m.sel["epics"] = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2" })
+	m.fold(ep(), "*")
+	if r := ep().rows[m.sel["epics"]]; r.id != "e2" {
+		t.Fatalf("* moved the cursor to %s", r.id)
+	}
+	m.sel["epics"] = slices.IndexFunc(ep().rows, func(r row) bool { return r.id == "e2a" })
+	m.fold(ep(), "*") // folded away: its parent's row
+	if r := ep().rows[m.sel["epics"]]; r.id != "e2" {
+		t.Fatalf("* folding: the cursor is on %s", r.id)
+	}
+
+	// the Epics bar after the marker: (120 - 2) / 8
+	if r := ep().rows[0].fitted(120); strings.Count(ansi.Strip(r.lead), "█")+strings.Count(ansi.Strip(r.lead), "░") != 14 {
+		t.Fatalf("the epic's bar at 120: %q", ansi.Strip(r.lead))
+	}
+
+	// a box stores the cursor it clamped: one row less after a reload
+	put(&ticket.Ticket{ID: "zz", Title: "Last of Ready", Status: ticket.Open, Priority: 4})
+	m.reload()
+	m.focus = "ready"
+	ps, _ := m.screen()
+	rows := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "ready" })].rows
+	if len(rows) < 2 || rows[len(rows)-1].id != "zz" {
+		t.Fatalf("Ready: %d rows", len(rows))
+	}
+	m.sel["ready"] = len(rows) - 1
+	put(&ticket.Ticket{ID: "zz", Title: "Last of Ready", Status: ticket.Closed, Priority: 4})
+	m.reload()
+	m.View()
+	if m.sel["ready"] != len(rows)-2 {
+		t.Fatalf("after its last row went: cursor %d of %d", m.sel["ready"], len(rows)-1)
+	}
+
+	// a reload that moves the selected related ticket's line: scrolled to it
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 8})
+	m.show("a")
+	parent := -1 // the parent line in Relations, below the title (not the path above it)
+	for i, l := range m.related() {
+		if l.id == "ep" {
+			parent = i
+		}
+	}
+	for m.detailSel != parent {
+		m.relatedStep(1)
+	}
+	m.View()
+	before := m.related()[m.detailSel].line
+	put(&ticket.Ticket{ID: "a", Title: strings.Repeat("a much longer title ", 30), Status: ticket.Open, Priority: 1, Parent: "ep"})
+	m.reload()
+	m.View()
+	if m.detailSel < 0 || m.related()[m.detailSel].id != "ep" {
+		t.Fatalf("the reload dropped the selection (line %d)", before)
+	}
+	if l := m.related()[m.detailSel].line; l == before || l < m.detailOff || l >= m.detailOff+m.h-1 {
+		t.Fatalf("line %d (was %d), page at %d", l, before, m.detailOff)
+	}
+}
+
+// The fourth review: a partly shown last panel does not take rows from the full ones above
+// it; * keeps the cursor on a header row, and on the same copy of a ticket listed twice.
+func TestReviewRoundFour(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	put := func(x *ticket.Ticket) {
+		t.Helper()
+		x.Created, x.Updated, x.Type = now, now, cmp.Or(x.Type, "task")
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := range 8 {
+		put(&ticket.Ticket{ID: fmt.Sprintf("act%d", i), Title: "Working", Status: ticket.InProgress, Priority: 2})
+	}
+	for i := range 5 {
+		put(&ticket.Ticket{ID: fmt.Sprintf("blk%d", i), Title: "Waiting", Status: ticket.Open, Priority: 3, Deps: []string{"b"}})
+	}
+	put(&ticket.Ticket{ID: "bk", Title: "Child of b", Status: ticket.Open, Priority: 4, Parent: "b", Deps: []string{"blk0"}})
+	m := loaded(t, s, Options{}, 100, 29)
+	ps, _ := m.screen()
+	bar := m.tabLayout(ps)
+	need := 4 + 7 // header, tabs, footer; then 7 lines for the last one, which wants more
+	for _, k := range bar.keys[:4] {
+		need += want(ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == k })])
+	}
+	if last := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == bar.keys[4] })]; want(last) <= 7 {
+		t.Fatalf("%s wants only %d", last.key, want(last))
+	}
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: need}) // under 110 wide: tabs at any height
+	m.focusPanel("active")
+	m.View()
+	if len(m.rects) < 5 {
+		t.Fatalf("stacked %v", m.rects)
+	}
+	for _, r := range m.rects[:len(m.rects)-1] {
+		if p := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == r.key })]; r.h != want(p) {
+			t.Fatalf("%s is %d tall, wants %d (the last one: %s)", r.key, r.h, want(p), m.rects[len(m.rects)-1].key)
+		}
+	}
+
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
+	m.focus = "critical"
+	crit := func() panel {
+		ps, _ := m.screen()
+		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "critical" })]
+	}
+	rows := crit().rows
+	h := slices.IndexFunc(rows, func(r row) bool { return strings.Contains(ansi.Strip(r.lead), "most unblocking") })
+	if h < 0 || !slices.ContainsFunc(rows[:h], func(r row) bool { return r.kids }) {
+		t.Fatalf("Critical: no header below a row with children: %d", h)
+	}
+	m.sel["critical"] = h
+	m.fold(crit(), "*")
+	if r := crit().rows[m.sel["critical"]]; !strings.Contains(ansi.Strip(r.lead), "most unblocking") {
+		t.Fatalf("* moved the cursor off the header to %q", r.id)
+	}
+	// the second copy of a ticket that is on the path and among the most unblocking
+	rows = crit().rows
+	second := -1
+	for i, r := range rows {
+		if r.id != "" && r.depth == 0 && slices.ContainsFunc(rows[:i], func(q row) bool { return q.id == r.id && q.depth == 0 }) {
+			second = i
+			break
+		}
+	}
+	if second < 0 {
+		t.Fatal("no ticket listed twice in Critical")
+	}
+	m.sel["critical"] = second
+	m.fold(crit(), "*")
+	if got := m.sel["critical"]; crit().rows[got].id != rows[second].id || slices.IndexFunc(crit().rows, func(q row) bool { return q.id == rows[second].id }) == got {
+		t.Fatalf("* moved the cursor from the second copy of %s to row %d", rows[second].id, got)
+	}
+	// bk in Blocked on its own, and under b once b opens above it: the cursor stays on its own row
+	m.o.expanded = map[string]bool{}
+	m.d.expanded = m.o.expanded
+	m.focus = "blocked"
+	bl := func() panel {
+		ps, _ := m.screen()
+		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })]
+	}
+	own := slices.IndexFunc(bl().rows, func(r row) bool { return r.id == "bk" })
+	if own < 0 || slices.IndexFunc(bl().rows, func(r row) bool { return r.id == "b" }) > own {
+		t.Fatalf("Blocked: bk at %d, not below b", own)
+	}
+	m.sel["blocked"] = own
+	m.fold(bl(), "*")
+	if r := bl().rows[m.sel["blocked"]]; r.id != "bk" || r.under != "" {
+		t.Fatalf("* moved the cursor to %s under %q", r.id, r.under)
+	}
+}
+
+// The fifth review: a ticket's section headings fit a narrow screen; * keeps the cursor on
+// its row when it opens a copy of the same parent and child above it.
+func TestReviewRoundFive(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	put := func(x *ticket.Ticket) {
+		t.Helper()
+		x.Created, x.Updated, x.Type = now, now, cmp.Or(x.Type, "task")
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(&ticket.Ticket{ID: "W", Title: "Outer epic", Status: ticket.Open, Priority: 0, Type: "epic"})
+	put(&ticket.Ticket{ID: "X", Title: "Inner epic", Status: ticket.Open, Priority: 3, Type: "epic", Parent: "W"})
+	put(&ticket.Ticket{ID: "Y", Title: "Leaf", Status: ticket.Open, Priority: 3, Parent: "X"})
+	m := loaded(t, s, Options{}, 40, 30)
+	m.show("a")
+	for i, l := range strings.Split(m.View(), "\n") {
+		if w := lipgloss.Width(l); w > 40 {
+			t.Fatalf("line %d of a ticket is %d wide on a 40-wide screen: %q", i, w, ansi.Strip(l))
+		}
+	}
+	m.back()
+
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
+	m.focus = "epics"
+	m.o.expanded = map[string]bool{"X": true}
+	m.d.expanded = m.o.expanded
+	ep := func() panel {
+		ps, _ := m.screen()
+		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "epics" })]
+	}
+	rows := ep().rows
+	y := slices.IndexFunc(rows, func(r row) bool { return r.id == "Y" })
+	w := slices.IndexFunc(rows, func(r row) bool { return r.id == "W" })
+	if y < 0 || w < 0 || w > y || rows[y].under != "X" || rows[y].depth != 1 {
+		t.Fatalf("Epics: W at %d, Y at %d", w, y)
+	}
+	m.sel["epics"] = y
+	m.fold(ep(), "*") // opens W above, with X and Y under it
+	if got := pathOf(ep().rows, m.sel["epics"]); strings.Join(got, "/") != "X/Y" {
+		t.Fatalf("* moved the cursor to %v", got)
+	}
+}
+
+// The sixth review: a 4-line stacked panel shows a row, not only "+N more"; the small
+// board's footer keeps an action's question over a load error; back follows the selection
+// a reload moved while a related ticket was open.
+func TestReviewRoundSix(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	put := func(x *ticket.Ticket) {
+		t.Helper()
+		x.Created, x.Updated, x.Type = now, now, cmp.Or(x.Type, "task")
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(&ticket.Ticket{ID: "c2", Title: "Also working", Status: ticket.InProgress, Priority: 2})
+	m := loaded(t, s, Options{Act: func(...string) (string, error) { return "", nil }}, 100, 16)
+	m.focusPanel("active")
+	v := ansi.Strip(m.View())
+	if len(m.rects) != 3 || m.rects[0].h != 4 {
+		t.Fatalf("stacked %v", m.rects)
+	}
+	if m.span["active"] != 1 || !strings.Contains(v, "Third step") {
+		t.Fatalf("a 4-line panel: span %d\n%s", m.span["active"], v)
+	}
+
+	// an action's question stays in sight over a load error
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	if m.ask == nil {
+		t.Fatal("n did not ask")
+	}
+	m.err = errors.New("the store is gone")
+	if foot := ansi.Strip(m.View()); !strings.Contains(foot[strings.LastIndex(foot, "\n")+1:], "title:") {
+		t.Fatalf("the question is hidden by the error:\n%s", foot)
+	}
+	m.ask, m.err = nil, nil
+
+	// back follows a selection a reload moved while the related ticket was open
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 8})
+	m.show("a")
+	parent := -1
+	for i, l := range m.related() {
+		if l.id == "ep" {
+			parent = i
+		}
+	}
+	for m.detailSel != parent {
+		m.relatedStep(1)
+	}
+	m.View()
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // into ep
+	m.View()
+	put(&ticket.Ticket{ID: "a", Title: strings.Repeat("a much longer title ", 30), Status: ticket.Open, Priority: 1, Parent: "ep"})
+	m.reload()
+	m.View()
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.View()
+	if m.detail != "a" || m.detailSel < 0 || m.related()[m.detailSel].id != "ep" {
+		t.Fatalf("back: %q, the selection %d was dropped", m.detail, m.detailSel)
+	}
+}
+
+// The seventh review: back after a tap follows a reload that moved the tapped ticket; a
+// reload that moves the sections ends the heading mark and tab goes on from the top; the
+// More menu fits a 10-wide screen.
+func TestReviewRoundSeven(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	put := func(x *ticket.Ticket) {
+		t.Helper()
+		x.Created, x.Updated, x.Type = now, now, cmp.Or(x.Type, "task")
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(&ticket.Ticket{ID: "d", Title: "Long one", Status: ticket.Open, Priority: 2, Parent: "ep",
+		Acceptance: "it works", Description: strings.Repeat("a line of the description\n\n", 20)})
+	m := loaded(t, s, Options{}, 60, 16)
+
+	// a tap, a reload while the tapped ticket is open, back
+	m.show("a")
+	m.detailSel = -1
+	var y int
+	for i, l := range strings.Split(ansi.Strip(m.View()), "\n") {
+		if strings.Contains(l, "parent") && strings.Contains(l, "ep") {
+			y = i
+		}
+	}
+	if y == 0 {
+		t.Fatal("no parent line on screen")
+	}
+	m.Update(tea.MouseMsg{X: 12, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if m.detail != "ep" {
+		t.Fatalf("the tap opened %q", m.detail)
+	}
+	m.View()
+	put(&ticket.Ticket{ID: "a", Title: strings.Repeat("a much longer title ", 30), Status: ticket.Open, Priority: 1, Parent: "ep"})
+	m.reload()
+	m.View()
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.View()
+	if m.detail != "a" || m.detailSel < 0 || m.related()[m.detailSel].id != "ep" {
+		t.Fatalf("back after a tap: %q, selection %d", m.detail, m.detailSel)
+	}
+
+	// tab to Acceptance; a reload adds a dependency above it, so the page now starts in Relations
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 8})
+	m.show("d")
+	secs, _ := m.sections()
+	acc := 0
+	all, _ := m.detailLines(m.d.a.ByID["d"])
+	for i, l := range secs {
+		if strings.Contains(ansi.Strip(all[l]), "Acceptance") {
+			acc = i
+		}
+	}
+	m.sectionJump(acc)
+	m.View()
+	put(&ticket.Ticket{ID: "d", Title: "Long one", Status: ticket.Open, Priority: 2, Parent: "ep", Deps: []string{"b", "c"},
+		Acceptance: "it works", Description: strings.Repeat("a line of the description\n\n", 20)})
+	m.reload()
+	if v := m.View(); m.detailHead {
+		t.Fatalf("the heading mark stayed after the sections moved:\n%s", ansi.Strip(v))
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.detailSec != acc {
+		t.Fatalf("tab after the reload: section %d, want %d (Acceptance again, below the top)", m.detailSec, acc)
+	}
+
+	// the More menu on a 10-wide screen
+	m.back()
+	m.Update(tea.WindowSizeMsg{Width: 10, Height: 30})
+	m.focusPanel("more")
+	for i, l := range strings.Split(m.View(), "\n") {
+		if w := lipgloss.Width(l); w > 10 {
+			t.Fatalf("line %d is %d wide on a 10-wide screen: %q", i, w, ansi.Strip(l))
+		}
+	}
+}
+
+// The eighth review: a ticket's children line fits a 25-wide screen; a ticket that
+// disappears leaves no stack to go back through; a panel drawn alone fills the screen.
+func TestReviewRoundEight(t *testing.T) {
+	s := fixture(t)
+	m := loaded(t, s, Options{}, 25, 30)
+	m.show("ep")
+	for i, l := range strings.Split(m.View(), "\n") {
+		if w := lipgloss.Width(l); w > 25 {
+			t.Fatalf("line %d is %d wide on a 25-wide screen: %q", i, w, ansi.Strip(l))
+		}
+	}
+	m.show("b") // ep is on the stack
+	m.relatedStep(1)
+	if m.detailSel < 0 {
+		t.Fatal("nothing selected in b")
+	}
+	m.detail = "b-gone" // as if b went away in a reload (the store cannot delete yet)
+	m.View()
+	if m.detail != "" || len(m.stack) != 0 || m.detailSel != -1 {
+		t.Fatalf("after the ticket went: detail %q, stack %v, selection %d", m.detail, m.stack, m.detailSel)
+	}
+	m.show("a")
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if m.detail != "" {
+		t.Fatalf("back from a ticket opened from the board went to %q", m.detail)
+	}
+
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
+	ps := m.d.panels("")
+	bar := m.tabLayout(ps)
+	only := ""
+	for _, p := range ps { // a panel without a tab: alone, at full height
+		if p.key != "more" && !slices.Contains(bar.keys, p.key) && want(p) < 45-4 {
+			only = p.key
+		}
+	}
+	m.focusPanel(only)
+	m.View()
+	if len(m.rects) != 1 || m.rects[0].h != 45-4 {
+		t.Fatalf("%s alone: %v", only, m.rects)
+	}
+}
+
+// The ninth review: tiny screens draw without a panic; - in Activity leaves the trees as
+// they are; the More button stays in the bar when the panel shown has a long name.
+func TestReviewRoundNine(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 48, 6)
+	for h := 1; h <= 6; h++ {
+		m.Update(tea.WindowSizeMsg{Width: 48, Height: h})
+		for _, p := range m.d.panels("") {
+			m.focusPanel(p.key)
+			m.View() // no panic
+		}
+	}
+
+	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	m.o.expanded = map[string]bool{"c": true} // as if c had children open elsewhere
+	m.d.expanded = m.o.expanded
+	m.focus = "activity"
+	ps, _ := m.screen()
+	act := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "activity" })]
+	i := slices.IndexFunc(act.rows, func(r row) bool { return r.id == "c" })
+	if i < 0 {
+		t.Fatal("no Activity row for c")
+	}
+	m.sel["activity"] = i
+	m.fold(act, "-")
+	if !m.o.expanded["c"] {
+		t.Fatal("- in Activity folded c's tree")
+	}
+
+	for w := 30; w <= 109; w++ {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
+		ps := m.d.panels("")
+		bar := m.tabLayout(ps)
+		if barWidth(append(slices.Clone(bar.labels), "!More ▾")) > w {
+			continue // too narrow for More next to the primary tabs at all (an older limit)
+		}
+		for _, p := range ps {
+			if p.key == "more" || slices.Contains(bar.keys, p.key) {
+				continue
+			}
+			m.focusPanel(p.key)
+			if line := strings.Split(ansi.Strip(m.View()), "\n")[2]; !strings.Contains(line, "▾]") {
+				t.Fatalf("%d wide, %s shown: no More button in %q", w, p.key, line)
+			}
+		}
+	}
+}
+
+// The tenth review: no screen draws more lines than the terminal has.
+func TestReviewRoundTen(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 48, 6)
+	for _, w := range []int{48, 140} {
+		for h := 1; h <= 9; h++ {
+			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+			for _, p := range append(m.d.panels(""), panel{key: "more"}) {
+				m.focusPanel(p.key)
+				if n := strings.Count(m.View(), "\n") + 1; n > h {
+					t.Fatalf("%dx%d, %s: %d lines", w, h, p.key, n)
+				}
+			}
+			m.show("ep")
+			if n := strings.Count(m.View(), "\n") + 1; n > h {
+				t.Fatalf("%dx%d, a ticket: %d lines", w, h, n)
+			}
+			m.back()
+		}
+	}
+}
+
+// The eleventh review: opening a tree in one panel leaves the cursors of the others on their
+// tickets; the More menu's "+N more" line fits the width, and a tap on it opens nothing.
+func TestReviewRoundEleven(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	for _, x := range []*ticket.Ticket{
+		{ID: "x", Title: "Blocker", Status: ticket.Open, Priority: 1},
+		{ID: "p", Title: "Blocked parent", Status: ticket.Open, Priority: 1, Deps: []string{"x"}},
+		{ID: "p1", Title: "Its first child", Status: ticket.Open, Priority: 2, Parent: "p"},
+		{ID: "p2", Title: "Its second child", Status: ticket.Open, Priority: 2, Parent: "p"},
+		{ID: "z", Title: "Also blocked", Status: ticket.Open, Priority: 2, Deps: []string{"x"}},
+	} {
+		x.Created, x.Updated, x.Type = now, now, "task"
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := loaded(t, s, Options{}, 140, 40)
+	ps, _ := m.screen()
+	var a, b panel
+	var id string
+	for _, p := range ps { // a parent listed in two panels, with a row below it in the second
+		for _, r := range p.rows {
+			if !r.kids || r.depth > 0 {
+				continue
+			}
+			for _, q := range ps {
+				k := slices.IndexFunc(q.rows, func(x row) bool { return x.id == r.id })
+				if q.key != p.key && k >= 0 && k < len(q.rows)-1 && id == "" {
+					a, b, id = p, q, r.id
+					m.sel[b.key] = len(q.rows) - 1
+				}
+			}
+		}
+	}
+	if id == "" {
+		t.Fatal("no parent in two panels")
+	}
+	was := b.rows[m.sel[b.key]].id
+	m.sel[a.key] = slices.IndexFunc(a.rows, func(x row) bool { return x.id == id })
+	m.fold(a, "+")
+	ps, _ = m.screen()
+	q := ps[slices.IndexFunc(ps, func(x panel) bool { return x.key == b.key })]
+	if len(q.rows) == len(b.rows) {
+		t.Fatalf("%s did not open %s in %s", a.key, id, b.key)
+	}
+	if got := q.rows[m.sel[b.key]].id; got != was {
+		t.Fatalf("+ on %s in %s moved %s's cursor from %s to %s", id, a.key, b.key, was, got)
+	}
+
+	for _, w := range []int{10, 16, 20, 48} {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 8})
+		m.focusPanel("more")
+		lines := strings.Split(m.View(), "\n")
+		for i, l := range lines {
+			if lw := lipgloss.Width(l); lw > w {
+				t.Fatalf("%dx8 More: line %d is %d wide: %q", w, i, lw, ansi.Strip(l))
+			}
+		}
+		y := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(ansi.Strip(l), "… +") })
+		if y < 0 {
+			t.Fatalf("%dx8: no +N more line", w)
+		}
+		hidden := m.hits[slices.IndexFunc(m.hits, func(h hit) bool { return h.more })].idx
+		m.Update(tea.MouseMsg{X: 1, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+		if m.sel["more"] != hidden {
+			t.Fatalf("%dx8: the tap on +N more selected %d, not the hidden entry %d", w, m.sel["more"], hidden)
+		}
+		if m.focus != "more" || m.detail != "" {
+			t.Fatalf("%dx8: the tap on +N more opened %q %q", w, m.focus, m.detail)
+		}
+	}
+}
+
+// The twelfth review: a Scopes row too narrow for the bar and its rest has no bar; folding a parent
+// listed twice keeps a cursor on the copy it was under; back shows the restored selection
+// after the screen shrank.
+func TestReviewRoundTwelve(t *testing.T) {
+	m := loaded(t, scoped(t), Options{}, 48, 45)
+	sp, _ := m.d.scopes()
+	for _, r := range sp.rows {
+		if l := ansi.Strip(trunc(r.fitted(46).line(), 46)); strings.ContainsAny(l, "█░") {
+			t.Fatalf("46 wide, a bar where the rest has no room: %q", l)
+		}
+	}
+
+	rows := []row{{id: "p", kids: true}, {id: "c", depth: 1, under: "p"}, {id: "q"}, {id: "p", kids: true}, {id: "c", depth: 1, under: "p"}}
+	at := placeOf(rows, 4) // c under the second p
+	folded := []row{{id: "p", kids: true}, {id: "q"}, {id: "p", kids: true}}
+	if j := at.find(folded); j != 2 {
+		t.Fatalf("folded: the cursor went to row %d, want the second p (2)", j)
+	}
+
+	m = loaded(t, fixture(t), Options{}, 60, 30)
+	m.show("ep")
+	m.View()
+	last := m.related()[len(m.related())-1]
+	for m.detailSel < 0 || m.related()[m.detailSel].id != last.id {
+		m.relatedStep(1)
+	}
+	m.View()
+	if m.detailLine < 6 {
+		t.Fatalf("the last related ticket is on line %d: in sight on a 6-line screen", m.detailLine)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	m.View()
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 6})
+	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	m.View()
+	if m.detail != "ep" || m.detailSel < 0 || m.related()[m.detailSel].id != last.id {
+		t.Fatalf("back on a shrunk screen: %q, selection %d", m.detail, m.detailSel)
+	}
+}
+
+// The thirteenth review: + on the second copy of a ticket in one panel keeps the cursor on
+// that copy; an empty panel's line is cut to the box, which keeps its height.
+func TestReviewRoundThirteen(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	for _, x := range []*ticket.Ticket{
+		{ID: "x", Title: "Blocker", Status: ticket.Open, Priority: 1},
+		{ID: "p", Title: "Blocked parent", Status: ticket.Open, Priority: 1, Deps: []string{"x"}},
+		{ID: "p1", Title: "Its first child", Status: ticket.Open, Priority: 2, Parent: "p"},
+		{ID: "z", Title: "Waits on p", Status: ticket.Open, Priority: 1, Deps: []string{"p"}},
+		{ID: "z2", Title: "Also waits on p", Status: ticket.Open, Priority: 1, Deps: []string{"p"}},
+	} {
+		x.Created, x.Updated, x.Type = now, now, "task"
+		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := loaded(t, s, Options{}, 140, 60)
+	ps, _ := m.screen()
+	var p panel
+	second := -1
+	for _, q := range ps {
+		seen := map[string]bool{}
+		for i, r := range q.rows {
+			if r.kids && seen[r.id] && second < 0 {
+				p, second = q, i
+			}
+			seen[r.id] = r.kids
+		}
+	}
+	if second < 0 {
+		t.Fatal("no panel lists a parent twice")
+	}
+	id := p.rows[second].id
+	m.sel[p.key] = second
+	m.fold(p, "+")
+	ps, _ = m.screen()
+	q := ps[slices.IndexFunc(ps, func(x panel) bool { return x.key == p.key })]
+	if j := m.sel[p.key]; j == second || q.rows[j].id != id || placeOf(q.rows, j).nth[0] != 1 {
+		t.Fatalf("+ on the second %s in %s: the cursor is on row %d (%q)", id, p.key, j, q.rows[j].id)
+	}
+
+	b := box(panel{key: "x", title: "Empty", empty: "no dependencies on other scopes at all"}, 25, 7, -1, 0, false)
+	if n := strings.Count(b, "\n") + 1; n != 7 {
+		t.Fatalf("an empty box 7 high has %d lines:\n%s", n, b)
+	}
+}
+
+// The fourteenth review: the small board's footer shows the search being typed over an
+// error; the More menu says "+N more" whenever entries are hidden below.
+func TestReviewRoundFourteen(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 80, 24)
+	m.err = errors.New("the store is gone")
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("zq")})
+	if v := ansi.Strip(m.View()); !strings.Contains(v[strings.LastIndex(v, "\n")+1:], "find: zq") {
+		t.Fatalf("the search is hidden by the error:\n%s", v)
+	}
+	m.filtering, m.filter, m.err = false, "", nil
+
+	for _, w := range []int{30, 48, 60, 95} {
+		for h := 8; h <= 30; h++ { // from 8: the menu's least height fits
+			m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+			m.focusPanel("more")
+			for _, sel := range []int{0, 1, 2} {
+				m.sel["more"], m.off["more"] = sel, 0
+				v := ansi.Strip(m.View())
+				ps, _ := m.screen()
+				n := len(ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "more" })].rows)
+				if m.off["more"]+m.span["more"] < n && !strings.Contains(v, "… +") {
+					t.Fatalf("%dx%d: %d of %d entries shown and no +N more:\n%s", w, h, m.span["more"], n, v)
+				}
+			}
+		}
+	}
+}
+
+// The fifteenth review: a long search being typed fits the footer on both layouts, its
+// end and cursor in sight.
+func TestReviewRoundFifteen(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 48, 24)
+	long := "a search much longer than the screen is wide xyz"
+	for _, w := range []int{48, 80, 140} {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 40})
+		m.filtering, m.filter = true, long+strings.Repeat("q", w)
+		v := m.View()
+		foot := v[strings.LastIndex(v, "\n")+1:]
+		if lw := lipgloss.Width(foot); lw > w || !strings.HasSuffix(ansi.Strip(foot), "qq█") {
+			t.Fatalf("%d wide: the footer is %d wide: %q", w, lw, ansi.Strip(foot))
+		}
+		m.filter = "ab"
+		if v := ansi.Strip(m.View()); !strings.Contains(v, "ab█  enter") {
+			t.Fatalf("%d wide: a short search lost its hint", w)
+		}
+	}
+}
+
+// The sixteenth review: a button bar cuts its tail, never the last button; the scope search
+// and an action's question keep the end of what is typed in sight; scrolling away and back
+// to the same place still counts as scrolled for tab.
+func TestReviewRoundSixteen(t *testing.T) {
+	s := fixture(t)
+	now := time.Now().UTC()
+	d := &ticket.Ticket{ID: "d", Title: "Long one", Status: ticket.Open, Priority: 2, Parent: "ep", Created: now, Updated: now, Type: "task",
+		Acceptance: "it works", Description: "short"}
+	if err := s.Mutate("put", func() error { return s.Put(d) }); err != nil {
+		t.Fatal(err)
+	}
+	m := loaded(t, s, Options{Act: func(...string) (string, error) { return "", nil }}, 40, 24)
+	for w := 30; w <= 130; w++ {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 24})
+		v := ansi.Strip(m.View())
+		foot := v[strings.LastIndex(v, "\n")+1:]
+		if strings.Count(foot, "[") != strings.Count(foot, "]") {
+			t.Fatalf("%d wide: a button is cut: %q", w, foot)
+		}
+	}
+
+	labels := []string{"/ find", "s sync", "i stats", "? help", "q"}
+	m.w = barWidth(labels) // the buttons end at the edge
+	line := ansi.Strip(m.bar(0, labels, "tap: open · swipe: scroll", nil, func(int) button { return button{} }))
+	if !strings.HasSuffix(line, "[q]") {
+		t.Fatalf("%d wide: the tail cut the last button: %q", m.w, line)
+	}
+
+	m.Update(tea.WindowSizeMsg{Width: 48, Height: 24})
+	long := strings.Repeat("x", 60) + "END"
+	m.scopeTyping, m.o.scopeFind = true, long
+	if v := ansi.Strip(m.View()); !strings.HasSuffix(v, "END█") {
+		t.Fatalf("the scope search hides its end:\n%s", v[strings.LastIndex(v, "\n")+1:])
+	}
+	m.scopeTyping, m.o.scopeFind = false, ""
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")})
+	if m.ask == nil {
+		t.Fatal("n did not ask")
+	}
+	m.ask.input = long
+	if v := ansi.Strip(m.View()); !strings.HasSuffix(v, "END█") {
+		t.Fatalf("the title being typed hides its end:\n%s", v[strings.LastIndex(v, "\n")+1:])
+	}
+	m.ask = nil
+
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 12})
+	m.show("d")
+	secs, _ := m.sections()
+	m.sectionJump(len(secs) - 1) // the last, clamped at the bottom: the top is an earlier section
+	m.View()
+	if m.detailOff >= secs[len(secs)-1] {
+		t.Fatalf("the last section is not clamped (off %d, section at %d)", m.detailOff, secs[len(secs)-1])
+	}
+	m.Update(tea.MouseMsg{X: 1, Y: 3, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelUp})
+	m.Update(tea.MouseMsg{X: 1, Y: 3, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	m.View()
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.detailSec != 1 {
+		t.Fatalf("tab after scrolling away and back: section %d, want 1 (after the top, which is in sight)", m.detailSec)
+	}
+}
+
+// The seventeenth review: a typed line keeps its cursor when even its label is too wide.
+func TestReviewRoundSeventeen(t *testing.T) {
+	for w := 3; w <= 20; w++ {
+		l := typing(sTitle.Render("find scope: "), "abc", "  enter ok · esc clear", w)
+		if lw := lipgloss.Width(l); lw > w || !strings.HasSuffix(ansi.Strip(l), "c█") {
+			t.Fatalf("%d wide: %q (%d)", w, ansi.Strip(l), lw)
+		}
+	}
+}
+
+// The eighteenth review: a search on a short screen still stacks Now, Review and Next; a
+// wide last character stays in sight with the cursor.
+func TestReviewRoundEighteen(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 50, 18)
+	m.filter = "step"
+	m.focusPanel("active")
+	m.View()
+	var keys []string
+	for _, r := range m.rects {
+		keys = append(keys, r.key)
+	}
+	if len(keys) < 3 || !slices.Equal(keys[:3], []string{"active", "review", "ready"}) {
+		t.Fatalf("50x18 with a search: %v", keys)
+	}
+	m.focusPanel("found")
+	m.View()
+	if len(m.rects) == 0 || m.rects[0].key != "found" {
+		t.Fatalf("the search results: %v", m.rects)
+	}
+
+	for w := 0; w <= 2; w++ {
+		for _, text := range []string{"a", "界"} {
+			if l := typing("", text, "", w); lipgloss.Width(l) > w {
+				t.Fatalf("%d wide, %q: %q", w, text, l)
+			}
+		}
+	}
+	for w := 3; w <= 6; w++ {
+		l := typing(sTitle.Render("find scope: "), "ab界", "", w)
+		if lw := lipgloss.Width(l); lw > w || !strings.HasSuffix(ansi.Strip(l), "界█") {
+			t.Fatalf("%d wide: %q (%d)", w, ansi.Strip(l), lw)
+		}
 	}
 }

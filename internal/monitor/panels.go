@@ -50,7 +50,25 @@ type row struct {
 	do                  func(m *model) // action of the row (scopes panel)
 	bind                *string        // scope "b" binds the branch to (scopes panel)
 	scope               string         // the scope a scopes-panel row selects
+	under               string         // the ticket an expanded row is a child of ("" at the top)
+	kids                bool           // the row's ticket has children: + expands it
+	depth               int            // how deep under an expanded row (0 at the top)
+	pre                 string         // its place in the tree: the indent and ▸/▾ (tree)
+	// grow renders lead, title and suffix again for w columns (without pre), when the row
+	// has more to show on a wider line: longer bars, words for the marks
+	grow func(w int) (lead, title, suffix string)
 }
+
+// fitted is the row as shown in w columns.
+func (r row) fitted(w int) row {
+	if r.grow != nil {
+		r.lead, r.title, r.suffix = r.grow(w - lipgloss.Width(r.pre))
+	}
+	return r
+}
+
+// onMark says column x of the row's text is on its ▸/▾ marker, where a tap folds it.
+func (r row) onMark(x int) bool { return r.kids && x >= 2*r.depth && x < 2*r.depth+2 }
 
 func (r row) line() string {
 	parts := []string{r.lead, r.title, r.suffix}
@@ -63,7 +81,7 @@ func (r row) line() string {
 			out = append(out, p)
 		}
 	}
-	return strings.Join(out, " ")
+	return r.pre + strings.Join(out, " ")
 }
 
 type panel struct {
@@ -92,7 +110,10 @@ type data struct {
 	ins         *ticket.Insights // computed on first use
 	recent      []ticket.Entry   // the newest log entries, sorted on first use: every redraw needs them
 	showClosed  bool
-	scopeFind   string // the scopes panel lists only scopes whose name contains it
+	scopeFind   string                      // the scopes panel lists only scopes whose name contains it
+	expanded    map[string]bool             // tickets whose children the board shows under them
+	kids        map[string][]*ticket.Ticket // children by parent, open first: built on first use
+	filter      string                      // the search the board is drawn for: what tree shows of the children
 }
 
 func statusMark(st ticket.Status) string {
@@ -250,8 +271,14 @@ func (d *data) panels(filter string) []panel {
 		if e.Rev > 0 {
 			stats += " " + sReview.Render(fmt.Sprintf("◎%d", e.Rev))
 		}
-		lead := fmt.Sprintf("%s %3d%% %s %s", progressBar(e.Pct(), 10), e.Pct(), stats, sBold.Render(e.T.ID))
-		epics.rows = append(epics.rows, row{id: e.T.ID, lead: lead, title: e.T.Title})
+		lead := func(bar int) string {
+			return fmt.Sprintf("%s %3d%% %s %s", progressBar(e.Pct(), bar), e.Pct(), stats, sBold.Render(e.T.ID))
+		}
+		title := e.T.Title
+		epics.rows = append(epics.rows, row{id: e.T.ID, lead: lead(10), title: title,
+			grow: func(w int) (string, string, string) { // a longer bar on a wider line, the same on every row
+				return lead(max(10, min(20, w/8))), title, ""
+			}})
 	}
 
 	activity := panel{key: "activity", short: "Activity", n: -1, title: "Activity", empty: "no log entries"}
@@ -291,7 +318,101 @@ func (d *data) panels(filter string) []panel {
 		}
 		ps = append(ps, w)
 	}
+	for i := range ps {
+		if !slices.Contains([]string{"activity", "warnings", "scopes", "more"}, ps[i].key) {
+			ps[i].rows = d.tree(ps[i].rows, f)
+		}
+	}
 	return ps
+}
+
+// children are the children of id in the view, open ones first by priority, closed last.
+func (d *data) children(id string) []*ticket.Ticket {
+	if d.kids == nil {
+		d.kids = map[string][]*ticket.Ticket{}
+		for _, t := range d.a.ByID {
+			if t.Parent != "" {
+				d.kids[t.Parent] = append(d.kids[t.Parent], t)
+			}
+		}
+		for _, ks := range d.kids {
+			sortChildren(ks)
+		}
+	}
+	return d.kids[id]
+}
+
+// visibleChildren are the children the board shows of id: those that match the search being
+// made, all without one. Children in other scopes are shown, marked with their scope, as in
+// a ticket.
+func (d *data) visibleChildren(id string) []*ticket.Ticket {
+	if d.filter == "" {
+		return d.children(id)
+	}
+	var ks []*ticket.Ticket
+	for _, k := range d.children(id) {
+		if match(k, d.filter) {
+			ks = append(ks, k)
+		}
+	}
+	return ks
+}
+
+// sortChildren puts open children first, by priority, and closed ones last.
+func sortChildren(ts []*ticket.Ticket) {
+	slices.SortFunc(ts, func(x, y *ticket.Ticket) int {
+		if (x.Status == ticket.Closed) != (y.Status == ticket.Closed) {
+			if x.Status == ticket.Closed {
+				return 1
+			}
+			return -1
+		}
+		return ticket.ByPriority(x, y) // then creation, then id: stable
+	})
+}
+
+// tree marks the rows whose ticket has children (▸, ▾ when expanded) and puts the children
+// of expanded ones under them, indented; they expand in turn. A panel without such rows is
+// left as it is.
+func (d *data) tree(rows []row, f string) []row {
+	d.filter = f
+	if !slices.ContainsFunc(rows, func(r row) bool { return r.id != "" && len(d.visibleChildren(r.id)) > 0 }) {
+		return rows
+	}
+	var out []row
+	var add func(r row, depth int, seen map[string]bool)
+	add = func(r row, depth int, seen map[string]bool) {
+		ks := d.visibleChildren(r.id)
+		mark := "  "
+		if r.id != "" && len(ks) > 0 {
+			r.kids, mark = true, sTitle.Render("▸ ")
+			if d.expanded[r.id] {
+				mark = sTitle.Render("▾ ")
+			}
+		}
+		r.pre, r.depth = strings.Repeat("  ", depth)+mark, depth
+		out = append(out, r)
+		if !r.kids || !d.expanded[r.id] || seen[r.id] {
+			return
+		}
+		seen[r.id] = true
+		for _, k := range ks {
+			if seen[k.ID] { // a parent cycle: not under itself again
+				continue
+			}
+			c := d.trow(k, "", d.tag(k))
+			c.under = r.id
+			if k.Status == ticket.Closed {
+				c.title = sDim.Render(k.Title)
+			}
+			add(c, depth+1, seen)
+		}
+		delete(seen, r.id)
+	}
+	for _, r := range rows {
+		add(r, 0, map[string]bool{})
+	}
+	return out
 }
 
 // closedPanel lists the tickets of the view closed most recently, newest first.
@@ -397,6 +518,9 @@ func (d *data) scopes() (panel, bool) {
 		p.rows = append(p.rows, r)
 	}
 	nameW := 0
+	// the widest marks, named and not, and rest of the rows: known once every row is made
+	wordsW, countsW, maxRest, maxCore := new(int), new(int), 0, 0
+	restW, coreW := &maxRest, &maxCore
 	for _, s := range stats {
 		nameW = max(nameW, lipgloss.Width(ticket.ScopeTitle(s.Name)))
 	}
@@ -411,10 +535,15 @@ func (d *data) scopes() (panel, bool) {
 			mark = sTitle.Render("▶ ")
 		}
 		title := sBold.Render(fmt.Sprintf("%-*s", nameW, ticket.ScopeTitle(name)))
-		lead := mark + title + " " + progressBar(s.Pct(), 6) + fmt.Sprintf("%4d%%", s.Pct())
+		lead := func(bar int) string {
+			return mark + title + " " + progressBar(s.Pct(), bar) + fmt.Sprintf("%4d%%", s.Pct())
+		}
 		// a space after each mark: fonts that draw it wider than its column would cover the digit
 		counts := fmt.Sprintf("%s %d %s %d %s %d %s %d", statusMark(ticket.Open), s.Counts[ticket.Open], statusMark(ticket.InProgress), s.Counts[ticket.InProgress],
 			statusMark(ticket.InReview), s.Counts[ticket.InReview], statusMark(ticket.Closed), s.Counts[ticket.Closed])
+		words := fmt.Sprintf("%s %d open · %s %d in progress · %s %d in review · %s %d closed", statusMark(ticket.Open), s.Counts[ticket.Open], statusMark(ticket.InProgress), s.Counts[ticket.InProgress],
+			statusMark(ticket.InReview), s.Counts[ticket.InReview], statusMark(ticket.Closed), s.Counts[ticket.Closed])
+		*wordsW, *countsW = max(*wordsW, lipgloss.Width(words)), max(*countsW, lipgloss.Width(counts))
 		var more []string
 		if s.Ready > 0 {
 			more = append(more, sTitle.Render(fmt.Sprintf("%d ready", s.Ready)))
@@ -428,7 +557,8 @@ func (d *data) scopes() (panel, bool) {
 		if s.WaitsOnUs > 0 {
 			more = append(more, sWarn.Render(fmt.Sprintf("waits on us %d", s.WaitsOnUs)))
 		}
-		if bs := d.bound[key]; len(bs) > 0 { // the unscoped tickets are bound as "-"; "" is no binding
+		maxCore = max(maxCore, lipgloss.Width(strings.Join(more, " · "))+2) // what the bar never takes the room of
+		if bs := d.bound[key]; len(bs) > 0 {                                // the unscoped tickets are bound as "-"; "" is no binding
 			b := "⎇ " + bs[0]
 			if len(bs) > 1 {
 				b += fmt.Sprintf(" +%d", len(bs)-1)
@@ -439,8 +569,24 @@ func (d *data) scopes() (panel, bool) {
 			more = append(more, sDim.Render(ticket.Age(d.now.Sub(s.Last))))
 		}
 		pick, bind := key, key // the unscoped tickets bind as "-", not as no scope
-		p.rows = append(p.rows, row{lead: lead, suffix: counts, title: strings.Join(more, sDim.Render(" · ")), metaFirst: true,
-			do: func(m *model) { m.pickScope(&pick) }, bind: &bind, scope: key})
+		rest := strings.Join(more, sDim.Render(" · "))
+		maxRest = max(maxRest, lipgloss.Width(rest))
+		if rest != "" {
+			rest = sDim.Render("· ") + rest // after the counts
+		}
+		p.rows = append(p.rows, row{lead: lead(6), suffix: counts, title: rest, metaFirst: true,
+			do: func(m *model) { m.pickScope(&pick) }, bind: &bind, scope: key,
+			grow: func(w int) (string, string, string) {
+				// the room the widest row leaves after the name, the counts and the rest goes to
+				// the marks' names and then to the bar, the same on every row so that they line up
+				// the rest counts in full for ready, blocked and the dependencies, the branches and
+				// the age up to 24 columns: a long branch name is cut rather than every bar kept short
+				base := 2 + nameW + 1 + 5 + 1 + 3 + max(*coreW, min(*restW, 24)) // mark, name, bar, %, spaces, rest
+				if bar := w - base - *wordsW; bar >= 12 {
+					return lead(min(40, bar)), rest, words
+				}
+				return lead(max(0, min(40, w-base-*countsW))), rest, counts // too narrow: no bar before the rest goes
+			}})
 	}
 	return p, true
 }
@@ -685,14 +831,14 @@ func box(p panel, w, h, sel, off int, focused bool) string {
 	lines := []string{trunc(sTitle.Render(p.title), inner)}
 	body := h - 3
 	if len(p.rows) == 0 {
-		lines = append(lines, sDim.Render(p.empty))
+		lines = append(lines, trunc(sDim.Render(p.empty), inner))
 	}
 	for i := off; i < len(p.rows) && len(lines) <= body; i++ {
-		text := p.rows[i].line()
+		text := p.rows[i].fitted(inner).line()
 		if i == sel {
 			text = sCursor.Render(trunc(ansi.Strip(text), inner))
 		}
-		if len(lines) == body && i < len(p.rows)-1 { // last visible line: say how much is hidden
+		if body > 1 && len(lines) == body && i < len(p.rows)-1 { // last visible line: say how much is hidden (with room for a row too)
 			text = sDim.Render(fmt.Sprintf("… +%d more", len(p.rows)-i))
 		}
 		lines = append(lines, trunc(text, inner))

@@ -5,7 +5,7 @@
 `gtix mon` is a live terminal dashboard you can leave open next to your agents: what is
 next, who works on what branch, what waits for review, the critical path, blocked work, epic
 progress and live activity, plus an Insights page of charts and a forecast. Mouse and touch
-work too; narrow screens and phones get tabs and cards. `gtix mon --once --width 120` prints a
+work too; narrow screens and phones get tabs. `gtix mon --once --width 120` prints a
 plain snapshot, `gtix mon --sync 1m` also pulls and pushes.
 
 ![gtix mon: a scoped board, a ticket with its handoff, another team's scope and the insights charts](demo.gif)
@@ -14,7 +14,9 @@ plain snapshot, `gtix mon --sync 1m` also pulls and pushes.
 
 ```
 tab / shift+tab, ← / → (h / l), [ / ]   panels (tabs)    1..9   jump to a panel
-j / k, ↑ / ↓                 one row              g / G           first / last
+j / k, ↑ / ↓                 one row; past the last (first) row, or in an empty panel, on to the
+                             next (previous) panel; they stop at the ends and at More
+g / G                        first / last row
 ctrl+d / ctrl+u (d / u)      half page            pgdn / pgup, f / b, space   page
 enter                        open                 esc ⌫ q         one step back / clear filter
 /                            search               s  sync   r  reload   v  layout   ?  help
@@ -24,6 +26,10 @@ esc ⌫ q twice on the board   quit: on every other screen they go back, step by
                              ticket, Insights, More panel, More menu, search); on the board the
                              first says "again to quit" (and warns about uncommitted changes),
                              any other key cancels it. ctrl+c quits at once
++ - *                        a row whose ticket has children (▸): show them under it (▾), hide
+                             them (on a child without open children: its parent's), every level
+                             of the panel; tap ▸/▾ too. While searching, only matching children
+                             are shown (those in other scopes tagged)
 i                            Insights page (charts and forecast), moved around with the same keys:
                              its boxes are the panels, their items the rows; esc ⌫ q or i back
 c                            recently closed tickets
@@ -49,19 +55,35 @@ left it. Only `e` hands the terminal over, to your editor, so git may ask there 
 command line.
 
 The keys follow lazygit, gh-dash, taskwarrior-tui and the Bubbles list/table/viewport. The
-wheel (a swipe on touch terminals) scrolls the content — 2 rows on the dashboard, 1 card on a
-phone, 3 lines in a ticket — and the selection keeps a margin of context from the edge
+wheel (a swipe on touch terminals) scrolls the content — 2 rows in a panel, 1 entry in the More
+menu, 3 lines in a ticket — and the selection keeps a margin of context from the edge
 (lazygit's scrollOffMargin).
 
 On a phone or any terminal under 110×30 the monitor switches to tabs: the primary panels
 **Now** (in progress), **Review** and **Next** are stacked, full width and each as tall as its
-tickets need, so all three stay in sight; the tab bar marks the focused one, and **More ▾**
-opens the others, one at a time at full height, rows as cards with the title wrapped. A
-screen too short for three panels shows the primary ones that way too. Tap a tab, a ticket
+tickets need, so all three stay in sight; the room they leave goes to the other panels with
+a tab (Epics, Blocked, …), stacked below in the bar's order, so a tall screen shows more of the
+board at once. The tab bar marks the focused one. A wider bar
+names the tabs in full and shows the other panels (Epics, Blocked, …) as tabs too while they
+fit, More always last. A panel with a tab is part of the board: drawn as a box like Now,
+Review and Next, `tab` / `→` reach it in the bar's order, and back on it asks to quit, as on
+Now. **More ▾** lists only the panels without a tab and opens them one at a time at full
+height, in the same box; back there returns to the menu. A screen too short for three panels
+shows the primary ones one at a time too. Rows use the width they get: on a wider screen the
+Scopes rows draw a longer bar and name the counts (`○ 6 open · ● 0 in progress …`), the Epics
+rows and a ticket's children a longer bar. Tap a tab, a ticket
 or a menu entry to open it, and swipe a panel to scroll it (`--invert-scroll` or
 `GTIX_INVERT_SCROLL=1` if your terminal sends the opposite direction). The footer labels are
 buttons. In a ticket, tap a parent, dependency, blocked ticket or child to open it, and `[◀ …]`
-to go back. `v` cycles the layout
+to go back. The keys are those of Insights: `j` / `k` (`↓` / `↑`) select the related tickets
+in turn (scrolling to them; past the first or last they scroll a line), `enter` opens the
+selected one, and back (`esc`) returns to the ticket you came from, still selected, so the
+tree is walked down and up. `tab` / `shift+tab` (`→` / `←`, `]` / `[`) move between the
+sections: the top, then Relations, Handoff, Acceptance criteria, Description, Log (those the
+ticket has); `1`..`9` jump to one (`1` the
+top, `2` the first section below it). A child's first
+line shows its parents up to the root (`↑ epic › feature`), and a tap there opens its parent;
+a related ticket that has children of its own shows how many of them are closed (`▸3/7`). `v` cycles the layout
 (auto, tabs, dashboard). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
 exactly one such screen.
 

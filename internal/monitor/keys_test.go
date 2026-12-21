@@ -242,7 +242,7 @@ func TestNewTicketWhileAnActionRuns(t *testing.T) {
 		t.Fatal("enter after the approve did not create the ticket")
 	}
 	m.Update(cmd())
-	if len(ran) != 2 || strings.Join(ran[1], "|") != "create|Keep me" {
+	if len(ran) != 2 || strings.Join(ran[1], "|") != "create|--|Keep me" {
 		t.Fatalf("ran %q", ran)
 	}
 }
