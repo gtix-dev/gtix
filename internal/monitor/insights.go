@@ -600,6 +600,29 @@ func (m *model) insReveal() {
 }
 
 func (m *model) insightsView() string {
+	f := m.settleInsights()
+	bs := m.screenButtons(m.tabbed(), "◀ board", lastNone)
+	hint := fmt.Sprintf("insights %d-%d/%d · %s · enter/tap: a ticket opens, a person, type or label filters",
+		f.off+1, f.end, len(f.lines), navHint("box", "item"))
+	if m.tabbed() {
+		hint = "tap: open · swipe: scroll" // as on the phone's board
+	}
+	foot := m.buttonBar(lipgloss.Height(f.head)+f.view, bs, m.tail(hint))
+	return f.head + "\n" + insightsBody(f) + "\n" + foot
+}
+
+// insightsFrame is the Insights screen as settled: the page and what of it is on screen.
+type insightsFrame struct {
+	head           string
+	lines          []string  // the whole page
+	targets        []itarget // its stops, on page lines
+	off, end, view int       // the page lines shown: off to end, in view lines
+	sel            int
+}
+
+// settleInsights fits the Insights state to the page as it is now (a reload or a resize
+// changes it): the offset, the selection, the stops on screen that taps find.
+func (m *model) settleInsights() insightsFrame {
 	head := m.d.header(m.w, m.sync.shown)
 	if m.tabbed() {
 		head = m.d.compactHeader(m.w, m.sync.shown)
@@ -617,25 +640,24 @@ func (m *model) insightsView() string {
 		m.ins.sel = slices.IndexFunc(targets, func(t itarget) bool { return t.line >= m.ins.off })
 	}
 	m.ins.targets = m.ins.targets[:0]
-	shown := slices.Clone(lines[m.ins.off:end])
-	for i, t := range targets { // to screen lines
+	for _, t := range targets { // to screen lines
 		if t.line >= m.ins.off && t.line < end {
-			if i == m.ins.sel { // inside the box border
-				shown[t.line-m.ins.off] = cursorRange(shown[t.line-m.ins.off], t.x0+1, t.x1-1)
-			}
 			t.line += headH - m.ins.off
 			m.ins.targets = append(m.ins.targets, t)
 		}
 	}
-	body := strings.Join(shown, "\n") + strings.Repeat("\n", view-(end-m.ins.off))
-	bs := m.screenButtons(m.tabbed(), "◀ board", lastNone)
-	hint := fmt.Sprintf("insights %d-%d/%d · %s · enter/tap: a ticket opens, a person, type or label filters",
-		m.ins.off+1, end, len(lines), navHint("box", "item"))
-	if m.tabbed() {
-		hint = "tap: open · swipe: scroll" // as on the phone's board
+	return insightsFrame{head: head, lines: lines, targets: targets, off: m.ins.off, end: end, view: view, sel: m.ins.sel}
+}
+
+// insightsBody draws the page lines on screen, the selected stop marked inside its box.
+func insightsBody(f insightsFrame) string {
+	shown := slices.Clone(f.lines[f.off:f.end])
+	if f.sel >= 0 && f.sel < len(f.targets) {
+		if t := f.targets[f.sel]; t.line >= f.off && t.line < f.end {
+			shown[t.line-f.off] = cursorRange(shown[t.line-f.off], t.x0+1, t.x1-1)
+		}
 	}
-	foot := m.buttonBar(headH+view, bs, m.tail(hint))
-	return head + "\n" + body + "\n" + foot
+	return strings.Join(shown, "\n") + strings.Repeat("\n", f.view-(f.end-f.off))
 }
 
 // insightsKey handles a key on the insights screen. Its boxes and their items take the keys
