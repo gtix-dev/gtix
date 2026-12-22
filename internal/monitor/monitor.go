@@ -277,10 +277,12 @@ func (m *model) screen() (panelList, []int) {
 	}
 	menu := panel{key: pMore, short: "More", n: -1, title: "More panels", empty: ""}
 	bar := m.tabLayout(ps)
-	for _, p := range ps {
-		if slices.Contains(bar.keys, p.key) { // it has a tab: not in the menu
+	for _, k := range secondaryTabs { // in the order of the tab bar and the digits
+		i := ps.index(k)
+		if i < 0 || slices.Contains(bar.keys, k) { // not shown, or it has a tab: not in the menu
 			continue
 		}
+		p := ps[i]
 		count := ""
 		if p.n >= 0 {
 			count = fmt.Sprintf("%d", p.n)
@@ -456,22 +458,11 @@ func drawBox(b boxFrame) string {
 // numbers notes the digit that focuses each panel of the screen, for its border.
 func (m *model) numbers(ps panelList) {
 	m.chrome.nums = map[panelID]int{}
-	for i, k := range digitPanels(ps) {
-		m.chrome.nums[k] = i + 1
-	}
-}
-
-// digitPanels are the panels the digits 1..9 focus, in order: the panels of ps in the
-// dashboard's reading order (narrowOrder), so that a panel has the same digit on every
-// screen and at every width. The More menu has none (m opens it).
-func digitPanels(ps panelList) []panelID {
-	var out []panelID
-	for _, k := range narrowOrder {
-		if ps.has(k) && len(out) < 9 {
-			out = append(out, k)
+	for i, k := range digitPanels {
+		if ps.has(k) {
+			m.chrome.nums[k] = i + 1
 		}
 	}
-	return out
 }
 
 // numbered writes the digit n into a box's top border, after its corner: ╭─(1)───╮. Zero, or

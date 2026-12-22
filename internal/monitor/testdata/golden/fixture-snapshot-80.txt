@@ -13,12 +13,8 @@ gtix plain store fixture                                                12:33:53
 │▶ P1 ○ a First step long title long title long title long title long title lo…│
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│Critical path (3)                                                             │
-│ 1. P1 ○ a First step long title long title long title long title long title …│
-│ 2. P2 ○ b Second step                                                        │
-│ 3. P2 ● c Third step                                                         │
-│most unblocking:                                                              │
-│… +2 more                                                                     │
+│Epics (1)                                                                     │
+│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                       │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │Blocked (2)                                                                   │
@@ -26,8 +22,12 @@ gtix plain store fixture                                                12:33:53
 │P2 ● c Third step ⟵ b                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
-│Epics (1)                                                                     │
-│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                       │
+│Critical path (3)                                                             │
+│ 1. P1 ○ a First step long title long title long title long title long title …│
+│ 2. P2 ○ b Second step                                                        │
+│ 3. P2 ● c Third step                                                         │
+│most unblocking:                                                              │
+│… +2 more                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                      │

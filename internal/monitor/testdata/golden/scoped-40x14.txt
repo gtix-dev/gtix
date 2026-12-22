@@ -47,7 +47,7 @@ gtix ◇f1 plain                     12:33
 gtix ◇f1 plain                     12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Blocked ▾]
-╭─(7)──────────────────────────────────╮
+╭─(5)──────────────────────────────────╮
 │Blocked (2)                           │
 │P2 ○ b Second step ⟵ a◇f2             │
 │P2 ● c Third step ⟵ b                 │
@@ -77,7 +77,7 @@ gtix ◇f1 plain                     12:33
 gtix ◇f1 plain                     12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics ▾]
-╭─(8)──────────────────────────────────╮
+╭─(4)──────────────────────────────────╮
 │Epics (1)                             │
 │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big ep…│
 │                                      │
@@ -107,7 +107,7 @@ gtix ◇f1 plain                     12:33
 gtix ◇f1 plain                     12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Scopes ▾]
-╭─(4)──────────────────────────────────╮
+╭─(7)──────────────────────────────────╮
 │Scopes (3) · enter view · b default f…│
 │↩ branch scope back to ◇f1, the scope…│
 │◇ All tickets 8 tickets, every scope  │
@@ -122,7 +122,7 @@ gtix ◇f1 plain                     12:33
 gtix ◇f1 plain                     12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Boundary ▾]
-╭─(5)──────────────────────────────────╮
+╭──────────────────────────────────────╮
 │Boundary (2) · other scopes           │
 │we wait on (1):                       │
 │P1 ○ a First step long title long tit…│
@@ -138,14 +138,14 @@ gtix ◇f1 plain                     12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [More ▾]
 More panels
-Blocked  2                              
-  tickets waiting on unresolved …       
+Epics  1                                
+  progress of open epics and parent …   
+Blocked  2
+  tickets waiting on unresolved …
 Critical  3
   longest dependency chain, and what …
-Epics  1
-  progress of open epics and parent …
-Activity
-  newest log entries from every clone
+Scopes  3
+  every feature: progress, switch the …
 … +4 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] ta…
 === insights 40x14

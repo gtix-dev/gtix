@@ -23,7 +23,7 @@ func monCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:     "mon",
 		Aliases: []string{"monitor", "watch"},
-		Short:   "Live dashboard: in progress, review, ready/next, critical path, blocked, epics, activity",
+		Short:   "Live dashboard: in progress, review, ready/next, epics, blocked, critical path, scopes, warnings, activity",
 		Args:    cobra.NoArgs,
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
@@ -89,7 +89,7 @@ func monCmd() *cobra.Command {
 	c.Flags().IntVar(&rows, "rows", 8, "snapshot rows per panel")
 	c.Flags().IntVar(&height, "height", 0, "with --once: render one interactive screen of this height (small sizes use tabs)")
 	c.Flags().StringVar(&focus, "focus", "",
-		"with --height: panel (active, review, ready, more, boundary, blocked, critical, epics, activity, warnings), insights, or a ticket id")
+		"with --height: panel (active, review, ready, epics, blocked, critical, scopes, boundary, warnings, activity, more), insights, or a ticket id")
 	return c
 }
 

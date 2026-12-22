@@ -91,12 +91,14 @@ a related ticket that has children of its own shows how many of them are closed 
 (auto, tabs, dashboard). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
 exactly one such screen.
 
-Every screen shows In progress (Now), In review and Ready (Next) first, in that order, so
-`1`, `2` and `3` jump to the same panels everywhere (a search's Found panel comes after them).
-The digits after them follow the dashboard's order on every screen and at every width, also
-where the tab bar orders the tabs otherwise: Found, Closed, Scopes, Boundary, Critical path,
-Blocked, Epics, Warnings, Activity, counting only the panels the screen has, up to 9; the
-More menu has none (`m` opens it). Each panel's frame, and
+Every screen shows In progress (Now), In review and Ready (Next) first, in that order, and the
+digits are the same on every screen and at every width: `1` Now, `2` Review, `3` Next, `4`
+Epics, `5` Blocked, `6` Critical path, `7` Scopes, `8` Warnings, `9` Activity; a digit whose
+panel the screen does not show does nothing. The tab bar, the More menu and the dashboard
+order the panels the same way (a search's Found panel and the Closed one come after Next,
+Boundary after Scopes; they and the More menu have no digit: a search goes to Found, `c` shows
+Closed, `m` opens More). The wide dashboard fills its two columns top down and left to right
+in that order, with Activity below them at full width. Each panel's frame, and
 each box on Insights, shows the digit that jumps to it, as in `╭─(1)───`.
 
 | Panel         | Shows |
@@ -104,13 +106,13 @@ each box on Insights, shows the digit that jumps to it, as in `╭─(1)──�
 | In progress   | assignee, branch, time since the last activity; idle longer than `--stale` (72h) is warned |
 | In review     | tickets waiting for a reviewer |
 | Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority (raised to that of the work waiting on it), work of an epic in progress, an earlier milestone label (`m1`, `x-m2`), how many tickets finishing it unblocks, then age; put-off work ("later" labels such as `deferred`, `optional`, `*-later`) and work whose parent is closed come last |
-| Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
-| Blocked       | each blocked ticket with the unresolved tickets it waits on |
 | Epics         | progress over all descendants of every open epic or parent ticket |
-| Activity      | the newest log entries across all tickets and clones |
-| Warnings      | missing references, dependency cycles, stale work, unreadable files |
-| Boundary      | in a scope: other scopes' tickets we wait on, and theirs waiting on ours |
+| Blocked       | each blocked ticket with the unresolved tickets it waits on |
+| Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
 | Scopes        | every scope with progress, counts, cross-scope dependencies and bound branches; switch or bind from here |
+| Boundary      | in a scope: other scopes' tickets we wait on, and theirs waiting on ours |
+| Warnings      | missing references, dependency cycles, stale work, unreadable files |
+| Activity      | the newest log entries across all tickets and clones |
 
 The header shows the scope: `◇ feature1 · 42 of 635 · A: all`, or a hint when the branch
 is not bound.

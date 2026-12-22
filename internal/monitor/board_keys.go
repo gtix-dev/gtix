@@ -291,8 +291,8 @@ func (m *model) boardKey(key string) tea.Cmd {
 			return nil
 		}
 		if d, ok := digit(key); ok {
-			if ks := digitPanels(ps); d-1 < len(ks) {
-				m.board.focus = ks[d-1]
+			if k := digitPanels[d-1]; ps.has(k) { // not on this screen: nothing
+				m.board.focus = k
 			}
 		}
 	}

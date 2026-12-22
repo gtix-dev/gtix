@@ -47,19 +47,25 @@ var panelSpecs = map[panelID]panelSpec{
 	pActivity: {hint: "newest log entries from every clone", flat: true},
 }
 
-// The orders of the panels, each its own list: they differ on purpose.
+// The orders of the panels: one order, the digits', on every screen; each layout takes it
+// in its own form.
 var (
 	// tabbedKeys are the panels the small board stacks and always gives a tab: the primary
 	// ones, Now, Review, Next (first on every screen: 1, 2, 3), then the search results
 	// while searching. The rest share "More".
 	tabbedKeys = []panelID{pActive, pReview, pReady, pFound}
 	// secondaryTabs are the panels after those in the small board's tab bar, as many as fit;
-	// the rest are in the More menu, in this order too.
-	secondaryTabs = []panelID{pClosed, pEpics, pBlocked, pCritical, pScopes, pBoundary, pActivity, pWarnings}
-	// The dashboard: two columns and Activity below when wide, one column when narrower.
-	wideCols    = [][]panelID{{pActive, pReview, pReady, pFound, pClosed}, {pScopes, pBoundary, pCritical, pBlocked, pEpics, pWarnings}}
+	// the rest are in the More menu, in this order too: the digits' order.
+	secondaryTabs = []panelID{pClosed, pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings, pActivity}
+	// The dashboard: two columns and Activity below when wide, filled top down and left to
+	// right in the digits' order; one column in that order when narrower.
+	wideCols    = [][]panelID{{pActive, pReview, pReady, pFound, pClosed}, {pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings}}
 	wideBottom  = []panelID{pActivity}
-	narrowOrder = []panelID{pActive, pReview, pReady, pFound, pClosed, pScopes, pBoundary, pCritical, pBlocked, pEpics, pWarnings, pActivity}
+	narrowOrder = []panelID{pActive, pReview, pReady, pFound, pClosed, pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings, pActivity}
+	// digitPanels are the panels the digits 1..9 focus: the same on every screen and at
+	// every width; a digit whose panel the screen does not show does nothing. Found, Closed,
+	// Boundary and the More menu have none.
+	digitPanels = [9]panelID{pActive, pReview, pReady, pEpics, pBlocked, pCritical, pScopes, pWarnings, pActivity}
 )
 
 // panelList is the panels of a screen, each key at most once.

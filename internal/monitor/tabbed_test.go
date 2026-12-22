@@ -157,7 +157,9 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	// there the panel's title names the search, and moving down keeps the selected row in sight
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 10}) // wide enough for the title, too short to stack
 	search(t, m, "step")
-	pressDigitOf(t, m, "found")
+	if m.board.focus != pFound { // a search goes to its results; Found has no digit
+		t.Fatalf("after a search: %q", m.board.focus)
+	}
 	if view = ansi.Strip(m.View()); !strings.Contains(view, `filter "step"`) {
 		t.Fatalf("the title does not name the search:\n%s", view)
 	}
@@ -464,11 +466,11 @@ func TestBackFromMoreAndFixedDigits(t *testing.T) {
 	if m.board.focus != pReview {
 		t.Fatalf("back from More after Blocked: %q", m.board.focus)
 	}
-	press("7", "m", "esc") // m on Activity (no tab): the tab left is still Review
+	press("9", "m", "esc") // m on Activity (no tab): the tab left is still Review
 	if m.board.focus != pReview {
 		t.Fatalf("back from More opened on Activity: %q", m.board.focus)
 	}
-	press("6", "right") // Epics, the last tab: → goes to More
+	press("4", "right") // Epics, the last tab: → goes to More
 	if m.board.focus != pMore {
 		t.Fatalf("right from Epics: %q", m.board.focus)
 	}
@@ -479,12 +481,18 @@ func TestBackFromMoreAndFixedDigits(t *testing.T) {
 	for _, w := range []int{200, 100, 60, 40} {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
 		m.View()
-		if m.chrome.nums[pMore] != 0 || m.chrome.nums[pCritical] != 4 && m.chrome.nums[pCritical] != 0 {
+		want := map[panelID]int{pActive: 1, pReview: 2, pReady: 3, pEpics: 4, pBlocked: 5, pCritical: 6, pScopes: 7, pWarnings: 8, pActivity: 9}
+		for k, n := range m.chrome.nums {
+			if want[k] != n {
+				t.Errorf("width %d: %s has %d, want %d (%v)", w, k, n, want[k], m.chrome.nums)
+			}
+		}
+		if m.chrome.nums[pEpics] != 4 || m.chrome.nums[pActivity] != 9 {
 			t.Errorf("width %d: digits %v", w, m.chrome.nums)
 		}
-		press("6")
+		press("4")
 		if m.board.focus != pEpics {
-			t.Errorf("width %d: 6 focused %q", w, m.board.focus)
+			t.Errorf("width %d: 4 focused %q", w, m.board.focus)
 		}
 	}
 }
@@ -494,7 +502,7 @@ func TestBackFromMoreAndFixedDigits(t *testing.T) {
 func TestBackFromMoreWhenTheTabIsGone(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 60, 20)
 	m.View()
-	for _, k := range []string{"6", "m"} { // Epics has a tab at 60 columns
+	for _, k := range []string{"4", "m"} { // Epics has a tab at 60 columns
 		m.Update(keyNamed(k))
 		m.View()
 	}
@@ -509,7 +517,7 @@ func TestBackFromMoreWhenTheTabIsGone(t *testing.T) {
 	}
 	m = loaded(t, fixture(t), Options{}, 60, 20) // narrowed while on Epics, then back twice
 	m.View()
-	for _, k := range []string{"2", "m", "esc", "6"} {
+	for _, k := range []string{"2", "m", "esc", "4"} {
 		m.Update(keyNamed(k))
 		m.View()
 	}
@@ -558,10 +566,10 @@ func TestBackFromMoreAfterTheDashboard(t *testing.T) {
 	for _, c := range []struct {
 		digit string
 		want  panelID
-	}{{"4", pReady}, {"2", pReview}} { // Critical has no tab at 60 columns, Review has
+	}{{"6", pReady}, {"2", pReview}} { // Critical has no tab at 60 columns, Review has
 		m := loaded(t, fixture(t), Options{}, 60, 20)
 		m.View()
-		for _, k := range []string{"6", "v", "v", c.digit, "v", "m", "esc"} { // tabs, dashboard, back to auto
+		for _, k := range []string{"4", "v", "v", c.digit, "v", "m", "esc"} { // tabs, dashboard, back to auto
 			m.Update(keyNamed(k))
 			m.View()
 		}

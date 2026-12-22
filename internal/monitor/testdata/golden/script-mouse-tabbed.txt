@@ -50,12 +50,12 @@ gtix plain store store                     12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [More ▾]
 More panels
-Blocked  2                                      
-  tickets waiting on unresolved dependencies    
+Epics  1                                        
+  progress of open epics and parent tickets     
+Blocked  2
+  tickets waiting on unresolved dependencies
 Critical  3
   longest dependency chain, and what unblocks …
-Epics  1
-  progress of open epics and parent tickets
 … +2 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### tap +N more (cmd=false settled=false)
@@ -70,8 +70,8 @@ gtix plain store store                     12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [More ▾]
 More panels
-Epics  1
-  progress of open epics and parent tickets
+Critical  3
+  longest dependency chain, and what unblocks …
 Activity                                        
   newest log entries from every clone           
 Insights
@@ -90,10 +90,10 @@ gtix plain store store                     12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [More ▾]
 More panels
-Critical  3
-  longest dependency chain, and what unblocks …
-Epics  1                                        
-  progress of open epics and parent tickets     
+Blocked  2
+  tickets waiting on unresolved dependencies
+Critical  3                                     
+  longest dependency chain, and what unblocks … 
 Activity
   newest log entries from every clone
 … +1 more · swipe or j/k
@@ -110,12 +110,12 @@ gtix plain store store                     12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [More ▾]
 More panels
-Blocked  2
-  tickets waiting on unresolved dependencies
-Critical  3                                     
-  longest dependency chain, and what unblocks … 
 Epics  1
   progress of open epics and parent tickets
+Blocked  2                                      
+  tickets waiting on unresolved dependencies    
+Critical  3
+  longest dependency chain, and what unblocks …
 … +2 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### wheel  down=true (cmd=false settled=false)
@@ -130,10 +130,10 @@ gtix plain store store                     12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [More ▾]
 More panels
-Critical  3
-  longest dependency chain, and what unblocks …
-Epics  1                                        
-  progress of open epics and parent tickets     
+Blocked  2
+  tickets waiting on unresolved dependencies
+Critical  3                                     
+  longest dependency chain, and what unblocks … 
 Activity
   newest log entries from every clone
 … +1 more · swipe or j/k

@@ -177,8 +177,8 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 func pressDigitOf(t *testing.T, m *model, k panelID) {
 	t.Helper()
 	ps, _ := m.screen()
-	i := slices.Index(digitPanels(ps), k)
-	if i < 0 {
+	i := slices.Index(digitPanels[:], k)
+	if i < 0 || !ps.has(k) {
 		t.Fatalf("panel %q has no digit on this screen", k)
 	}
 	m.Update(keyNamed(strconv.Itoa(i + 1)))

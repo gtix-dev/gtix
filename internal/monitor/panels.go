@@ -865,8 +865,7 @@ func makeLayout(ps panelList, width int) layout {
 		}
 		return out
 	}
-	// Now, Review and Next first, as on the small board: 1, 2 and 3 are the same on every
-	// screen, the search results too
+	// the digits' order, as on the small board: top down, then left to right
 	if width < wideMinW {
 		return layout{cols: [][]int{pick(narrowOrder...)}}
 	}

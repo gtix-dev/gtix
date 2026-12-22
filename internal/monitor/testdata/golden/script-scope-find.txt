@@ -2,39 +2,39 @@
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
+span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│P2 ● c Third step 3h                                                ││↩ branch scope back to ◇f1, the scope of this branch                │
-╰────────────────────────────────────────────────────────────────────╯│◇ All tickets 8 tickets, every scope                                │
-╭─(2)────────────────────────────────────────────────────────────────╮│▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
-│In review (1)                                                       ││… +2 more                                                           │
-│P0 ◎ r Awaiting review 3h                                           │╰────────────────────────────────────────────────────────────────────╯
-╰────────────────────────────────────────────────────────────────────╯╭─(5)────────────────────────────────────────────────────────────────╮
-╭─(3)────────────────────────────────────────────────────────────────╮│Boundary (2) · other scopes                                         │
-│Ready (0) · ▶ next                                                  ││we wait on (1):                                                     │
-│nothing ready                                                       ││P1 ○ a First step long title long title long title long title long …│
-╰────────────────────────────────────────────────────────────────────╯│… +2 more                                                           │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
-                                                                      │… +4 more                                                           │
+                                                                      │ 3. P2 ● c Third step                                               │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
+                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -50,39 +50,39 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
+span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│P2 ● c Third step 3h                                                ││↩ branch scope back to ◇f1, the scope of this branch                │
-╰────────────────────────────────────────────────────────────────────╯│◇ All tickets 8 tickets, every scope                                │
-╭─(2)────────────────────────────────────────────────────────────────╮│▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
-│In review (1)                                                       ││… +2 more                                                           │
-│P0 ◎ r Awaiting review 3h                                           │╰────────────────────────────────────────────────────────────────────╯
-╰────────────────────────────────────────────────────────────────────╯╭─(5)────────────────────────────────────────────────────────────────╮
-╭─(3)────────────────────────────────────────────────────────────────╮│Boundary (2) · other scopes                                         │
-│Ready (0) · ▶ next                                                  ││we wait on (1):                                                     │
-│nothing ready                                                       ││P1 ○ a First step long title long title long title long title long …│
-╰────────────────────────────────────────────────────────────────────╯│… +2 more                                                           │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
-                                                                      │… +4 more                                                           │
+                                                                      │ 3. P2 ● c Third step                                               │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
+                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -98,39 +98,39 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=true scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
+span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│P2 ● c Third step 3h                                                ││↩ branch scope back to ◇f1, the scope of this branch                │
-╰────────────────────────────────────────────────────────────────────╯│◇ All tickets 8 tickets, every scope                                │
-╭─(2)────────────────────────────────────────────────────────────────╮│▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
-│In review (1)                                                       ││… +2 more                                                           │
-│P0 ◎ r Awaiting review 3h                                           │╰────────────────────────────────────────────────────────────────────╯
-╰────────────────────────────────────────────────────────────────────╯╭─(5)────────────────────────────────────────────────────────────────╮
-╭─(3)────────────────────────────────────────────────────────────────╮│Boundary (2) · other scopes                                         │
-│Ready (0) · ▶ next                                                  ││we wait on (1):                                                     │
-│nothing ready                                                       ││P1 ○ a First step long title long title long title long title long …│
-╰────────────────────────────────────────────────────────────────────╯│… +2 more                                                           │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
-                                                                      │… +4 more                                                           │
+                                                                      │ 3. P2 ● c Third step                                               │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
+                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -153,32 +153,32 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (2 of 3) · /f · esc clear                                    │
-│P2 ● c Third step 3h                                                ││▶ f1   20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                         │
-╰────────────────────────────────────────────────────────────────────╯│  f2    0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · wa…│
-╭─(2)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭─(5)────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Boundary (2) · other scopes                                         │
-╰────────────────────────────────────────────────────────────────────╯│we wait on (1):                                                     │
-╭─(3)────────────────────────────────────────────────────────────────╮│P1 ○ a First step long title long title long title long title long …│
-│Ready (0) · ▶ next                                                  ││waiting on us (1):                                                  │
-│nothing ready                                                       ││P2 ○ x Needs our c ◇f2 ⟶ c                                          │
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
                                                                       │ 3. P2 ● c Third step                                               │
                                                                       │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (2 of 3) · /f · esc clear                                    │
+                                                                      │▶ f1   20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                         │
+                                                                      │  f2    0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · wa…│
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │waiting on us (1):                                                  │
+                                                                      │P2 ○ x Needs our c ◇f2 ⟶ c                                          │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -201,32 +201,32 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (2 of 3) · /f · esc clear                                    │
-│P2 ● c Third step 3h                                                ││▶ f1   20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                         │
-╰────────────────────────────────────────────────────────────────────╯│  f2    0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · wa…│
-╭─(2)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭─(5)────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Boundary (2) · other scopes                                         │
-╰────────────────────────────────────────────────────────────────────╯│we wait on (1):                                                     │
-╭─(3)────────────────────────────────────────────────────────────────╮│P1 ○ a First step long title long title long title long title long …│
-│Ready (0) · ▶ next                                                  ││waiting on us (1):                                                  │
-│nothing ready                                                       ││P2 ○ x Needs our c ◇f2 ⟶ c                                          │
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
                                                                       │ 3. P2 ● c Third step                                               │
                                                                       │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (2 of 3) · /f · esc clear                                    │
+                                                                      │▶ f1   20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                         │
+                                                                      │  f2    0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · wa…│
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │waiting on us (1):                                                  │
+                                                                      │P2 ○ x Needs our c ◇f2 ⟶ c                                          │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -249,32 +249,32 @@ note="" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (2 of 3) · /f · esc clear                                    │
-│P2 ● c Third step 3h                                                ││▶ f1   20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                         │
-╰────────────────────────────────────────────────────────────────────╯│  f2    0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · wa…│
-╭─(2)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭─(5)────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Boundary (2) · other scopes                                         │
-╰────────────────────────────────────────────────────────────────────╯│we wait on (1):                                                     │
-╭─(3)────────────────────────────────────────────────────────────────╮│P1 ○ a First step long title long title long title long title long …│
-│Ready (0) · ▶ next                                                  ││waiting on us (1):                                                  │
-│nothing ready                                                       ││P2 ○ x Needs our c ◇f2 ⟶ c                                          │
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
                                                                       │ 3. P2 ● c Third step                                               │
                                                                       │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (2 of 3) · /f · esc clear                                    │
+                                                                      │▶ f1   20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                         │
+                                                                      │  f2    0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · wa…│
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │waiting on us (1):                                                  │
+                                                                      │P2 ○ x Needs our c ◇f2 ⟶ c                                          │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -290,39 +290,39 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: scopes=3
 off: 
-span: active=1 activity=6 blocked=1 boundary=4 critical=2 epics=1 ready=1 review=1 scopes=3
+span: active=1 activity=6 blocked=1 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=true all=false closed=false
 note="now viewing ◇f2 · S to switch" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f2 · 2 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 0  ◎ in review 0  ✓ closed 0   ▶ ready 1  ⟵ blocked 1   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 0%                 
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (0)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│nobody is working                                                   ││↩ branch scope back to ◇f1, the scope of this branch                │
-╰────────────────────────────────────────────────────────────────────╯│◇ All tickets 8 tickets, every scope                                │
-╭─(2)────────────────────────────────────────────────────────────────╮│  f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · blocks us 1 · wait…│
-│In review (0)                                                       ││… +2 more                                                           │
-│nothing awaits review                                               │╰────────────────────────────────────────────────────────────────────╯
-╰────────────────────────────────────────────────────────────────────╯╭─(5)────────────────────────────────────────────────────────────────╮
-╭─(3)────────────────────────────────────────────────────────────────╮│Boundary (2) · other scopes                                         │
-│Ready (1) · ▶ next                                                  ││we wait on (1):                                                     │
-│▶ P1 ○ a First step long title long title long title long title lon…││P2 ● c Third step ◇f1 ⟵ x                                           │
-╰────────────────────────────────────────────────────────────────────╯│waiting on us (1):                                                  │
-                                                                      │P2 ○ b Second step ◇f1 ⟶ a                                          │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (4)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step ◇f1                                          │
-                                                                      │… +4 more                                                           │
+│In progress (0)                                                     ││Epics (0)                                                           │
+│nobody is working                                                   ││no open epics                                                       │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (0)                                                       ││Blocked (1)                                                         │
+│nothing awaits review                                               ││P2 ○ x Needs our c ⟵ c◇f1                                           │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(3)────────────────────────────────────────────────────────────────╮╭─(6)────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                  ││Critical path (4)                                                   │
+│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step ◇f1                                          │
+                                                                      │ 3. P2 ● c Third step ◇f1                                           │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (1)                                                         │
-                                                                      │P2 ○ x Needs our c ⟵ c◇f1                                           │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
+                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │  f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · blocks us 1 · wait…│
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (0)                                                           │
-                                                                      │no open epics                                                       │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P2 ● c Third step ◇f1 ⟵ x                                           │
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -338,39 +338,39 @@ gtix plain store store  ◇ f2 · 2 of 8 · viewing, branch ◇f1 · A: all     
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: scopes=3
 off: scopes=2
-span: active=1 activity=6 blocked=1 boundary=4 critical=2 epics=1 ready=1 review=1 scopes=3
+span: active=1 activity=6 blocked=1 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=3
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=true all=false closed=false
 note="now viewing ◇f2 · S to switch" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f2 · 2 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 0  ◎ in review 0  ✓ closed 0   ▶ ready 1  ⟵ blocked 1   ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 0%                 
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (0)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│nobody is working                                                   ││  f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · blocks us 1 · wait…│
-╰────────────────────────────────────────────────────────────────────╯│▶ f2            0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · 3h       │
-╭─(2)────────────────────────────────────────────────────────────────╮│  (unscoped)    0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h                   │
-│In review (0)                                                       ││                                                                    │
-│nothing awaits review                                               │╰────────────────────────────────────────────────────────────────────╯
-╰────────────────────────────────────────────────────────────────────╯╭─(5)────────────────────────────────────────────────────────────────╮
-╭─(3)────────────────────────────────────────────────────────────────╮│Boundary (2) · other scopes                                         │
-│Ready (1) · ▶ next                                                  ││we wait on (1):                                                     │
-│▶ P1 ○ a First step long title long title long title long title lon…││P2 ● c Third step ◇f1 ⟵ x                                           │
-╰────────────────────────────────────────────────────────────────────╯│waiting on us (1):                                                  │
-                                                                      │P2 ○ b Second step ◇f1 ⟶ a                                          │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (4)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step ◇f1                                          │
-                                                                      │… +4 more                                                           │
+│In progress (0)                                                     ││Epics (0)                                                           │
+│nobody is working                                                   ││no open epics                                                       │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (0)                                                       ││Blocked (1)                                                         │
+│nothing awaits review                                               ││P2 ○ x Needs our c ⟵ c◇f1                                           │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(3)────────────────────────────────────────────────────────────────╮╭─(6)────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                  ││Critical path (4)                                                   │
+│▶ P1 ○ a First step long title long title long title long title lon…││ 1. P1 ○ a First step long title long title long title long title l…│
+╰────────────────────────────────────────────────────────────────────╯│ 2. P2 ○ b Second step ◇f1                                          │
+                                                                      │ 3. P2 ● c Third step ◇f1                                           │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (1)                                                         │
-                                                                      │P2 ○ x Needs our c ⟵ c◇f1                                           │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │  f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · blocks us 1 · wait…│
+                                                                      │▶ f2            0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · 3h       │
+                                                                      │  (unscoped)    0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h                   │
+                                                                      │                                                                    │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (0)                                                           │
-                                                                      │no open epics                                                       │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P2 ● c Third step ◇f1 ⟵ x                                           │
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -386,39 +386,39 @@ gtix plain store store  ◇ f2 · 2 of 8 · viewing, branch ◇f1 · A: all     
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: scopes=2
 off: scopes=2
-span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
+span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="◇f2 is now the default on ⎇main (gtix scope)" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│P2 ● c Third step 3h                                                ││▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
-╰────────────────────────────────────────────────────────────────────╯│  f2            0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks u…│
-╭─(2)────────────────────────────────────────────────────────────────╮│  (unscoped)    0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h                   │
-│In review (1)                                                       ││                                                                    │
-│P0 ◎ r Awaiting review 3h                                           │╰────────────────────────────────────────────────────────────────────╯
-╰────────────────────────────────────────────────────────────────────╯╭─(5)────────────────────────────────────────────────────────────────╮
-╭─(3)────────────────────────────────────────────────────────────────╮│Boundary (2) · other scopes                                         │
-│Ready (0) · ▶ next                                                  ││we wait on (1):                                                     │
-│nothing ready                                                       ││P1 ○ a First step long title long title long title long title long …│
-╰────────────────────────────────────────────────────────────────────╯│… +2 more                                                           │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
-                                                                      │… +4 more                                                           │
+                                                                      │ 3. P2 ● c Third step                                               │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
+                                                                      │  f2            0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks u…│
+                                                                      │  (unscoped)    0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h                   │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -441,34 +441,34 @@ note="◇f2 is now the default on ⎇main (gtix scope)" acting="" err=<nil> acts
 gtix plain store store  ◇ all scopes · A: back to f1                                                                                12:33:53
 ○ open 5  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 2  ⟵ blocked 3   ████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 12%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│P2 ● c Third step 3h                                                ││↩ branch scope back to ◇f1, the scope of this branch                │
-╰────────────────────────────────────────────────────────────────────╯│◇ Scope f1 back from all tickets                                    │
-╭─(2)────────────────────────────────────────────────────────────────╮│  f1         █░░░░░░  20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h          │
-│In review (1)                                                       ││  f2         ░░░░░░░   0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · ⎇…│
-│P0 ◎ r Awaiting review 3h                                           ││  (unscoped) ░░░░░░░   0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h            │
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-╭─(3)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
-│Ready (2) · ▶ next                                                  ││Critical path (4)                                                   │
-│▶ P0 ○ chore Unscoped chore                                         ││ 1. P1 ○ a First step long title long title long title long title l…│
-│  P1 ○ a First step long title long title long title long title lon…││ 2. P2 ○ b Second step                                              │
-╰────────────────────────────────────────────────────────────────────╯│ 3. P2 ● c Third step                                               │
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (3)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a                                              │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮│P2 ○ x Needs our c ⟵ c                                              │
+│Ready (2) · ▶ next                                                  │╰────────────────────────────────────────────────────────────────────╯
+│▶ P0 ○ chore Unscoped chore                                         │╭─(6)────────────────────────────────────────────────────────────────╮
+│  P1 ○ a First step long title long title long title long title lon…││Critical path (4)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
+                                                                      │ 2. P2 ○ b Second step                                              │
+                                                                      │ 3. P2 ● c Third step                                               │
                                                                       │ 4. P2 ○ x Needs our c                                              │
                                                                       │most unblocking:                                                    │
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (3)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a                                              │
-                                                                      │P2 ● c Third step ⟵ b                                               │
-                                                                      │P2 ○ x Needs our c ⟵ c                                              │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
+                                                                      │◇ Scope f1 back from all tickets                                    │
+                                                                      │  f1         █░░░░░░  20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h          │
+                                                                      │  f2         ░░░░░░░   0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · ⎇…│
+                                                                      │  (unscoped) ░░░░░░░   0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h            │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-╭─(8)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
 │                                                                                                                                          │
@@ -482,39 +482,39 @@ gtix plain store store  ◇ all scopes · A: back to f1                         
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: scopes=2
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=2 epics=1 ready=1 review=1 scopes=3
+span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
 note="◇f2 is now the default on ⎇main (gtix scope)" acting="" err=<nil> acts=[]
 gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Scopes (3) · enter view · b default for ⎇main · / find              │
-│P2 ● c Third step 3h                                                ││↩ branch scope back to ◇f1, the scope of this branch                │
-╰────────────────────────────────────────────────────────────────────╯│◇ All tickets 8 tickets, every scope                                │
-╭─(2)────────────────────────────────────────────────────────────────╮│▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
-│In review (1)                                                       ││… +2 more                                                           │
-│P0 ◎ r Awaiting review 3h                                           │╰────────────────────────────────────────────────────────────────────╯
-╰────────────────────────────────────────────────────────────────────╯╭─(5)────────────────────────────────────────────────────────────────╮
-╭─(3)────────────────────────────────────────────────────────────────╮│Boundary (2) · other scopes                                         │
-│Ready (0) · ▶ next                                                  ││we wait on (1):                                                     │
-│nothing ready                                                       ││P1 ○ a First step long title long title long title long title long …│
-╰────────────────────────────────────────────────────────────────────╯│… +2 more                                                           │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(6)────────────────────────────────────────────────────────────────╮
-                                                                      │Critical path (3)                                                   │
-                                                                      │ 1. P1 ○ a First step long title long title long title long title l…│
+│In progress (1)                                                     ││Epics (1)                                                           │
+│P2 ● c Third step 3h                                                ││▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
+╭─(2)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
+│In review (1)                                                       ││Blocked (2)                                                         │
+│P0 ◎ r Awaiting review 3h                                           ││P2 ○ b Second step ⟵ a◇f2                                           │
+╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
+╭─(3)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
+│Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
+│nothing ready                                                       ││Critical path (3)                                                   │
+╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
                                                                       │ 2. P2 ○ b Second step                                              │
-                                                                      │… +4 more                                                           │
+                                                                      │ 3. P2 ● c Third step                                               │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Blocked (2)                                                         │
-                                                                      │P2 ○ b Second step ⟵ a◇f2                                           │
-                                                                      │P2 ● c Third step ⟵ b                                               │
+                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
+                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
+                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
-                                                                      ╭─(8)────────────────────────────────────────────────────────────────╮
-                                                                      │Epics (1)                                                           │
-                                                                      │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Boundary (2) · other scopes                                         │
+                                                                      │we wait on (1):                                                     │
+                                                                      │P1 ○ a First step long title long title long title long title long …│
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │

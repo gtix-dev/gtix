@@ -37,7 +37,7 @@ func TestTouchSelectsOpensAndUsesButtons(t *testing.T) {
 
 	x, y := at(t, m.View(), "Second step")
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
-	if m.board.focus != "critical" { // first "Second step" on screen is in the critical path
+	if m.board.focus != "blocked" { // first "Second step" on screen is in Blocked
 		t.Fatalf("wheel must focus the panel under the pointer, focus=%q", m.board.focus)
 	}
 

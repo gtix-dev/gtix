@@ -14,7 +14,7 @@ gtix plain store fixture                               12:33
 │Ready (1) · ▶ next                                        │
 │▶ P1 ○ a First step long title long title long title long…│
 ╰──────────────────────────────────────────────────────────╯
-╭─(4)──────────────────────────────────────────────────────╮
+╭──────────────────────────────────────────────────────────╮
 │Recently closed (1) · c hides · O reopens                 │
 │P2 ✓ z Done                                               │
 ╰──────────────────────────────────────────────────────────╯
@@ -35,7 +35,7 @@ gtix plain store fixture                               12:33
 │Ready (1) · ▶ next                                        │
 │▶ P1 ○ a First step long title long title long title long…│
 ╰──────────────────────────────────────────────────────────╯
-╭─(4)──────────────────────────────────────────────────────╮
+╭──────────────────────────────────────────────────────────╮
 │Recently closed (1) · c hides · O reopens                 │
 │P2 ✓ z Done                                               │
 ╰──────────────────────────────────────────────────────────╯
@@ -56,7 +56,7 @@ gtix plain store fixture                               12:33
 │Ready (1) · ▶ next                                        │
 │▶ P1 ○ a First step long title long title long title long…│
 ╰──────────────────────────────────────────────────────────╯
-╭─(4)──────────────────────────────────────────────────────╮
+╭──────────────────────────────────────────────────────────╮
 │Recently closed (1) · c hides · O reopens                 │
 │P2 ✓ z Done                                               │
 ╰──────────────────────────────────────────────────────────╯
@@ -65,7 +65,7 @@ gtix plain store fixture                               12:33
 gtix plain store fixture                               12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Closed 1] [Blocked ▾]
-╭─(6)──────────────────────────────────────────────────────╮
+╭─(5)──────────────────────────────────────────────────────╮
 │Blocked (2)                                               │
 │P2 ○ b Second step ⟵ a                                    │
 │P2 ● c Third step ⟵ b                                     │
@@ -86,7 +86,7 @@ gtix plain store fixture                               12:33
 gtix plain store fixture                               12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Closed 1] [Critical ▾]
-╭─(5)──────────────────────────────────────────────────────╮
+╭─(6)──────────────────────────────────────────────────────╮
 │Critical path (3)                                         │
 │ 1. P1 ○ a First step long title long title long title lo…│
 │ 2. P2 ○ b Second step                                    │
@@ -107,7 +107,7 @@ gtix plain store fixture                               12:33
 gtix plain store fixture                               12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Closed 1] [Epics ▾]
-╭─(7)──────────────────────────────────────────────────────╮
+╭─(4)──────────────────────────────────────────────────────╮
 │Epics (1)                                                 │
 │▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                   │
 │                                                          │
@@ -128,7 +128,7 @@ gtix plain store fixture                               12:33
 gtix plain store fixture                               12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Closed 1] [Activity ▾]
-╭─(8)──────────────────────────────────────────────────────╮
+╭─(9)──────────────────────────────────────────────────────╮
 │Activity                                                  │
 │  3h c @agent-1 progress halfway                          │
 │                                                          │
@@ -161,7 +161,7 @@ gtix plain store fixture                               12:33
 │Ready (1) · ▶ next                                        │
 │▶ P1 ○ a First step long title long title long title long…│
 ╰──────────────────────────────────────────────────────────╯
-╭─(4)──────────────────────────────────────────────────────╮
+╭──────────────────────────────────────────────────────────╮
 │Recently closed (1) · c hides · O reopens                 │
 │P2 ✓ z Done                                               │
 ╰──────────────────────────────────────────────────────────╯
@@ -171,12 +171,12 @@ gtix plain store fixture                               12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
 [Now 1] [Review 1] [Next 1] [Closed 1] [More ▾]
 More panels
-Blocked  2                                                  
-  tickets waiting on unresolved dependencies                
+Epics  1                                                    
+  progress of open epics and parent tickets                 
+Blocked  2
+  tickets waiting on unresolved dependencies
 Critical  3
   longest dependency chain, and what unblocks most
-Epics  1
-  progress of open epics and parent tickets
 Activity
   newest log entries from every clone
 Insights
