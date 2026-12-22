@@ -37,7 +37,7 @@ var panelSpecs = map[panelID]panelSpec{
 	pReview:   {long: "In review"},
 	pReady:    {long: "Ready · next"},
 	pFound:    {},
-	pClosed:   {hint: "recently closed tickets, newest first (c hides)"},
+	pClosed:   {hint: "recently closed tickets, newest first"},
 	pScopes:   {hint: "every feature: progress, switch the view, the branch's default", flat: true},
 	pBoundary: {hint: "dependencies between this scope and others"},
 	pCritical: {hint: "longest dependency chain, and what unblocks most"},
@@ -56,12 +56,12 @@ var (
 	tabbedKeys = []panelID{pActive, pReview, pReady, pFound}
 	// secondaryTabs are the panels after those in the small board's tab bar, as many as fit;
 	// the rest are in the More menu, in this order too: the digits' order.
-	secondaryTabs = []panelID{pClosed, pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings, pActivity}
+	secondaryTabs = []panelID{pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings, pActivity, pClosed}
 	// The dashboard: two columns and Activity below when wide, filled top down and left to
 	// right in the digits' order; one column in that order when narrower.
-	wideCols    = [][]panelID{{pActive, pReview, pReady, pFound, pClosed}, {pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings}}
+	wideCols    = [][]panelID{{pActive, pReview, pReady, pFound}, {pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings, pClosed}}
 	wideBottom  = []panelID{pActivity}
-	narrowOrder = []panelID{pActive, pReview, pReady, pFound, pClosed, pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings, pActivity}
+	narrowOrder = []panelID{pActive, pReview, pReady, pFound, pEpics, pBlocked, pCritical, pScopes, pBoundary, pWarnings, pClosed, pActivity}
 	// digitPanels are the panels the digits 1..9 focus: the same on every screen and at
 	// every width; a digit whose panel the screen does not show does nothing. Found, Closed,
 	// Boundary and the More menu have none.

@@ -235,16 +235,6 @@ func (m *model) boardKey(key string) tea.Cmd {
 	switch key {
 	case "i":
 		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
-	case "A":
-		m.toggleAll()
-	case "c":
-		m.prefs.closed = !m.prefs.closed
-		m.reload()
-		if m.prefs.closed {
-			m.board.focus = pClosed
-		} else if m.board.focus == pClosed {
-			m.board.focus = pActive
-		}
 	case "S":
 		m.board.focus = pScopes
 	case "+":
@@ -265,8 +255,12 @@ func (m *model) boardKey(key string) tea.Cmd {
 		if m.tabbed() {
 			m.board.focus = pMore
 		}
-	case "v":
-		m.board.layout = (m.board.layout + 1) % 3
+	case "v": // the other layout, whichever the screen chose at first
+		if m.tabbed() {
+			m.board.layout = 2
+		} else {
+			m.board.layout = 1
+		}
 	case "r":
 		m.reload()
 	case "s":

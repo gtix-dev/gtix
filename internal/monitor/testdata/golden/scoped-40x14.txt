@@ -103,17 +103,32 @@ gtix ◇f1 plain                     12:33
 │                                      │
 ╰──────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] ta…
+=== closed 40x14
+gtix ◇f1 plain                     12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Closed ▾]
+╭──────────────────────────────────────╮
+│Recently closed (1) · O - reopen      │
+│P2 ✓ z Done                           │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] ta…
 === scopes 40x14
 gtix ◇f1 plain                     12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ██░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Scopes ▾]
 ╭─(7)──────────────────────────────────╮
-│Scopes (3) · enter view · b default f…│
-│↩ branch scope back to ◇f1, the scope…│
-│◇ All tickets 8 tickets, every scope  │
+│Scopes (3) · enter - view · b - set d…│
+│  All tickets 8 tickets, every scope  │
 │▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · …│
 │  f2            0% ○ 2 ● 0 ◎ 0 ✓ 0 · …│
 │  (unscoped)    0% ○ 1 ● 0 ◎ 0 ✓ 0 · …│
+│                                      │
 │                                      │
 │                                      │
 ╰──────────────────────────────────────╯

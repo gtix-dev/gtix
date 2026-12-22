@@ -145,6 +145,27 @@ gtix plain store fixture                               12:33
 │                                                          │
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
+=== closed 60x20
+gtix plain store fixture                               12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Epics 1] [Closed ▾]
+╭──────────────────────────────────────────────────────────╮
+│Recently closed (1) · O - reopen                          │
+│P2 ✓ z Done                                               │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+╰──────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === more 60x20
 gtix plain store fixture                               12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -156,10 +177,10 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 

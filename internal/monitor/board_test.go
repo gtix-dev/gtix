@@ -207,7 +207,7 @@ func TestSearchFindsTicketsInEveryPanel(t *testing.T) {
 }
 
 // The keys no other test presses: ctrl+c, editing the search, Insights' scope, sync and
-// reload, c twice, the layout and a panel number on the board.
+// reload, c doing nothing, v switching the layout every press and a panel number on the board.
 func TestRemainingKeys(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
@@ -235,8 +235,8 @@ func TestRemainingKeys(t *testing.T) {
 	}
 
 	key("i")
-	key("A")
-	if !m.o.All || !m.ins.on {
+	key("A") // no key: the view is chosen in the Scopes panel only
+	if m.o.All || !m.ins.on {
 		t.Fatalf("A on Insights: all %v insights %v", m.o.All, m.ins.on)
 	}
 	key("s") // this store has no git: nothing to sync, Insights stays
@@ -247,18 +247,18 @@ func TestRemainingKeys(t *testing.T) {
 	key("i")
 	key("A")
 
-	key("c")
-	if m.board.focus != "closed" {
+	focus := m.board.focus
+	key("c") // no key: Closed is a panel like the others
+	if m.board.focus != focus {
 		t.Fatalf("c: focus %q", m.board.focus)
 	}
-	key("c")
-	if m.board.focus != "active" { // the first panel
-		t.Fatalf("c twice: focus %q", m.board.focus)
-	}
 	before := m.board.layout
-	key("v")
-	if m.board.layout == before {
-		t.Fatal("v did not change the layout")
+	for i := range 4 { // every v switches what is shown: tabs, dashboard, tabs, ...
+		tabbed := m.tabbed()
+		key("v")
+		if m.tabbed() == tabbed {
+			t.Fatalf("v number %d did not switch the layout (tabbed %v)", i+1, tabbed)
+		}
 	}
 	m.board.layout = before
 	key("r")

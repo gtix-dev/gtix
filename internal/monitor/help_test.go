@@ -28,9 +28,9 @@ func TestHelpIsTheCurrentScreens(t *testing.T) {
 	for _, c := range []struct {
 		open, title, has, lacks string
 	}{
-		{"", "board", "S  scopes", "a person,"},
-		{"i", "Insights", "a person,", "S  scopes"},
-		{"enter", "ticket", "This ticket", "S  scopes"},
+		{"", "board", "7  Scopes (also S)", "a person,"},
+		{"i", "Insights", "a person,", "7  Scopes"},
+		{"enter", "ticket", "This ticket", "7  Scopes"},
 	} {
 		switch c.open {
 		case "enter":

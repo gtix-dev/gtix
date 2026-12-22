@@ -198,6 +198,9 @@ func ScopeStats(a *Analysis, last map[string]time.Time, current string) []ScopeS
 	return out
 }
 
+// CompareScopes orders scope names as ScopeStats does: by name, the unscoped ("") last.
+func CompareScopes(x, y string) int { return compareScopes(x, y) }
+
 // compareScopes orders scope names: by name, the unscoped ("") last.
 func compareScopes(x, y string) int {
 	if (x == "") != (y == "") {

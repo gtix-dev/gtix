@@ -4,7 +4,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -32,7 +32,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -60,7 +60,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -88,7 +88,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -114,9 +114,9 @@ gtix plain store store                                 12:33
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 epics=1 more=4 ready=1 review=1
+span: active=1 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -128,10 +128,10 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 
@@ -142,9 +142,9 @@ Insights
 focus="blocked" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -170,9 +170,9 @@ gtix plain store store                                 12:33
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -184,10 +184,10 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 
@@ -198,9 +198,9 @@ Insights
 focus="blocked" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -226,9 +226,9 @@ gtix plain store store                                 12:33
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -240,10 +240,10 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 
@@ -254,9 +254,9 @@ Insights
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: more=1
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -268,10 +268,10 @@ Critical  3
   longest dependency chain, and what unblocks most          
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 
@@ -282,9 +282,9 @@ Insights
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: more=2
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -296,6 +296,8 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity                                                    
   newest log entries from every clone                       
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
 
@@ -303,16 +305,14 @@ Insights
 
 
 
-
-
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 ### key j (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: more=3
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -324,10 +324,10 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity
   newest log entries from every clone
-Insights                                                    
-  burn-down, throughput, forecast, flow, cycle time         
-
-
+Closed  1                                                   
+  recently closed tickets, newest first                     
+Insights
+  burn-down, throughput, forecast, flow, cycle time
 
 
 
@@ -336,11 +336,11 @@ Insights
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 ### key j (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: more=3
+sel: more=4
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -352,10 +352,38 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights                                                    
   burn-down, throughput, forecast, flow, cycle time         
 
 
+
+
+
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
+### key k (cmd=false settled=false)
+focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: more=3
+off: 
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                 12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
+More panels
+Blocked  2
+  tickets waiting on unresolved dependencies
+Critical  3
+  longest dependency chain, and what unblocks most
+Activity
+  newest log entries from every clone
+Closed  1                                                   
+  recently closed tickets, newest first                     
+Insights
+  burn-down, throughput, forecast, flow, cycle time
 
 
 
@@ -366,9 +394,9 @@ Insights
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: more=2
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -380,10 +408,10 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity                                                    
   newest log entries from every clone                       
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 
@@ -394,9 +422,9 @@ Insights
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: more=1
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -408,10 +436,10 @@ Critical  3
   longest dependency chain, and what unblocks most          
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 
@@ -422,9 +450,9 @@ Insights
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -436,38 +464,10 @@ Critical  3
   longest dependency chain, and what unblocks most
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
-
-
-
-
-
-[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
-### key k (cmd=false settled=false)
-focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: 
-off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
-detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
-note="" acting="" err=<nil> acts=[]
-gtix plain store store                                 12:33
-○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
-[Now 1] [Review 1] [Next 1] [Epics 1] [More ▾]
-More panels
-Blocked  2                                                  
-  tickets waiting on unresolved dependencies                
-Critical  3
-  longest dependency chain, and what unblocks most
-Activity
-  newest log entries from every clone
-Insights
-  burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 
@@ -478,9 +478,9 @@ Insights
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -506,9 +506,9 @@ gtix plain store store                                 12:33
 focus="review" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -534,9 +534,9 @@ gtix plain store store                                 12:33
 focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -562,9 +562,9 @@ gtix plain store store                                 12:33
 focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -590,9 +590,9 @@ gtix plain store store                                 12:33
 focus="blocked" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -618,9 +618,9 @@ gtix plain store store                                 12:33
 focus="critical" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 critical=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 critical=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -646,9 +646,9 @@ gtix plain store store                                 12:33
 focus="critical" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 critical=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 critical=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -674,9 +674,9 @@ gtix plain store store                                 12:33
 focus="critical" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 blocked=13 critical=13 epics=1 more=4 ready=1 review=1
+span: active=1 blocked=13 critical=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -702,9 +702,9 @@ gtix plain store store                                 12:33
 focus="activity" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=13 blocked=13 critical=13 epics=1 more=4 ready=1 review=1
+span: active=1 activity=13 blocked=13 critical=13 epics=1 more=5 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%

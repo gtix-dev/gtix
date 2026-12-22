@@ -43,9 +43,10 @@ gtix next                           # "branch rr.master.feature1-parser joins sc
   lazygit lists branches: progress, ○●◎✓ counts, how many tickets are ready and blocked, how many of
   its tickets block us or wait on us, and the local branches bound to it. `enter` (or a tap)
   views a scope for this session without touching any binding — the header then says
-  `viewing, branch ◇feature1` and `↩ branch scope` goes back; `b` binds the checked-out branch
-  to the selected scope. `◇ All tickets` and `(unscoped)` are there too, the latter to sort
-  unscoped tickets into scopes.
+  `viewing, branch ◇feature1`; `b` binds the checked-out branch to the selected scope. The list
+  starts with `All tickets` (every scope) and ends with `(unscoped)`, to sort unscoped tickets
+  into scopes; `▶` marks what the board shows, and the panel opens on it. Choosing what the
+  board shows happens here only.
 
 The monitor's Scopes and Boundary panels are described in [monitor.md](monitor.md); every
 command's `--scope` and `-A/--all` flags in [commands.md](commands.md).

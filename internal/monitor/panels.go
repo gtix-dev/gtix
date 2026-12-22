@@ -106,9 +106,6 @@ type data struct {
 	ins         *ticket.Insights            // computed on first use
 	recent      []ticket.Entry              // the newest log entries, sorted on first use: every redraw needs them
 	kids        map[string][]*ticket.Ticket // children by parent, open first: built on first use
-	// closed is prefs.closed when this was loaded: c shows the Closed panel once a reload
-	// with it succeeds, not over data that failed to reload
-	closed bool
 }
 
 func statusMark(st ticket.Status) string {
@@ -170,8 +167,7 @@ func (d *data) ref(t *ticket.Ticket) string {
 // the id, title, labels, assignee, branch or type.
 func match(t *ticket.Ticket, f string) bool { return f == "" || ticket.Match(t, f) }
 
-// panels are the board's panels for the search filter and the session's choices p (but for
-// the Closed panel: d.closed).
+// panels are the board's panels for the search filter and the session's choices p.
 func (d *data) panels(filter string, p prefs) panelList {
 	f := strings.ToLower(filter)
 	a := d.a
@@ -288,10 +284,7 @@ func (d *data) panels(filter string, p prefs) panelList {
 		}
 	}
 
-	ps := []panel{active, review, ready, blocked, crit, epics, activity}
-	if d.closed {
-		ps = append(ps, d.closedPanel(f))
-	}
+	ps := []panel{active, review, ready, blocked, crit, epics, activity, d.closedPanel(f)}
 	if f != "" {
 		ps = append([]panel{d.found(f)}, ps...)
 	}
@@ -413,7 +406,7 @@ func (d *data) closedPanel(f string) panel {
 		}
 	}
 	slices.SortFunc(ts, ticket.ByNewestClosed)
-	p := panel{key: pClosed, short: "Closed", n: len(ts), title: fmt.Sprintf("Recently closed (%d) · c hides · O reopens", len(ts)), empty: "nothing closed"}
+	p := panel{key: pClosed, short: "Closed", n: len(ts), title: fmt.Sprintf("Recently closed (%d) · O - reopen", len(ts)), empty: "nothing closed"}
 	for _, t := range ts[:min(len(ts), 100)] {
 		when := ""
 		if !t.ClosedAt.IsZero() {
@@ -444,7 +437,7 @@ func (d *data) found(f string) panel {
 		blocked[b.T.ID] = true
 	}
 	p := panel{key: pFound, short: "Found", n: len(hits), empty: "no ticket matches",
-		title: fmt.Sprintf("Found (%d) · every status and scope · esc clears", len(hits))}
+		title: fmt.Sprintf("Found (%d) · every status and scope · esc - clear", len(hits))}
 	for _, t := range hits {
 		where := sDim.Render(t.Status.Label())
 		switch {
@@ -470,6 +463,21 @@ func (d *data) scopes(find string) (panel, bool) {
 		cur = v.Scope
 	}
 	stats := ticket.ScopeStats(d.full, d.last, cur)
+	// the scope in view and the branch's have a row even with no ticket (yet, or any more):
+	// the ▶ and the cursor stand on it, and it can be chosen again
+	added := false
+	for _, want := range []string{cur, d.branchScope} {
+		name := want
+		if name == ticket.NoScope {
+			name = ""
+		}
+		if want != "" && !slices.ContainsFunc(stats, func(s ticket.ScopeStat) bool { return s.Name == name }) {
+			stats, added = append(stats, ticket.ScopeStat{Name: name, Counts: map[ticket.Status]int{}}), true
+		}
+	}
+	if added {
+		slices.SortFunc(stats, func(x, y ticket.ScopeStat) int { return ticket.CompareScopes(x.Name, y.Name) })
+	}
 	if len(stats) == 0 || (len(stats) == 1 && stats[0].Name == "" && d.branchScope == "" && v.Scope == "") {
 		return panel{}, false
 	}
@@ -477,7 +485,7 @@ func (d *data) scopes(find string) (panel, bool) {
 	if d.branch != "" {
 		on = "⎇" + d.branch
 	}
-	p := panel{key: pScopes, short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter view · b default for %s · / find", len(stats), on)}
+	p := panel{key: pScopes, short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter - view · b - set default for %s · / - find", len(stats), on)}
 	if f := strings.ToLower(find); f != "" { // only the matching scopes, nothing above them
 		var hit []ticket.ScopeStat
 		for _, s := range stats {
@@ -485,22 +493,16 @@ func (d *data) scopes(find string) (panel, bool) {
 				hit = append(hit, s)
 			}
 		}
-		p.n, p.title, p.empty = len(hit), fmt.Sprintf("Scopes (%d of %d) · /%s · esc clear", len(hit), len(stats), find), "no scope name contains "+find
+		p.n, p.title, p.empty = len(hit), fmt.Sprintf("Scopes (%d of %d) · /%s · esc - clear", len(hit), len(stats), find), "no scope name contains "+find
 		stats = hit
-	} else if d.how.How == howPicked {
-		name := d.branchScope
-		p.rows = append(p.rows, row{lead: sTitle.Render("↩ ") + sBold.Render("branch scope"),
-			title: sDim.Render("back to ◇" + ticket.ScopeTitle(name) + ", the scope of this branch"),
-			act:   intent{kind: doBranchScope}})
-	}
-	if v.Scope != "" && find == "" {
-		label, hint := "All tickets", fmt.Sprintf("%d tickets, every scope", d.full.Total)
-		if v.All {
-			label, hint = "Scope "+ticket.ScopeTitle(v.Scope), "back from all tickets"
+	} else { // every ticket first, then the scopes, the unscoped tickets last; ▶ the view
+		mark := "  "
+		if !v.Active() {
+			mark = sTitle.Render("▶ ")
 		}
 		// b: the branch gets no default, every ticket (gtix scope --clear)
-		r := row{lead: sTitle.Render("◇ ") + sBold.Render(label), title: sDim.Render(hint), act: intent{kind: doAllTickets, bind: !v.All}}
-		p.rows = append(p.rows, r)
+		p.rows = append(p.rows, row{lead: mark + sBold.Render("All tickets"), title: sDim.Render(fmt.Sprintf("%d tickets, every scope", d.full.Total)),
+			act: intent{kind: doAllTickets, bind: true}, scope: allTickets})
 	}
 	nameW := 0
 	// the widest marks, named and not, and rest of the rows: known once every row is made
@@ -664,12 +666,12 @@ func (d *data) scopeLabel(short bool) string {
 				viewing = " · viewing, branch ◇" + ticket.ScopeTitle(d.branchScope)
 			}
 		}
-		return sScope.Faint(false).Bold(true).Render("◇ "+name) + sDim.Render(fmt.Sprintf(" · %d of %d%s · A: all", d.a.Total, d.full.Total, viewing))
+		return sScope.Faint(false).Bold(true).Render("◇ "+name) + sDim.Render(fmt.Sprintf(" · %d of %d%s", d.a.Total, d.full.Total, viewing))
 	case v.Scope != "":
 		if short {
 			return sWarn.Render("◇all")
 		}
-		return sWarn.Render("◇ all scopes") + sDim.Render(" · A: back to "+ticket.ScopeTitle(v.Scope))
+		return sWarn.Render("◇ all scopes")
 	case short:
 		return ""
 	case d.how.unbound():

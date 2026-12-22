@@ -4,7 +4,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                         12:33
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██░░░░░░░░░░░░░ 16%
@@ -32,7 +32,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                         12:33
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██░░░░░░░░░░░░░ 16%
@@ -60,7 +60,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -88,7 +88,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=0 at="ep" line=0 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic                                                                                       
  a    OPEN   P1 · task
@@ -116,7 +116,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=8 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -144,7 +144,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=9 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -172,7 +172,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=2 at="b" line=10 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -200,7 +200,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=9 sec=1 head=true secOff=0 secLine=8 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -228,7 +228,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=7 sec=1 head=false secOff=0 secLine=8 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -276,7 +276,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=2 at="b" line=8 sec=1 head=false secOff=0 secLine=8 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -324,7 +324,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=7 sec=1 head=true secOff=0 secLine=6 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -372,7 +372,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=0 at="ep" line=0 sec=1 head=false secOff=0 secLine=6 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic                                                                                                                               
  a    OPEN   P1 · task
@@ -420,7 +420,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=0 at="ep" line=0 sec=1 head=false secOff=0 secLine=6 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic                           
  a    OPEN   P1 · task
@@ -442,7 +442,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=1 at="ep" line=11 sec=1 head=true secOff=0 secLine=10 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -464,7 +464,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="a" off=0 sel=2 at="b" line=12 sec=1 head=false secOff=0 secLine=10 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -486,7 +486,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=7 review=1
 detail="" off=0 sel=-1 at="b" line=12 sec=0 head=false secOff=-1 secLine=10 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store             12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%

@@ -4,7 +4,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -32,7 +32,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 ask: close "c" create=false input=""
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
@@ -61,7 +61,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 ask: close "c" create=false input="w"
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
@@ -90,7 +90,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 ask: close "c" create=false input="w?"
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
@@ -119,7 +119,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 ask: close "c" create=false input="w"
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
@@ -148,7 +148,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="close cancelled" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -176,7 +176,7 @@ sel:
 off: 
 span: active=1 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="close cancelled" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -204,7 +204,7 @@ sel:
 off: 
 span: active=1 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="close cancelled" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%
@@ -222,7 +222,7 @@ gtix plain store store                                 12:33
 │nothing ready                                             │
 ╰──────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────╮
-│Found (0) · every status and scope · esc clears           │
+│Found (0) · every status and scope · esc - clear          │
 │no ticket matches                                         │
 ╰──────────────────────────────────────────────────────────╯
 find: x█  enter ok · esc clear
@@ -232,7 +232,7 @@ sel:
 off: 
 span: active=1 epics=1 found=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="close cancelled" acting="" err=<nil> acts=[]
 gtix plain store store                                 12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 ███░░░░░░░░░░░░░░░░░ 16%

@@ -129,9 +129,6 @@ func TestGoldenFrames(t *testing.T) {
 		lipgloss.SetColorProfile(termenv.ANSI) // the cursors and marks, drawn in colour
 		golden(t, st.name+"-100x28-ansi.txt", goldenFrames(t, st.s, o, prefs{}, 100, 28))
 		lipgloss.SetColorProfile(termenv.Ascii)
-		for _, sz := range goldenSizes { // the recently closed panel ("c")
-			golden(t, fmt.Sprintf("%s-closed-%dx%d.txt", st.name, sz[0], sz[1]), goldenFrames(t, st.s, o, prefs{closed: true}, sz[0], sz[1]))
-		}
 		for _, w := range []int{140, 80} {
 			v, err := Snapshot(st.s, o, w, 5)
 			if err != nil {

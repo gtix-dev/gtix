@@ -669,8 +669,6 @@ func (m *model) insightsKey(key string) tea.Cmd {
 		return nil
 	}
 	switch key {
-	case "A":
-		m.toggleAll()
 	case "s":
 		return m.syncNow(true)
 	case "r":

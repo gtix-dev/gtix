@@ -91,6 +91,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+		if to == pScopes { // the Scopes panel opens on the view (if a scope search kept shows it)
+			m.cursorOnScope(m.d.viewKey())
+		}
 	}
 	return mm, cmd
 }

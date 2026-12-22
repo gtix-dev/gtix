@@ -28,15 +28,35 @@ func (o Origin) unbound() bool {
 	return o.How == coderepo.HowUnbound || o.How == "" && strings.Contains(o.Text, "not bound")
 }
 
-// toggleAll switches between the scope and every ticket.
-func (m *model) toggleAll() {
-	if m.d.a.View.Scope == "" {
+// viewAll shows every ticket this session, the scope kept for when one is chosen again.
+func (m *model) viewAll() {
+	if m.d.branchScope == "" { // the branch shows every ticket: follow it again
+		if m.prefs.pick != nil || m.o.All {
+			m.pickScope(nil)
+		}
+		m.cursorOnScope(allTickets)
 		return
 	}
-	m.o.All = !m.o.All
+	if !m.d.a.View.Active() {
+		return // every ticket in view already
+	}
+	m.o.All = true
 	m.resetLists(pScopes)
 	m.reload()
+	m.cursorOnScope(allTickets)
 }
+
+// viewKey is the scope key of the Scopes panel's row of the view: a scope, the unscoped
+// tickets, or every ticket.
+func (d *data) viewKey() string {
+	if v := d.a.View; v.Active() {
+		return v.Scope
+	}
+	return allTickets
+}
+
+// allTickets is the scope key of the Scopes panel's first row, every ticket: no scope name.
+const allTickets = "*"
 
 // resetLists moves every list but those kept back to the top: after the view changed (the
 // scopes panel kept), after the filter changed (none). How many rows each showed stays.
@@ -55,7 +75,7 @@ func (m *model) backToBoard(scope bool, before time.Time) {
 	m.board.focus = pReady
 	if scope {
 		label := m.d.scopeLabel(true)
-		if label == "" {
+		if !m.d.a.View.Active() {
 			label = "all tickets"
 		}
 		note := sDim.Render("now viewing ") + label + sDim.Render(" · S to switch")
@@ -75,7 +95,7 @@ func (m *model) pickScope(name *string) {
 	m.prefs.pick, m.o.All = name, false
 	m.resetLists(pScopes)
 	m.reload()
-	m.cursorOnScope(m.d.a.View.Scope)
+	m.cursorOnScope(m.d.viewKey())
 }
 
 // cursorOnScope keeps the scopes panel's cursor on a scope when rows come and go above it.

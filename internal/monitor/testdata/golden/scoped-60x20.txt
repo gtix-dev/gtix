@@ -1,5 +1,5 @@
 === active 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [More ▾]
 ╭─(1)──────────────────────────────────────────────────────╮
@@ -20,7 +20,7 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
 === review 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [More ▾]
 ╭─(1)──────────────────────────────────────────────────────╮
@@ -41,7 +41,7 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
 === ready 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [More ▾]
 ╭─(1)──────────────────────────────────────────────────────╮
@@ -62,7 +62,7 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
 === blocked 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [Blocked ▾]
 ╭─(5)──────────────────────────────────────────────────────╮
@@ -83,7 +83,7 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === critical 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [Critical ▾]
 ╭─(6)──────────────────────────────────────────────────────╮
@@ -104,7 +104,7 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === epics 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [More ▾]
 ╭─(1)──────────────────────────────────────────────────────╮
@@ -125,7 +125,7 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [q] tap: open · swipe:…
 === activity 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [Activity ▾]
 ╭─(9)──────────────────────────────────────────────────────╮
@@ -145,14 +145,34 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 │                                                          │
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
+=== closed 60x20
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
+○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
+[Now 1] [Review 1] [Next 0] [Epics 1] [Closed ▾]
+╭──────────────────────────────────────────────────────────╮
+│Recently closed (1) · O - reopen                          │
+│P2 ✓ z Done                                               │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+│                                                          │
+╰──────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === scopes 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [Scopes ▾]
 ╭─(7)──────────────────────────────────────────────────────╮
-│Scopes (3) · enter view · b default for ⎇main · / find    │
-│↩ branch scope back to ◇f1, the scope of this branch      │
-│◇ All tickets 8 tickets, every scope                      │
+│Scopes (3) · enter - view · b - set default for ⎇main · /…│
+│  All tickets 8 tickets, every scope                      │
 │▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h       │
 │  f2            0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked …│
 │  (unscoped)    0% ○ 1 ● 0 ◎ 0 ✓ 0 · 1 ready · 3h         │
@@ -164,10 +184,11 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 │                                                          │
 │                                                          │
 │                                                          │
+│                                                          │
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === boundary 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [Boundary ▾]
 ╭──────────────────────────────────────────────────────────╮
@@ -188,7 +209,7 @@ gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
 ╰──────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === more 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 [Now 1] [Review 1] [Next 0] [Epics 1] [More ▾]
 More panels
@@ -202,14 +223,14 @@ Boundary  2
   dependencies between this scope and others
 Activity
   newest log entries from every clone
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-All scopes
-  show every ticket, not only f1
 
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === insights 60x20
-gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all      12:33
+gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33
 ○ 2 ● 1 ◎ 1 ✓ 1 ▶ 0 ⟵ 2 ████░░░░░░░░░░░░░░░░ 20%
 7d 1 closed 5 created · 30d 1 closed 5 created · reopened 0
 · rejected 0 (30d) · WIP 2

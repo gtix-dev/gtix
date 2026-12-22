@@ -6,9 +6,17 @@ import "strings"
 const (
 	helpBoard = `gtix monitor · board
 
+Views
+  1  In progress    6  Critical path
+  2  In review      7  Scopes (also S)
+  3  Ready · next   8  Warnings
+  4  Epics          9  Activity
+  5  Blocked        i  Insights
+  m  More: the panels without a tab
+     (Closed, ...), Insights
+
 Move
   tab ⇧tab ← → [ ]  panel
-  1..9              panel N
   j k ↑ ↓           row; past the ends: the
                     next / previous panel
   d u  f b  g G     half page, page, top / end
@@ -19,14 +27,13 @@ Move
                     twice on the board: quit
 
 View
-  /  search         i  Insights
-  S  scopes         A  scope / all scopes
-  c  closed tickets v  layout
-  m  More (tabs)    s  sync   r  reload
+  /  search         v  tabs / dashboard
+  s  sync           r  reload
 
-In Scopes (S)
-  enter, tap        view it (this session)
-  b                 default for this branch
+In Scopes (7, S)
+  enter, tap        view it (this session);
+                    All tickets: every scope
+  b                 set default for this branch
   /                 find a scope by name
 
 Selected ticket
@@ -55,7 +62,6 @@ Items
   /                 search the board
 
 View
-  A  scope / all scopes
   s  sync           r  reload`
 
 	helpTicket = `gtix monitor · ticket

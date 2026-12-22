@@ -2,9 +2,9 @@
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
@@ -26,6 +26,10 @@ gtix plain store store                                                          
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │P2 ○ b Second step unblocks 1                                       │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
@@ -40,9 +44,9 @@ gtix plain store store                                                          
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=0 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
@@ -88,9 +92,9 @@ gtix plain store store                                                          
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
@@ -136,9 +140,9 @@ gtix plain store store                                                          
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="c" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  c    IN PROGRESS   P2 · task
@@ -184,9 +188,9 @@ waits on ○ b Second step
 focus="active" layout=0 tabbed=false help=true insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="c" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix monitor · ticket
 
@@ -214,9 +218,9 @@ This ticket
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="c" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  c    IN PROGRESS   P2 · task
@@ -262,9 +266,9 @@ waits on ○ b Second step
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="c" off=0 sel=0 at="ep" line=0 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic                                                                                                                               
  c    IN PROGRESS   P2 · task
@@ -310,9 +314,9 @@ waits on ○ b Second step
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="c" off=0 sel=1 at="ep" line=6 sec=1 head=true secOff=0 secLine=5 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  c    IN PROGRESS   P2 · task
@@ -358,9 +362,9 @@ waits on ○ b Second step
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="c" off=0 sel=1 at="ep" line=6 sec=1 head=true secOff=0 secLine=5 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="copying the id of c…" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  c    IN PROGRESS   P2 · task
@@ -406,9 +410,9 @@ waits on ○ b Second step
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
@@ -454,9 +458,9 @@ gtix plain store store                                                          
 focus="active" layout=0 tabbed=false help=true insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix monitor · Insights
 
@@ -475,15 +479,14 @@ Items
   /                 search the board
 
 View
-  A  scope / all scopes
   s  sync           r  reload
 ### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
@@ -529,9 +532,9 @@ gtix plain store store                                                          
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
-insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false
 note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
@@ -552,6 +555,10 @@ gtix plain store store                                                          
                                                                       │most unblocking:                                                    │
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │P2 ○ b Second step unblocks 1                                       │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │

@@ -2,9 +2,9 @@
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
@@ -26,6 +26,10 @@ gtix plain store store                                                          
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │P2 ○ b Second step unblocks 1                                       │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
@@ -40,9 +44,9 @@ gtix plain store store                                                          
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="a" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -88,9 +92,9 @@ blocks   ○ b Second step
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
@@ -112,6 +116,10 @@ gtix plain store store                                                          
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │P2 ○ b Second step unblocks 1                                       │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
@@ -126,9 +134,9 @@ gtix plain store store                                                          
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=6 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=6 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[ep] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
@@ -155,6 +163,10 @@ gtix plain store store                                                          
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │P2 ○ b Second step unblocks 1                                       │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
@@ -169,9 +181,9 @@ gtix plain store store                                                          
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
@@ -192,6 +204,10 @@ gtix plain store store                                                          
                                                                       │most unblocking:                                                    │
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │P2 ○ b Second step unblocks 1                                       │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -207,15 +223,23 @@ gtix plain store store                                                          
 focus="epics" layout=0 tabbed=false help=true insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix monitor · board
 
+Views
+  1  In progress    6  Critical path
+  2  In review      7  Scopes (also S)
+  3  Ready · next   8  Warnings
+  4  Epics          9  Activity
+  5  Blocked        i  Insights
+  m  More: the panels without a tab
+     (Closed, ...), Insights
+
 Move
   tab ⇧tab ← → [ ]  panel
-  1..9              panel N
   j k ↑ ↓           row; past the ends: the
                     next / previous panel
   d u  f b  g G     half page, page, top / end
@@ -226,14 +250,13 @@ Move
                     twice on the board: quit
 
 View
-  /  search         i  Insights
-  S  scopes         A  scope / all scopes
-  c  closed tickets v  layout
-  m  More (tabs)    s  sync   r  reload
+  /  search         v  tabs / dashboard
+  s  sync           r  reload
 
-In Scopes (S)
-  enter, tap        view it (this session)
-  b                 default for this branch
+In Scopes (7, S)
+  enter, tap        view it (this session);
+                    All tickets: every scope
+  b                 set default for this branch
   /                 find a scope by name
 
 Selected ticket
@@ -248,9 +271,9 @@ Selected ticket
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
@@ -272,6 +295,10 @@ gtix plain store store                                                          
                                                                       │P1 ○ a First step long title long title long title long title long …│
                                                                       │P2 ○ b Second step unblocks 1                                       │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
 │  3h c @agent-1 progress halfway                                                                                                          │
@@ -286,9 +313,9 @@ gtix plain store store                                                          
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
+span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="ep" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
  ep    OPEN   P1 · epic
 Big epic

@@ -177,8 +177,8 @@ func (m *model) dump(acts []string) string {
 		keys(func(l *listState) int { return l.off }), keys(func(l *listState) int { return l.span }))
 	fmt.Fprintf(&b, "detail=%q off=%d sel=%d at=%q line=%d sec=%d head=%v secOff=%d secLine=%d back=%v stack=%v\n",
 		m.ticket.id, m.ticket.off, m.ticket.sel, m.ticket.at, m.ticket.line, m.ticket.sec, m.ticket.head, m.ticket.secOff, m.ticket.secLine, m.ticket.back, m.ticket.stack)
-	fmt.Fprintf(&b, "insSel=%d insOff=%d expanded=%v quitting=%v pick=%v all=%v closed=%v\n",
-		m.ins.sel, m.ins.off, exp, m.quitting(), m.prefs.pick != nil && *m.prefs.pick != "", m.o.All, m.prefs.closed)
+	fmt.Fprintf(&b, "insSel=%d insOff=%d expanded=%v quitting=%v pick=%v all=%v\n",
+		m.ins.sel, m.ins.off, exp, m.quitting(), m.prefs.pick != nil && *m.prefs.pick != "", m.o.All)
 	if m.act.ask != nil {
 		fmt.Fprintf(&b, "ask: %s %q create=%v input=%q\n", m.act.ask.a.Name, m.act.ask.id, m.act.ask.create, m.act.ask.input)
 	}
@@ -266,7 +266,7 @@ func TestKeyScripts(t *testing.T) {
 		{"walk-phone", fix, false, 40, 14, cat(keys("tab", "tab", "tab", "tab", "enter", "j", "j", "enter", "esc", "esc"))},
 		{"filter", fix, false, 140, 40, cat(keys("/"), []event{typed("step")}, keys("backspace", "enter", "j", "/", "esc", "/"), []event{typed("zz")}, keys("enter", "esc"))},
 		{"filter-tabbed", fix, false, 60, 20, cat(keys("/"), []event{typed("step")}, keys("enter", "j", "esc"))},
-		{"scope-find", scp, true, 140, 40, cat(keys("S", "/"), []event{typed("f")}, keys("enter", "j", "enter", "S", "b", "A", "A"))},
+		{"scope-find", scp, true, 140, 40, cat(keys("S", "/"), []event{typed("f")}, keys("enter", "j", "enter", "S", "b", "S", "k", "enter", "S"))},
 		{"fold", fix, false, 140, 40, cat(keys("4", "+", "j", "j", "-", "+", "*", "*", "-", "+", "k"))},
 		{"fold-tabbed", fix, false, 60, 30, cat(keys("3", "+", "j", "-", "*", "*"))},
 		{"fold-filtered", fix, false, 140, 40, cat(keys("/"), []event{typed("STEP")}, keys("enter", "*", "j", "*", "5", "*"))}, // the search goes to Found (no digit); 5 Blocked
@@ -279,10 +279,10 @@ func TestKeyScripts(t *testing.T) {
 		{"actions", fix, false, 140, 40, cat(keys("1", "x", "esc", "3"), keys("C"), []event{typed("why"), settled("enter")}, keys("n"), []event{typed("New work"), settled("enter")}, keys("esc", "2", "enter", "x"), []event{typed("not yet"), settled("enter")}, keys("esc"))},
 		{"resize", fix, false, 140, 40, cat(keys("j"), []event{resize(60, 20)}, keys("j", "right"), []event{resize(40, 14)}, keys("tab"), []event{resize(140, 40)}, keys("tab"))},
 		{"mouse-dashboard", fix, false, 140, 40, []event{tapRow("ready", 0), keyNamed2("esc"), tapMark("epics", 0), tapMark("epics", 0), tapButton("? help"), keyNamed2("esc"), tapRow("epics", 0)}},
-		{"mouse-dashboard-scroll", fix, false, 110, 30, []event{tapMark("epics", 0), wheel("epics", true), wheel("epics", true), wheel("epics", false), tapRow("epics", 3), keyNamed2("esc"), tapRow("epics", 4)}},
+		{"mouse-dashboard-scroll", fix, false, 110, 30, []event{tapMark("epics", 0), wheel("epics", true), wheel("epics", true), wheel("epics", false), tapRow("epics", 3), keyNamed2("esc"), tapRow("epics", 2)}},
 		{"mouse-tabbed", fix, false, 48, 12, []event{tapButton("Review"), tapButton("More"), tapMore(), wheel("", false), wheel("", false), wheel("", true), tapButton("Now"), tapRow("active", 0)}},
 		{"no-view", fix, false, 140, 40, cat(noView(keys("j", "j", "j", "tab", "j")...), keys("j"), noView(resize(60, 20)), noView(keys("j", "j", "right", "j")...), keys("j"))},
-		{"help-and-layout", fix, false, 140, 40, cat(keys("?", "j", "?", "?", "esc", "v", "v", "v", "c", "c"))},
+		{"help-and-layout", fix, false, 140, 40, cat(keys("?", "j", "?", "?", "esc", "v", "v", "v", "v"))},
 		// what wins when two screens or prompts are on at once (pinned for mode())
 		{"mode-ticket-over-insights", fix, false, 140, 40, cat(keys("i", "3", "enter", "?", "j", "j", "tab", "y", "esc", "?", "esc", "esc"))},
 		{"mode-insights-help", fix, false, 60, 20, cat(keys("i", "?", "x", "/"), []event{typed("st")}, keys("enter", "esc"))},

@@ -201,6 +201,35 @@ gtix plain store fixture                                                        
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · swipe: scroll
+=== closed 100x28
+gtix plain store fixture                                                                       12:33
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██░░░░░░░░░░░░░ 16%
+[In progress 1] [In review 1] [Ready · next 1] [Epics 1] [Blocked 2] [Critical 3] [Closed ▾]
+╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│Recently closed (1) · O - reopen                                                                  │
+│P2 ✓ z Done                                                                                       │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [◀ back] tap: open · swipe: scroll
 === more 100x28
 gtix plain store fixture                                                                       12:33
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██░░░░░░░░░░░░░ 16%
@@ -208,10 +237,10 @@ gtix plain store fixture                                                        
 More panels
 Activity                                                                                            
   newest log entries from every clone                                                               
+Closed  1
+  recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
 
 
 

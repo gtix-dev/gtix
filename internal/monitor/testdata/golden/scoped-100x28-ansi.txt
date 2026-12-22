@@ -1,5 +1,5 @@
 === active 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;7m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;94m[More ▾][0m[90m[0m
 [94m╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -28,7 +28,7 @@
 
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[q][0m[90m tap: open · swipe: scroll[0m
 === review 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;7m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;94m[More ▾][0m[90m[0m
 [90m╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -57,7 +57,7 @@
 
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[q][0m[90m tap: open · swipe: scroll[0m
 === ready 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;7m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;94m[More ▾][0m[90m[0m
 [90m╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -86,7 +86,7 @@
 
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[q][0m[90m tap: open · swipe: scroll[0m
 === blocked 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;7m[Blocked 2][0m [1;94m[Critical 3][0m [1;94m[More ▾][0m[90m[0m
 [90m╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -115,7 +115,7 @@
 
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[q][0m[90m tap: open · swipe: scroll[0m
 === critical 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;7m[Critical 3][0m [1;94m[More ▾][0m[90m[0m
 [94m╭─(6)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -144,7 +144,7 @@
 [94m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[q][0m[90m tap: open · swipe: scroll[0m
 === epics 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;7m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;94m[More ▾][0m[90m[0m
 [90m╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -173,7 +173,7 @@
 
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[q][0m[90m tap: open · swipe: scroll[0m
 === activity 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;7m[Activity ▾][0m[90m[0m
 [94m╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -201,14 +201,42 @@
 [94m│[0m                                                                                                  [94m│[0m
 [94m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[◀ back][0m[90m tap: open · swipe: scroll[0m
+=== closed 100x28
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
+[90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
+[1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;7m[Closed ▾][0m[90m[0m
+[94m╭──────────────────────────────────────────────────────────────────────────────────────────────────╮[0m
+[94m│[0m[1;94mRecently closed (1) · O - reopen[0m                                                                  [94m│[0m
+[94m│[0m[7mP2 ✓ z Done[0m                                                                                       [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
+[1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[◀ back][0m[90m tap: open · swipe: scroll[0m
 === scopes 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;7m[Scopes ▾][0m[90m[0m
 [94m╭─(7)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m
-[94m│[0m[1;94mScopes (3) · enter view · b default for ⎇main · / find[0m                                            [94m│[0m
-[94m│[0m[7m↩ branch scope back to ◇f1, the scope of this branch[0m                                              [94m│[0m
-[94m│[0m[1;94m◇ [0m[1mAll tickets[0m [90m8 tickets, every scope[0m                                                              [94m│[0m
+[94m│[0m[1;94mScopes (3) · enter - view · b - set default for ⎇main · / - find[0m                                  [94m│[0m
+[94m│[0m[7m  All tickets 8 tickets, every scope[0m                                                              [94m│[0m
 [94m│[0m[1;94m▶ [0m[1mf1        [0m [92m██[0m[90m░░░░░░░░[0m  20% [90m○[0m 2 [93m●[0m 1 [95m◎[0m 1 [92m✓[0m 1 [90m· [0m[91m2 blocked[0m[90m · [0m[90m3h[0m                                     [94m│[0m
 [94m│[0m  [1mf2        [0m [92m[0m[90m░░░░░░░░░░[0m   0% [90m○[0m 2 [93m●[0m 0 [95m◎[0m 0 [92m✓[0m 0 [90m· [0m[1;94m1 ready[0m[90m · [0m[91m1 blocked[0m[90m · [0m[91mblocks us 1[0m[90m · [0m[93mwaits on us 1[0m[90m …[0m[90m[0m[94m│[0m
 [94m│[0m  [1m(unscoped)[0m [92m[0m[90m░░░░░░░░░░[0m   0% [90m○[0m 1 [93m●[0m 0 [95m◎[0m 0 [92m✓[0m 0 [90m· [0m[1;94m1 ready[0m[90m · [0m[90m3h[0m                                       [94m│[0m
@@ -228,10 +256,11 @@
 [94m│[0m                                                                                                  [94m│[0m
 [94m│[0m                                                                                                  [94m│[0m
 [94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
 [94m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[◀ back][0m[90m tap: open · swipe: scroll[0m
 === boundary 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;7m[Boundary ▾][0m[90m[0m
 [94m╭──────────────────────────────────────────────────────────────────────────────────────────────────╮[0m
@@ -260,7 +289,7 @@
 [94m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[◀ back][0m[90m tap: open · swipe: scroll[0m
 === more 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 [1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 0][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;7m[More ▾][0m[90m[0m
 [1;94mMore panels[0m
@@ -270,10 +299,10 @@
   [90mdependencies between this scope and others[0m
 [1mActivity[0m  [90m[0m
   [90mnewest log entries from every clone[0m
+[1mClosed[0m  [90m1[0m
+  [90mrecently closed tickets, newest first[0m
 [1mInsights[0m
   [90mburn-down, throughput, forecast, flow, cycle time[0m
-[1mAll scopes[0m
-  [90mshow every ticket, not only f1[0m
 
 
 
@@ -289,7 +318,7 @@
 
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[◀ back][0m[90m tap: open · swipe: scroll[0m
 === insights 100x28
-[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1 · A: all[0m                          [90m12:33[0m
+[1;94mgtix[0m [90mplain store scoped[0m  [1;95m◇ f1[0m[90m · 5 of 8 · viewing, branch ◇f1[0m                                   [90m12:33[0m
 [90m○[0m open 2  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 0  [91m⟵[0m blocked 2   [92m███[0m[90m░░░░░░░░░░░░[0m 20%
 7d [92m1[0m closed [90m5[0m created · 30d [92m1[0m closed [90m5[0m created · reopened 0 · rejected 0 (30d) · WIP 2
 [90m╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮[0m

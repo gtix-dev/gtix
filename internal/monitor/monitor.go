@@ -24,7 +24,7 @@ type Options struct {
 	// InvertScroll flips the wheel direction, for terminals whose swipe sends the opposite.
 	InvertScroll bool
 	// Scope returns the scope worked in and how it was chosen, on every reload, so switching
-	// branches switches the scope; nil means no scope. All shows every ticket ("A" toggles).
+	// branches switches the scope; nil means no scope. All shows every ticket (the Scopes panel's All tickets).
 	Scope func() Origin
 	All   bool
 	// Act runs a gtix command (approve, reject, review, close, reopen, with its arguments)
@@ -42,8 +42,7 @@ type Options struct {
 // prefs is what the user chose in this session, kept across reloads: the board shows it.
 // Snapshot and Frame show none of it.
 type prefs struct {
-	closed bool    // the recently closed panel is shown ("c")
-	pick   *string // scope chosen in the scopes panel for this session; nil follows the branch
+	pick *string // scope chosen in the scopes panel for this session; nil follows the branch
 	// scopeFind narrows the scopes panel to the scopes whose name contains it ("/" there)
 	scopeFind string
 	expanded  map[string]bool // tickets whose children the board shows under them (+, -, *)
@@ -77,7 +76,7 @@ func load(b backend, o Options, p prefs) (*data, error) {
 		v.Scope, how = *p.pick, Origin{Name: *p.pick, How: howPicked, Text: string(howPicked)}
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{closed: p.closed, at: b.Place(), sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
+	d := &data{at: b.Place(), sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
 		last: last, sync: b.Status(), now: now}
 	return d, nil
 }
@@ -116,7 +115,7 @@ func Frame(s *store.Store, o Options, width, height int, focus string) (string, 
 	return frame(s, o, prefs{}, width, height, focus)
 }
 
-// frame is Frame with the session's choices p (the tests show the Closed panel).
+// frame is Frame with the session's choices p.
 func frame(s *store.Store, o Options, p prefs, width, height int, focus string) (string, error) {
 	m := newModel(s, o)
 	m.prefs = p
@@ -174,7 +173,7 @@ type model struct {
 	notes *noteBox // nil: nothing collects the store's notes
 	b     backend  // the store
 	o     Options
-	prefs prefs // the session's choices: closed, picked scope, scope search, expanded rows
+	prefs prefs // the session's choices: picked scope, scope search, expanded rows
 	d     *data
 	w, h  int
 	err   error
@@ -195,7 +194,7 @@ type boardState struct {
 	filter      string
 	filtering   bool
 	scopeTyping bool // the scope search is typed: keys edit it
-	layout      int  // 0 auto, 1 tabbed, 2 dashboard; "v" cycles
+	layout      int  // 0 auto, 1 tabbed, 2 dashboard; "v" switches to the one not shown
 }
 
 // ticketState is the ticket shown full screen.
@@ -290,13 +289,6 @@ func (m *model) screen() (panelList, []int) {
 		menu.rows = append(menu.rows, row{lead: sBold.Render(p.short), suffix: sDim.Render(count), title: sDim.Render(panelSpecs[p.key].hint), act: focusOn(p.key)})
 	}
 	menu.rows = append(menu.rows, row{lead: sBold.Render("Insights"), title: sDim.Render("burn-down, throughput, forecast, flow, cycle time"), act: intent{kind: doInsights}})
-	if v := m.d.a.View; v.Scope != "" {
-		label, hint := "All scopes", "show every ticket, not only "+v.Scope
-		if v.All {
-			label, hint = "Scope "+v.Scope, "back to the tickets of "+v.Scope
-		}
-		menu.rows = append(menu.rows, row{lead: sBold.Render(label), title: sDim.Render(hint), act: intent{kind: doAllScopes}})
-	}
 	ps = append(ps, menu)
 	var order []int // as the tab bar: the panels with a tab, More, then those only in the menu
 	keys := append(slices.Clone(bar.keys), pMore)

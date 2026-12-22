@@ -569,7 +569,7 @@ func TestBackFromMoreAfterTheDashboard(t *testing.T) {
 	}{{"6", pReady}, {"2", pReview}} { // Critical has no tab at 60 columns, Review has
 		m := loaded(t, fixture(t), Options{}, 60, 20)
 		m.View()
-		for _, k := range []string{"4", "v", "v", c.digit, "v", "m", "esc"} { // tabs, dashboard, back to auto
+		for _, k := range []string{"4", "v", c.digit, "v", "m", "esc"} { // the dashboard, back to tabs
 			m.Update(keyNamed(k))
 			m.View()
 		}

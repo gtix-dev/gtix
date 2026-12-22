@@ -32,19 +32,19 @@ esc ⌫ q twice on the board   quit: on every other screen they go back, step by
                              are shown (those in other scopes tagged)
 i                            Insights page (charts and forecast), moved around with the same keys:
                              its boxes are the panels, their items the rows; esc ⌫ q or i back
-c                            recently closed tickets
 a / x / R                    approve / reject (asks why) / submit for review the selected ticket
 C / O / e                    close (asks why) / reopen / edit it;  M  copy it as markdown
 y / Y                        copy its id / add its id to a list and copy the list, space-separated
                              (`gt-1 gt-2`; Y on an id already there takes it out, and leaves the
                              clipboard as it is when the list is left empty; y starts it over)
 n                            new ticket (under the selected epic), opened to edit with e
-A                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
-S                            Scopes panel: enter (or a tap) views a scope for this session, b makes
-                             it the default of the checked-out branch (as gtix scope <name>; on
-                             All tickets it clears the default, as gtix scope --clear),
+7 S                          Scopes panel, the only place to choose what the board shows: All
+                             tickets first, then every scope, (unscoped) last; ▶ marks the view
+                             and the cursor opens on it. enter (or a tap) views it for this
+                             session, b - set default for the checked-out branch (as gtix scope
+                             <name>; on All tickets it clears the default, as gtix scope --clear),
                              / finds a scope: the list narrows as you type its name;
-                             either goes back to the board, on Next; S again returns to the scope
+                             either goes back to the board, on Next
 ```
 
 Approve, submit for review and reopen act at once; reject and close ask for the reason in
@@ -87,17 +87,19 @@ sections: the top, then Relations, Handoff, Acceptance criteria, Description, Lo
 ticket has); `1`..`9` jump to one (`1` the
 top, `2` the first section below it). A child's first
 line shows its parents up to the root (`↑ epic › feature`), and a tap there opens its parent;
-a related ticket that has children of its own shows how many of them are closed (`▸3/7`). `v` cycles the layout
-(auto, tabs, dashboard). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
+a related ticket that has children of its own shows how many of them are closed (`▸3/7`). `v` switches
+between tabs and the dashboard, the other one on every press (at first the screen's size
+chooses). `gtix mon --once --width 48 --height 45 [--focus ready]` prints
 exactly one such screen.
 
 Every screen shows In progress (Now), In review and Ready (Next) first, in that order, and the
 digits are the same on every screen and at every width: `1` Now, `2` Review, `3` Next, `4`
 Epics, `5` Blocked, `6` Critical path, `7` Scopes, `8` Warnings, `9` Activity; a digit whose
 panel the screen does not show does nothing. The tab bar, the More menu and the dashboard
-order the panels the same way (a search's Found panel and the Closed one come after Next,
-Boundary after Scopes; they and the More menu have no digit: a search goes to Found, `c` shows
-Closed, `m` opens More). The wide dashboard fills its two columns top down and left to right
+order the panels the same way (a search's Found panel comes after Next, Boundary after Scopes,
+Closed after Warnings, last in the dashboard's right column and after Activity in More; they
+and the More menu have no digit: a search goes to Found, `m` opens More). `?` lists every view
+with its key. The wide dashboard fills its two columns top down and left to right
 in that order, with Activity below them at full width. Each panel's frame, and
 each box on Insights, shows the digit that jumps to it, as in `╭─(1)───`.
 
@@ -112,9 +114,10 @@ each box on Insights, shows the digit that jumps to it, as in `╭─(1)──�
 | Scopes        | every scope with progress, counts, cross-scope dependencies and bound branches; switch or bind from here |
 | Boundary      | in a scope: other scopes' tickets we wait on, and theirs waiting on ours |
 | Warnings      | missing references, dependency cycles, stale work, unreadable files |
+| Closed        | the tickets of the view closed most recently, newest first; `O` reopens one |
 | Activity      | the newest log entries across all tickets and clones |
 
-The header shows the scope: `◇ feature1 · 42 of 635 · A: all`, or a hint when the branch
+The header shows the scope: `◇ feature1 · 42 of 635` (`◇ all scopes` while the Scopes panel's All tickets is the view), or a hint when the branch
 is not bound.
 
 ## Insights

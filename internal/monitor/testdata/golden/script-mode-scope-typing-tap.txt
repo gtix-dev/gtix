@@ -2,11 +2,11 @@
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
+span: active=1 activity=6 blocked=2 boundary=1 closed=1 critical=1 epics=1 ready=1 review=1 scopes=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
-gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
+gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1                                                                         12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
 │In progress (1)                                                     ││Epics (1)                                                           │
@@ -20,21 +20,21 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 │Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
 │nothing ready                                                       ││Critical path (3)                                                   │
 ╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step                                              │
-                                                                      │ 3. P2 ● c Third step                                               │
-                                                                      │… +3 more                                                           │
+                                                                      │… +5 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
-                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
-                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │Scopes (3) · enter - view · b - set default for ⎇main · / - find    │
+                                                                      │  All tickets 8 tickets, every scope                                │
                                                                       │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭────────────────────────────────────────────────────────────────────╮
                                                                       │Boundary (2) · other scopes                                         │
                                                                       │we wait on (1):                                                     │
-                                                                      │P1 ○ a First step long title long title long title long title long …│
-                                                                      │… +2 more                                                           │
+                                                                      │… +3 more                                                           │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -48,13 +48,13 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key S (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: 
-off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
+sel: scopes=1
+off: scopes=1
+span: active=1 activity=6 blocked=2 boundary=1 closed=1 critical=1 epics=1 ready=1 review=1 scopes=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
-gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
+gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1                                                                         12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
 │In progress (1)                                                     ││Epics (1)                                                           │
@@ -68,21 +68,21 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 │Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
 │nothing ready                                                       ││Critical path (3)                                                   │
 ╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step                                              │
-                                                                      │ 3. P2 ● c Third step                                               │
-                                                                      │… +3 more                                                           │
+                                                                      │… +5 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
-                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
-                                                                      │◇ All tickets 8 tickets, every scope                                │
-                                                                      │… +3 more                                                           │
+                                                                      │Scopes (3) · enter - view · b - set default for ⎇main · / - find    │
+                                                                      │▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭────────────────────────────────────────────────────────────────────╮
                                                                       │Boundary (2) · other scopes                                         │
                                                                       │we wait on (1):                                                     │
-                                                                      │P1 ○ a First step long title long title long title long title long …│
-                                                                      │… +2 more                                                           │
+                                                                      │… +3 more                                                           │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -96,13 +96,13 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key / (cmd=false settled=false)
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=true scopeFind=""
-sel: 
-off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
+sel: scopes=1
+off: scopes=1
+span: active=1 activity=6 blocked=2 boundary=1 closed=1 critical=1 epics=1 ready=1 review=1 scopes=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
-gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
+gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1                                                                         12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
 │In progress (1)                                                     ││Epics (1)                                                           │
@@ -116,21 +116,21 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 │Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
 │nothing ready                                                       ││Critical path (3)                                                   │
 ╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step                                              │
-                                                                      │ 3. P2 ● c Third step                                               │
-                                                                      │… +3 more                                                           │
+                                                                      │… +5 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
-                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
-                                                                      │◇ All tickets 8 tickets, every scope                                │
-                                                                      │… +3 more                                                           │
+                                                                      │Scopes (3) · enter - view · b - set default for ⎇main · / - find    │
+                                                                      │▶ f1           20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                 │
+                                                                      │… +2 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭────────────────────────────────────────────────────────────────────╮
                                                                       │Boundary (2) · other scopes                                         │
                                                                       │we wait on (1):                                                     │
-                                                                      │P1 ○ a First step long title long title long title long title long …│
-                                                                      │… +2 more                                                           │
+                                                                      │… +3 more                                                           │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -146,11 +146,11 @@ find scope: █  enter ok · esc clear
 focus="scopes" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=true scopeFind="f"
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 boundary=4 critical=3 epics=1 ready=1 review=1 scopes=2
+span: active=1 activity=6 blocked=2 boundary=1 closed=1 critical=1 epics=1 ready=1 review=1 scopes=2
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
-gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
+gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1                                                                         12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
 │In progress (1)                                                     ││Epics (1)                                                           │
@@ -164,21 +164,21 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 │Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
 │nothing ready                                                       ││Critical path (3)                                                   │
 ╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step                                              │
-                                                                      │ 3. P2 ● c Third step                                               │
-                                                                      │… +3 more                                                           │
+                                                                      │… +5 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Scopes (2 of 3) · /f · esc clear                                    │
+                                                                      │Scopes (2 of 3) · /f · esc - clear                                  │
                                                                       │▶ f1   20% ○ 2 ● 1 ◎ 1 ✓ 1 · 2 blocked · 3h                         │
                                                                       │  f2    0% ○ 2 ● 0 ◎ 0 ✓ 0 · 1 ready · 1 blocked · blocks us 1 · wa…│
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭────────────────────────────────────────────────────────────────────╮
                                                                       │Boundary (2) · other scopes                                         │
                                                                       │we wait on (1):                                                     │
-                                                                      │P1 ○ a First step long title long title long title long title long …│
-                                                                      │waiting on us (1):                                                  │
-                                                                      │P2 ○ x Needs our c ◇f2 ⟶ c                                          │
+                                                                      │… +3 more                                                           │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -192,13 +192,13 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 find scope: f█  enter ok · esc clear                                                                                                        
 ### tap scopes row 0 (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: scopes=2
+sel: scopes=1
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
+span: active=1 activity=6 blocked=2 boundary=1 closed=1 critical=1 epics=1 ready=1 review=1 scopes=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="now viewing ◇f1 · S to switch" acting="" err=<nil> acts=[]
-gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
+gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1                                                                         12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
 │In progress (1)                                                     ││Epics (1)                                                           │
@@ -212,21 +212,21 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 │Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
 │nothing ready                                                       ││Critical path (3)                                                   │
 ╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step                                              │
-                                                                      │ 3. P2 ● c Third step                                               │
-                                                                      │… +3 more                                                           │
+                                                                      │… +5 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
-                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
-                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │Scopes (3) · enter - view · b - set default for ⎇main · / - find    │
+                                                                      │  All tickets 8 tickets, every scope                                │
                                                                       │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭────────────────────────────────────────────────────────────────────╮
                                                                       │Boundary (2) · other scopes                                         │
                                                                       │we wait on (1):                                                     │
-                                                                      │P1 ○ a First step long title long title long title long title long …│
-                                                                      │… +2 more                                                           │
+                                                                      │… +3 more                                                           │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -240,13 +240,13 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] now viewing ◇f1 · S to switch                                                 
 ### key j (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: scopes=2
+sel: scopes=1
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
+span: active=1 activity=6 blocked=2 boundary=1 closed=1 critical=1 epics=1 ready=1 review=1 scopes=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="now viewing ◇f1 · S to switch" acting="" err=<nil> acts=[]
-gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
+gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1                                                                         12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
 │In progress (1)                                                     ││Epics (1)                                                           │
@@ -260,21 +260,21 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 │Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
 │nothing ready                                                       ││Critical path (3)                                                   │
 ╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step                                              │
-                                                                      │ 3. P2 ● c Third step                                               │
-                                                                      │… +3 more                                                           │
+                                                                      │… +5 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
-                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
-                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │Scopes (3) · enter - view · b - set default for ⎇main · / - find    │
+                                                                      │  All tickets 8 tickets, every scope                                │
                                                                       │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭────────────────────────────────────────────────────────────────────╮
                                                                       │Boundary (2) · other scopes                                         │
                                                                       │we wait on (1):                                                     │
-                                                                      │P1 ○ a First step long title long title long title long title long …│
-                                                                      │… +2 more                                                           │
+                                                                      │… +3 more                                                           │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │
@@ -288,13 +288,13 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] now viewing ◇f1 · S to switch                                                 
 ### key esc (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: scopes=2
+sel: scopes=1
 off: 
-span: active=1 activity=6 blocked=2 boundary=2 critical=3 epics=1 ready=1 review=1 scopes=2
+span: active=1 activity=6 blocked=2 boundary=1 closed=1 critical=1 epics=1 ready=1 review=1 scopes=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=true pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=true pick=false all=false
 note="again to quit (q, esc or ⌫)" acting="" err=<nil> acts=[]
-gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all                                                                12:33:53
+gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1                                                                         12:33:53
 ○ open 2  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 0  ⟵ blocked 2   ████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 20%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
 │In progress (1)                                                     ││Epics (1)                                                           │
@@ -308,21 +308,21 @@ gtix plain store store  ◇ f1 · 5 of 8 · viewing, branch ◇f1 · A: all     
 │Ready (0) · ▶ next                                                  │╭─(6)────────────────────────────────────────────────────────────────╮
 │nothing ready                                                       ││Critical path (3)                                                   │
 ╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-                                                                      │ 2. P2 ○ b Second step                                              │
-                                                                      │ 3. P2 ● c Third step                                               │
-                                                                      │… +3 more                                                           │
+                                                                      │… +5 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭─(7)────────────────────────────────────────────────────────────────╮
-                                                                      │Scopes (3) · enter view · b default for ⎇main · / find              │
-                                                                      │↩ branch scope back to ◇f1, the scope of this branch                │
-                                                                      │◇ All tickets 8 tickets, every scope                                │
+                                                                      │Scopes (3) · enter - view · b - set default for ⎇main · / - find    │
+                                                                      │  All tickets 8 tickets, every scope                                │
                                                                       │… +3 more                                                           │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
                                                                       ╭────────────────────────────────────────────────────────────────────╮
                                                                       │Boundary (2) · other scopes                                         │
                                                                       │we wait on (1):                                                     │
-                                                                      │P1 ○ a First step long title long title long title long title long …│
-                                                                      │… +2 more                                                           │
+                                                                      │… +3 more                                                           │
+                                                                      ╰────────────────────────────────────────────────────────────────────╯
+                                                                      ╭────────────────────────────────────────────────────────────────────╮
+                                                                      │Recently closed (1) · O - reopen                                    │
+                                                                      │P2 ✓ z Done                                                         │
                                                                       ╰────────────────────────────────────────────────────────────────────╯
 ╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │Activity                                                                                                                                  │

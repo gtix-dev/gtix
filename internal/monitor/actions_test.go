@@ -91,9 +91,14 @@ func TestMonitorActions(t *testing.T) {
 		t.Fatalf("ran %v", ran)
 	}
 
-	keys("c") // recently closed: z can be reopened, not closed
+	for range 20 { // recently closed: a panel like the others, no key of its own; z can be reopened, not closed
+		if m.board.focus == "closed" {
+			break
+		}
+		m.Update(keyNamed("tab"))
+	}
 	if m.board.focus != "closed" {
-		t.Fatalf("c focused %q", m.board.focus)
+		t.Fatalf("tab never reached Closed: %q", m.board.focus)
 	}
 	keys("C")
 	if m.act.ask != nil {

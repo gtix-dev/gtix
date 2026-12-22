@@ -55,7 +55,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 	wide, _ := Frame(s, o, 202, 54, "")
 	plain := ansi.Strip(wide)
-	for _, want := range []string{"◇ f1 · 5 of 8 · A: all", "Boundary (2)", "we wait on (1):", "waiting on us (1):", "⟵ a◇f2", "◇f2"} {
+	for _, want := range []string{"◇ f1 · 5 of 8", "Boundary (2)", "we wait on (1):", "waiting on us (1):", "⟵ a◇f2", "◇f2"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("dashboard lacks %q:\n%s", want, plain)
 		}
@@ -70,17 +70,44 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("m")})
-	x, y := at(t, m.View(), "All scopes")
-	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
-	if !m.d.a.View.All || m.d.a.Total != 8 || !strings.Contains(ansi.Strip(m.View()), "◇ all scopes") {
-		t.Fatalf("menu entry must show all scopes: all=%v total=%d", m.d.a.View.All, m.d.a.Total)
+	if v := ansi.Strip(m.View()); strings.Contains(v, "All scopes") || strings.Contains(v, "All tickets") {
+		t.Fatalf("the More menu offers scopes; only the Scopes panel does:\n%s", v)
 	}
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
+	// the Scopes panel: All tickets first, marked while it is the view, the cursor on it
+	press := func(k string) { m.Update(keyNamed(k)); m.View() }
+	press("S")
+	scopesRow := func() row {
+		ps, _ := m.screen()
+		p := ps[ps.index(pScopes)]
+		return p.rows[m.list(pScopes).sel]
+	}
+	if r := scopesRow(); r.scope != "f1" {
+		t.Fatalf("the cursor is not on the scope in view: %q", r.scope)
+	}
+	for scopesRow().scope != allTickets {
+		press("k")
+	}
+	press("enter")
+	if !m.d.a.View.All || m.d.a.Total != 8 || !strings.Contains(ansi.Strip(m.View()), "◇ all scopes") {
+		t.Fatalf("All tickets must show every ticket: all=%v total=%d", m.d.a.View.All, m.d.a.Total)
+	}
+	press("S")
+	if r := scopesRow(); r.scope != allTickets || !strings.Contains(ansi.Strip(r.lead), "▶ All tickets") {
+		t.Fatalf("reopened, the Scopes panel does not show All tickets as the view: %q %q", r.scope, ansi.Strip(r.lead))
+	}
+	for scopesRow().scope != "f1" {
+		press("j")
+	}
+	press("enter")
 	if m.d.a.View.All || m.d.a.Total != 5 {
-		t.Errorf("a must return to the scope")
+		t.Errorf("choosing f1 must return to the scope")
+	}
+	press("A") // no key: the view is chosen in the Scopes panel only
+	if m.d.a.View.All {
+		t.Error("A still switches to all tickets")
 	}
 
-	// no scope: no hint unless the branch is unbound, and "a" does nothing
+	// no scope: no hint unless the branch is unbound
 	m = newModel(s, Options{Interval: time.Hour, Scope: func() Origin {
 		return Origin{Name: "", How: coderepo.HowUnbound, Text: "branch main is not bound: gtix scope <name>"}
 	}})
@@ -88,7 +115,6 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("A")})
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "◇ no scope · gtix scope <name>") || !strings.Contains(v, "Unscoped chore") || m.o.All {
 		t.Errorf("unbound branch:\n%s", v)
 	}
@@ -121,7 +147,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
 	view := ansi.Strip(m.View())
-	for _, want := range []string{"Scopes (3) · enter view · b default for ⎇f1-base", "▶ f1", "  f2", "(unscoped)", "⎇ f1-base", "blocks us 1", "waits on us 1", "◇ All tickets"} {
+	for _, want := range []string{"Scopes (3) · enter - view · b - set default for ⎇f1-base", "▶ f1", "  f2", "(unscoped)", "⎇ f1-base", "blocks us 1", "waits on us 1", "  All tickets"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("scopes panel lacks %q:\n%s", want, view)
 		}
@@ -136,7 +162,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	view = ansi.Strip(m.View())
-	if m.d.a.View.Scope != "f2" || !strings.Contains(view, "◇ f2 · 2 of 8 · viewing, branch ◇f1") || !strings.Contains(view, "↩ branch scope") {
+	if m.d.a.View.Scope != "f2" || !strings.Contains(view, "◇ f2 · 2 of 8 · viewing, branch ◇f1") || strings.Contains(view, "↩ branch scope") {
 		t.Fatalf("enter must view f2 for the session:\n%s", view)
 	}
 	if info, _ := coderepo.CurrentScope(); info.Name != "f1" {
@@ -146,7 +172,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	if m.board.focus != "ready" || !strings.Contains(view, "now viewing ◇f2 · S to switch") {
 		t.Fatalf("after choosing f2: focus %q\n%s", m.board.focus, view)
 	}
-	// S finds the cursor still on f2 although a row was added above it; b binds the branch to it
+	// S finds the cursor on f2, the scope in view; b binds the branch to it
 	key("S")
 	if sc, _ := m.d.scopes(m.prefs.scopeFind); sc.rows[m.list("scopes").sel].scope != "f2" {
 		t.Fatalf("cursor moved off the viewed scope to %q", sc.rows[m.list("scopes").sel].scope)
@@ -369,7 +395,7 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	}
 	// back to the branch's view: every ticket, and the board says so
 	m.board.focus, m.list("scopes").sel = "scopes", 0
-	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // the first row: ↩ branch scope
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter}) // the first row: All tickets, which the branch shows
 	if m.board.focus != "ready" || m.d.a.View.Active() || !strings.Contains(ansi.Strip(m.chrome.note), "now viewing all tickets") {
 		t.Fatalf("back to the branch: focus %q scope %q note %q", m.board.focus, m.d.a.View.Scope, ansi.Strip(m.chrome.note))
 	}
@@ -432,5 +458,81 @@ func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 	m.Update(runeKey('b'))
 	if m.board.focus != "scopes" || !strings.Contains(m.chrome.note, "not on a branch") {
 		t.Fatalf("failed bind: focus %q note %q", m.board.focus, m.chrome.note)
+	}
+}
+
+// The Scopes panel opens with the cursor on what the board shows, ▶ on it, also when the
+// scope has no tickets (the branch is bound to it): it can then be chosen again after All
+// tickets. A scope search kept does not stop it.
+func TestScopesPanelOpensOnTheView(t *testing.T) {
+	s := scoped(t)
+	m := loaded(t, s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "ghost", How: coderepo.HowBound, Text: "bound"} }}, 202, 54)
+	press := func(k string) { m.Update(keyNamed(k)); m.View() }
+	on := func() row {
+		sc, _ := m.d.scopes(m.prefs.scopeFind)
+		return sc.rows[m.list(pScopes).sel]
+	}
+	press("S")
+	if r := on(); r.scope != "ghost" || !strings.Contains(ansi.Strip(r.lead), "▶ ghost") {
+		t.Fatalf("a scope without tickets in view: the cursor on %q %q", r.scope, ansi.Strip(r.lead))
+	}
+	for on().scope != allTickets {
+		press("k")
+	}
+	press("enter")
+	if !m.d.a.View.All {
+		t.Fatalf("All tickets: %+v", m.d.a.View)
+	}
+	press("S")
+	if r := on(); r.scope != allTickets || !strings.Contains(ansi.Strip(r.lead), "▶ All tickets") {
+		t.Fatalf("reopened after All tickets: %q %q", r.scope, ansi.Strip(r.lead))
+	}
+	for on().scope != "ghost" {
+		press("j")
+	}
+	press("enter")
+	if v := m.d.a.View; v.All || v.Scope != "ghost" {
+		t.Fatalf("the branch's scope without tickets could not be chosen again: %+v", v)
+	}
+	// a scope search kept: the cursor still opens on the view when the search shows it
+	f2 := "f2"
+	m.pickScope(&f2)
+	press("S")
+	press("/")
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+	press("enter")
+	press("k")
+	if on().scope == "f2" {
+		t.Fatal("the cursor did not move off f2")
+	}
+	pressDigitOf(t, m, "ready")
+	press("S")
+	if r := on(); m.prefs.scopeFind != "f" || r.scope != "f2" {
+		t.Fatalf("reopened with the search %q: the cursor on %q", m.prefs.scopeFind, r.scope)
+	}
+}
+
+// With a branch bound to no scope, All tickets follows the branch again, also when every
+// ticket was shown already: a later branch with a scope shows its scope.
+func TestAllTicketsOnAnUnboundBranchFollowsTheBranch(t *testing.T) {
+	s := scoped(t)
+	scope := "f1"
+	m := loaded(t, s, Options{Interval: time.Hour, Scope: func() Origin {
+		if scope == "" {
+			return Origin{How: coderepo.HowUnbound, Text: "not bound"}
+		}
+		return Origin{Name: scope, How: coderepo.HowBound, Text: "bound"}
+	}}, 202, 54)
+	m.viewAll()
+	scope = ""
+	m.reload()
+	m.viewAll() // every ticket is shown already
+	if m.o.All || m.prefs.pick != nil {
+		t.Fatalf("All tickets on an unbound branch kept the choice: all %v pick %v", m.o.All, m.prefs.pick)
+	}
+	scope = "f2"
+	m.reload()
+	if v := m.d.a.View; v.All || v.Scope != "f2" {
+		t.Fatalf("a branch bound to f2 afterwards: %+v", v)
 	}
 }

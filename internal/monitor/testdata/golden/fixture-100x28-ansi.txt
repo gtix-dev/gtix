@@ -201,6 +201,35 @@
 [94m│[0m                                                                                                  [94m│[0m
 [94m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
 [1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[◀ back][0m[90m tap: open · swipe: scroll[0m
+=== closed 100x28
+[1;94mgtix[0m [90mplain store fixture[0m                                                                       [90m12:33[0m
+[90m○[0m open 3  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 1  [91m⟵[0m blocked 2   [92m██[0m[90m░░░░░░░░░░░░░[0m 16%
+[1;94m[In progress 1][0m [1;94m[In review 1][0m [1;94m[Ready · next 1][0m [1;94m[Epics 1][0m [1;94m[Blocked 2][0m [1;94m[Critical 3][0m [1;7m[Closed ▾][0m[90m[0m
+[94m╭──────────────────────────────────────────────────────────────────────────────────────────────────╮[0m
+[94m│[0m[1;94mRecently closed (1) · O - reopen[0m                                                                  [94m│[0m
+[94m│[0m[7mP2 ✓ z Done[0m                                                                                       [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m│[0m                                                                                                  [94m│[0m
+[94m╰──────────────────────────────────────────────────────────────────────────────────────────────────╯[0m
+[1;94m[/ find][0m [1;94m[s sync][0m [1;94m[i stats][0m [1;94m[? help][0m [1;94m[◀ back][0m[90m tap: open · swipe: scroll[0m
 === more 100x28
 [1;94mgtix[0m [90mplain store fixture[0m                                                                       [90m12:33[0m
 [90m○[0m open 3  [93m●[0m in progress 1  [95m◎[0m in review 1  [92m✓[0m closed 1   [1;94m▶[0m ready 1  [91m⟵[0m blocked 2   [92m██[0m[90m░░░░░░░░░░░░░[0m 16%
@@ -208,10 +237,10 @@
 [1;94mMore panels[0m
 [7mActivity                                                                                            [0m
 [7m  newest log entries from every clone                                                               [0m
+[1mClosed[0m  [90m1[0m
+  [90mrecently closed tickets, newest first[0m
 [1mInsights[0m
   [90mburn-down, throughput, forecast, flow, cycle time[0m
-
-
 
 
 

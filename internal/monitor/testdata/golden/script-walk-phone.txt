@@ -4,7 +4,7 @@ sel:
 off: 
 span: active=7
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store             12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
@@ -26,7 +26,7 @@ sel:
 off: 
 span: active=7 review=7
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store             12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
@@ -48,7 +48,7 @@ sel:
 off: 
 span: active=7 ready=7 review=7
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store             12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
@@ -70,7 +70,7 @@ sel:
 off: 
 span: active=7 more=4 ready=7 review=7
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store             12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
@@ -84,7 +84,7 @@ Critical  3
   longest dependency chain, and what …
 Activity
   newest log entries from every clone
-… +1 more · swipe or j/k
+… +2 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] ta…
 ### key tab (cmd=false settled=false)
 focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
@@ -92,7 +92,7 @@ sel:
 off: 
 span: active=7 epics=7 more=4 ready=7 review=7
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store             12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
@@ -114,7 +114,7 @@ sel:
 off: 
 span: active=7 epics=7 more=4 ready=7 review=7
 detail="ep" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
  ep    OPEN   P1 · epic
 Big epic
@@ -136,7 +136,7 @@ sel:
 off: 
 span: active=7 epics=7 more=4 ready=7 review=7
 detail="ep" off=0 sel=0 at="r" line=6 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
  ep    OPEN   P1 · epic
 Big epic
@@ -158,7 +158,7 @@ sel:
 off: 
 span: active=7 epics=7 more=4 ready=7 review=7
 detail="ep" off=0 sel=1 at="a" line=7 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
  ep    OPEN   P1 · epic
 Big epic
@@ -180,7 +180,7 @@ sel:
 off: 
 span: active=7 epics=7 more=4 ready=7 review=7
 detail="a" off=0 sel=-1 at="a" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[{ep 0 1 a 7}]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  a    OPEN   P1 · task
@@ -202,7 +202,7 @@ sel:
 off: 
 span: active=7 epics=7 more=4 ready=7 review=7
 detail="ep" off=0 sel=1 at="a" line=7 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
  ep    OPEN   P1 · epic
 Big epic
@@ -224,7 +224,7 @@ sel:
 off: 
 span: active=7 epics=7 more=4 ready=7 review=7
 detail="" off=0 sel=-1 at="a" line=7 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store             12:33
 ○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
