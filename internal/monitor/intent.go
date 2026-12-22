@@ -38,6 +38,7 @@ func (m *model) perform(it intent) {
 		m.board.focus = it.panel
 	case doInsights:
 		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
+		m.board.filtering, m.board.scopeTyping = false, false // keys go to Insights
 	case doAllScopes: // from the More menu: show the board in the new view
 		before := m.chrome.noteAt
 		m.toggleAll()

@@ -40,8 +40,11 @@ func (m *model) followFilter() {
 	}
 }
 
-// show opens a ticket; from an open ticket it remembers where to go back to.
+// show opens a ticket; from an open ticket it remembers where to go back to. Typing a filter
+// or a scope search ends, as with enter (the text stays): keys go to the ticket, however it
+// was opened.
 func (m *model) show(id string) {
+	m.board.filtering, m.board.scopeTyping = false, false
 	if m.ticket.id != "" && m.ticket.id != id {
 		m.ticket.stack = append(m.ticket.stack, opened{m.ticket.id, m.ticket.off, m.ticket.sel, m.ticket.at, m.ticket.line})
 	}

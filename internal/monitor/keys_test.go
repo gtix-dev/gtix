@@ -707,3 +707,46 @@ func TestCopyReportsTheOutcome(t *testing.T) {
 		t.Fatalf("two errors, not on one line: %q", got)
 	}
 }
+
+// Only a tap on a panel ends typing a filter: one that closes a popup or hits nothing (the
+// header) leaves it, so the next letter still goes into the filter, not to an action.
+func TestTapThatHitsNothingKeepsFiltering(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 140, 40)
+	m.Update(runeKey('/'))
+	m.View()
+	m.popup(sBad, "sync failed", []string{"remote unreachable"})
+	m.View()
+	tap := func(x, y int) {
+		m.Update(tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+		m.View()
+	}
+	tap(5, 5) // closes the popup
+	if m.chrome.pop != nil || !m.board.filtering {
+		t.Fatalf("closing the popup: pop=%v filtering=%v", m.chrome.pop != nil, m.board.filtering)
+	}
+	tap(70, 0) // the header
+	if !m.board.filtering {
+		t.Fatal("a tap on the header ended typing")
+	}
+	m.Update(runeKey('a'))
+	if m.board.filter != "a" || m.act.ask != nil {
+		t.Fatalf("a went to the board: filter %q ask %v", m.board.filter, m.act.ask)
+	}
+}
+
+// A ticket created in the background opens while a filter is typed: typing ends, so the keys
+// go to the ticket.
+func TestCreatedTicketOpensOverTyping(t *testing.T) {
+	m := loaded(t, fixture(t), Options{Act: func(...string) (ActResult, error) { return ActResult{}, nil }}, 140, 40)
+	m.Update(runeKey('/'))
+	m.Update(actDoneMsg{verb: verbCreate, res: ActResult{CreatedID: "a"}})
+	if m.ticket.id != "a" || m.board.filtering {
+		t.Fatalf("detail %q filtering %v", m.ticket.id, m.board.filtering)
+	}
+	m.back()
+	m.board.scopeTyping = true // a scope search typed meanwhile
+	m.Update(actDoneMsg{verb: verbCreate, res: ActResult{CreatedID: "b"}})
+	if m.ticket.id != "b" || m.board.scopeTyping {
+		t.Fatalf("detail %q scopeTyping %v", m.ticket.id, m.board.scopeTyping)
+	}
+}

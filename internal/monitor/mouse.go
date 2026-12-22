@@ -117,6 +117,7 @@ func (m *model) tabbedMouse(e tea.MouseMsg, wheel int) {
 	}
 	for h := range zonesAt(m.chrome.hits, e.X, e.Y) {
 		if h.idx < len(p.rows) {
+			m.board.filtering = false // as a tap on a panel
 			m.list(p.key).sel = h.idx // cards are the More menu's entries only: no tree to fold
 			if !h.more {
 				m.open(p.rows[h.idx])
@@ -135,6 +136,9 @@ func (m *model) panelMouse(e tea.MouseMsg, wheel int) {
 			p = &ps[i]
 		}
 		m.board.focus = r.key
+		if wheel == 0 { // a tap on a panel ends typing the filter, as enter does: it stays, and keys go to the board
+			m.board.filtering = false
+		}
 		if p == nil || len(p.rows) == 0 {
 			return
 		}
