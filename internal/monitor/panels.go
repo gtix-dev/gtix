@@ -842,8 +842,21 @@ func box(p panel, w, h, sel, off int, focused bool) string {
 // want is the height a panel needs to show every row.
 func want(p panel) int { return max(len(p.rows), 1) + boxChrome }
 
+// fits is the height a panel takes while others want room too: Ready at most readyRows rows,
+// so a long list of ready work scrolls instead of pushing the others aside.
+func fits(p panel) int {
+	if p.key == pReady {
+		return min(want(p), readyRows+boxChrome)
+	}
+	return want(p)
+}
+
+// readyRows is as many rows as Ready shows while another panel next to it wants room.
+const readyRows = 8
+
 // share splits total lines among panels, round-robin, never below minimum and never above
-// what a panel wants, unless all are satisfied.
+// what a panel wants; Ready first up to readyRows, and up to all its rows only once the others
+// have theirs.
 func share(ps []panel, total, minimum int) []int {
 	hs := make([]int, len(ps))
 	left := total
@@ -851,17 +864,19 @@ func share(ps []panel, total, minimum int) []int {
 		hs[i] = min(minimum, want(ps[i]))
 		left -= hs[i]
 	}
-	for left > 0 {
-		gave := false
-		for i := range ps {
-			if left > 0 && hs[i] < want(ps[i]) {
-				hs[i]++
-				left--
-				gave = true
+	for _, wants := range []func(panel) int{fits, want} {
+		for left > 0 {
+			gave := false
+			for i := range ps {
+				if left > 0 && hs[i] < wants(ps[i]) {
+					hs[i]++
+					left--
+					gave = true
+				}
 			}
-		}
-		if !gave {
-			break
+			if !gave {
+				break
+			}
 		}
 	}
 	return hs

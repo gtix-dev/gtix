@@ -1029,3 +1029,36 @@ func TestNarrowTabsHaveNoCounts(t *testing.T) {
 		t.Fatalf("38 wide: tabs %q, want %q", bar.labels, want)
 	}
 }
+
+// On the wide dashboard Epics is under Ready, and a long Ready list keeps to readyRows while
+// Epics wants room; with room to spare Ready shows every row.
+func TestReadyLeavesEpicsRoom(t *testing.T) {
+	rows := func(n int) []row { return make([]row, n) }
+	col := []panel{{key: pActive, rows: rows(1)}, {key: pReview, rows: rows(1)}, {key: pReady, rows: rows(30)}, {key: pEpics, rows: rows(40)}}
+	hs := share(col, 40, 4)
+	if hs[2] != readyRows+boxChrome || hs[3] != 40-hs[0]-hs[1]-hs[2] {
+		t.Fatalf("Ready and Epics get %d and %d of 40 lines (%v)", hs[2], hs[3], hs)
+	}
+	if hs := share(col, 120, 4); hs[2] != 30+boxChrome {
+		t.Fatalf("with room to spare Ready gets %d lines, want all %d", hs[2], 30+boxChrome)
+	}
+	m := loaded(t, fixture(t), Options{}, 140, 40)
+	ps := m.d.panels("", m.prefs)
+	lay := makeLayout(ps, 140)
+	if !slices.ContainsFunc(lay.cols[0], func(i int) bool { return ps[i].key == pEpics }) {
+		t.Fatal("Epics is not in the dashboard's left column")
+	}
+}
+
+// The stacked small board caps Ready too: a long list leaves room for Epics below it.
+func TestStackedReadyLeavesRoom(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 100, 30)
+	rows := func(n int) []row { return make([]row, n) }
+	ps := panelList{
+		{key: pActive, short: "Now", rows: rows(1), n: 1}, {key: pReview, short: "Review", rows: rows(1), n: 1},
+		{key: pReady, short: "Next", rows: rows(30), n: 30}, {key: pEpics, short: "Epics", rows: rows(4), n: 4},
+	}
+	if band := panelList(m.stacked(ps, ps[2])); !band.has(pEpics) {
+		t.Fatalf("30 high with 30 ready tickets: the stack is %d panels, without Epics", len(band))
+	}
+}

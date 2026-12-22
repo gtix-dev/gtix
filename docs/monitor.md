@@ -65,8 +65,9 @@ menu, 3 lines in a ticket — and the selection keeps a margin of context from t
 
 On a phone or any terminal under 110×30 the monitor switches to tabs: the primary panels
 **Now** (in progress), **Review** and **Next** are stacked, full width and each as tall as its
-tickets need, so all three stay in sight; the room they leave goes to the other panels with
-a tab (Epics, Blocked, …), stacked below in the bar's order, so a tall screen shows more of the
+tickets need (Next at most 8 rows, as on the dashboard, while other panels want room: it
+scrolls), so all three stay in sight; the room they leave goes to the other panels with a tab
+(Epics, Blocked, …), stacked below in the bar's order, so a tall screen shows more of the
 board at once. The tab bar marks the focused one. A wider bar
 names the tabs in full and shows the other panels (Epics, Blocked, …) as tabs too while they
 fit, More always last. A narrower bar drops the counts first (the panel titles have them),
@@ -102,7 +103,8 @@ order the panels the same way (a search's Found panel comes after Next, Boundary
 Closed after Warnings, last in the dashboard's right column and after Activity in More; they
 and the More menu have no digit: a search goes to Found, `m` opens More). `?` lists every view
 with its key. The wide dashboard fills its two columns top down and left to right
-in that order, with Activity below them at full width. Each panel's frame, and
+in that order (Now, Review, Next and Epics on the left), with Activity below them at full
+width; Next shows at most 8 rows there while a panel in its column wants room, and scrolls. Each panel's frame, and
 each box on Insights, shows the digit that jumps to it, as in `╭─(1)───`.
 
 | Panel         | Shows |

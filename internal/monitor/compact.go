@@ -11,8 +11,9 @@ import (
 
 // The tabbed layout is for phones and small terminals: a two-line summary, a tab bar with the
 // primary panels and a "More" menu for the others. The primary panels (in progress, in
-// review, next) are stacked, full width, each as tall as its rows need, so all three are in
-// sight, and the other panels with a tab below them in the room they leave; any other panel
+// review, next) are stacked, full width, each as tall as its rows need (Next at most readyRows
+// while others want room), so all three are in sight, and the other panels with a tab below
+// them in the room they leave; any other panel
 // is shown alone at full height, in the same box. Only the More menu lists its entries as
 // cards.
 
@@ -313,7 +314,7 @@ func (m *model) stacked(ps panelList, p panel) []panel {
 	if band != nil {
 		used := 0
 		for _, q := range band {
-			used += want(q)
+			used += fits(q) // a long Ready list scrolls: the others get the room
 		}
 		for _, k := range m.tabLayout(ps).keys {
 			if slices.Contains(tabbedKeys, k) {
@@ -352,7 +353,7 @@ func (m *model) stackedView(head, tabs string, band []panel, tabKeys []panelID) 
 		// the stack took others in its room (stacked): each in full, the last one the rest
 		rest := m.h - top - 1
 		for i, p := range band[:n-1] {
-			hs[i] = want(p)
+			hs[i] = fits(p)
 			rest -= hs[i]
 		}
 		hs[n-1] = min(rest, want(band[n-1]))
