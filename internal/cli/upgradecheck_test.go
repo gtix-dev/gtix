@@ -110,6 +110,14 @@ func TestUpdateCheck(t *testing.T) {
 	if got := afterCommand(list); got != "v0.3.0" || started != 1 {
 		t.Fatalf("after the check: newer %q, started %d", got, started)
 	}
+	if got := newerRelease(); got != "v0.3.0" || notice(got) != "gtix v0.3.0 is available (this is v0.2.0): gtix upgrade" {
+		t.Fatalf("the monitor's newer release %q, notice %q", got, notice(got))
+	}
+	t.Setenv("GTIX_NO_UPDATE_CHECK", "1")
+	if newerRelease() != "" {
+		t.Fatal("switched off, the monitor still offers the newer release")
+	}
+	t.Setenv("GTIX_NO_UPDATE_CHECK", "")
 	// run again (by hand, from a script): it does not ask the proxy again that day
 	asked := proxyAsked
 	bg = upgradeCheckCmd()

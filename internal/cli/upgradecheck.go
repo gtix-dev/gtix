@@ -93,6 +93,20 @@ func afterCommand(cmd *cobra.Command) string {
 	return ""
 }
 
+// newerRelease is the newer release the cache knows of, for the monitor: "" when the check is
+// off or this is not a release build.
+func newerRelease() string {
+	if checkSwitchedOff() || !selfupdate.Valid(Version) {
+		return ""
+	}
+	return newChecker().Available(Version)
+}
+
+// notice is the line that tells a person of a newer release.
+func notice(newer string) string {
+	return "gtix " + newer + " is available (this is " + Version + "): gtix upgrade"
+}
+
 // upgradeCheckCmd is the background check: it asks the proxy and caches the answer, quietly.
 func upgradeCheckCmd() *cobra.Command {
 	return &cobra.Command{

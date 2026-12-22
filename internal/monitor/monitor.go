@@ -42,7 +42,10 @@ type Options struct {
 	// Version is the program's version, shown on the help page: a monitor left running
 	// across an upgrade says which build it is.
 	Version string
-	Edit    func(id string) *exec.Cmd
+	// Newer is the newer release the update check knows of ("" for none, nil: no check); it
+	// reads a cache, and is asked at most once a minute.
+	Newer func() string
+	Edit  func(id string) *exec.Cmd
 
 	clock func() time.Time // the time now; nil is time.Now (tests pin it)
 }
@@ -173,6 +176,9 @@ func Run(s *store.Store, o Options) error {
 		return err
 	}
 	m.d = d
+	if o.Newer != nil { // known at once, then asked again on reloads
+		m.chrome.newer, m.chrome.newerAt = o.Newer(), o.now()
+	}
 	_, err = tea.NewProgram(m, tea.WithAltScreen(), tea.WithMouseCellMotion()).Run()
 	return err
 }
@@ -255,6 +261,8 @@ type actState struct {
 
 // chromeState is what is drawn around and over the screens, and where a tap lands.
 type chromeState struct {
+	newer   string    // a newer release (Options.Newer), shown in the footer
+	newerAt time.Time // when Newer was asked
 	help    bool
 	pop     *popup // a message over the screen until a key or a tap closes it
 	note    string // short confirmation shown in the footer for a few seconds

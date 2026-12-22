@@ -25,6 +25,9 @@ func (m *model) screenButtons(compact bool, other string, last lastButton) []foo
 	if compact {
 		bs = []footButton{keyButton("/ find", runeKey('/')), keyButton("s sync", runeKey('s')), keyButton(other, runeKey('i')), keyButton("? help", runeKey('?'))}
 	}
+	if m.chrome.newer != "" && !compact { // first: a newer release (a phone keeps its buttons)
+		bs = append([]footButton{keyButton("⬆ "+m.chrome.newer, runeKey('U'))}, bs...)
+	}
 	if last == lastQuit && (m.zoomed() || m.board.filter != "" || m.board.focus == pScopes && m.prefs.scopeFind != "") {
 		last = lastBack // q would unzoom or clear the search first: the button says so
 	}

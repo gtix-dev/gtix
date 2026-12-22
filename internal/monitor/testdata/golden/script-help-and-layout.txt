@@ -67,7 +67,7 @@ Move
 
 View
   /  search         v  tabs / dashboard
-  s  sync           r  reload
+  s  sync           r  reload   U  ⬆ update
   z  zoom (or its digit again); back: out
 
 In Scopes (7, S)
@@ -153,7 +153,7 @@ Move
 
 View
   /  search         v  tabs / dashboard
-  s  sync           r  reload
+  s  sync           r  reload   U  ⬆ update
   z  zoom (or its digit again); back: out
 
 In Scopes (7, S)

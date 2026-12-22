@@ -64,6 +64,9 @@ func (m *model) open(r row) {
 func (m *model) flash(s string) { m.chrome.note, m.chrome.noteAt = s, m.o.now() }
 
 func (m *model) reload() {
+	if m.o.Newer != nil && m.o.now().Sub(m.chrome.newerAt) >= time.Minute { // the update check's cache
+		m.chrome.newer, m.chrome.newerAt = m.o.Newer(), m.o.now()
+	}
 	if ns := m.notes.take(); len(ns) > 0 {
 		m.flash(sWarn.Render(strings.Join(ns, " · ")))
 	}
@@ -197,6 +200,10 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	}
 	if m.chrome.help {
 		m.chrome.help = false
+		return nil
+	}
+	if key == "U" && m.chrome.newer != "" && (m.mode() == modeBoard || m.mode() == modeInsights) { // the ⬆ button
+		m.flash(sWarn.Render("gtix "+m.chrome.newer+" is available") + sDim.Render(" · quit and run: gtix upgrade"))
 		return nil
 	}
 	switch m.mode() {

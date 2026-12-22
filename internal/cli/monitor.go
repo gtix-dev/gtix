@@ -82,6 +82,7 @@ func monCmd() *cobra.Command {
 				return err
 			}
 			o.Version = Version
+			o.Newer = newerRelease
 			monitorSettings(c, &o)
 			store.Detached() // sync from the monitor must not ask on the terminal it draws on
 			o.Act = func(args ...string) (monitor.ActResult, error) {

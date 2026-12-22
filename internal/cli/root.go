@@ -69,15 +69,17 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 // Main runs the CLI and returns the process exit code.
 func Main() int {
 	cmd, err := Root().ExecuteC()
-	afterCommand(cmd) // the update check, in the background (the notice: gt-e15af4b9f9)
+	code := 0
 	if err != nil {
-		if errors.Is(err, errFound) {
-			return 1
+		code = 1
+		if !errors.Is(err, errFound) {
+			fmt.Fprintln(os.Stderr, "gtix:", err)
 		}
-		fmt.Fprintln(os.Stderr, "gtix:", err)
-		return 1
 	}
-	return 0
+	if newer := afterCommand(cmd); newer != "" { // the update check: last, after the output
+		fmt.Fprintln(os.Stderr, notice(newer))
+	}
+	return code
 }
 
 func open() (*store.Store, error) { return store.Open() }
