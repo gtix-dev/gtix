@@ -166,6 +166,9 @@ func logCmd() *cobra.Command {
 		Short: "Append to a ticket's log (progress, decision, blocker, result, ...)",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(c *cobra.Command, args []string) error {
+			if err := ticket.ValidateKind(ticket.Kind(kind)); err != nil {
+				return err
+			}
 			s, err := open()
 			if err != nil {
 				return err

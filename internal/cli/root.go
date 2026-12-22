@@ -245,3 +245,14 @@ func splitList(vals []string) []string {
 	}
 	return out
 }
+
+// validateLabels checks labels given to a ticket (removing one is never refused, so that a
+// label made before the check can go).
+func validateLabels(ls []string) error {
+	for _, l := range ls {
+		if err := ticket.ValidateLabel(l); err != nil {
+			return err
+		}
+	}
+	return nil
+}

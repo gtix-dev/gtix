@@ -31,7 +31,7 @@ func (f *fields) register(c *cobra.Command, create bool) {
 		fl.StringVar(&f.assignee, "assignee", "", "assignee (use - to clear)")
 		fl.StringVar(&f.scope, "set-scope", "", "move the ticket to this scope (- for none)")
 		fl.StringVar(&f.branch, "branch", "", "code branch the work is on (after a branch was renamed; - clears)")
-		fl.StringSliceVar(&f.addLabels, "add-label", nil, "add labels, keeping the others")
+		fl.StringSliceVar(&f.addLabels, "add-label", nil, "add labels, keeping the others (no spaces)")
 		fl.StringSliceVar(&f.rmLabels, "rm-label", nil, "remove labels")
 	}
 	fl.StringVarP(&f.typ, "type", "t", "", "task|bug|feature|epic|chore")
@@ -44,9 +44,9 @@ func (f *fields) register(c *cobra.Command, create bool) {
 	if !create {
 		fl.BoolVar(&f.appendText, "append", false, "add the description / acceptance criteria to the end instead of replacing them")
 	}
-	labelHelp := "labels (repeatable or comma separated)"
+	labelHelp := "labels (repeatable or comma separated; no spaces)"
 	if !create {
-		labelHelp = "set the labels, replacing all others (see --add-label, --rm-label)"
+		labelHelp = "set the labels, replacing all others (no spaces; see --add-label, --rm-label)"
 	}
 	fl.StringSliceVarP(&f.labels, "label", "l", nil, labelHelp)
 	if create {
@@ -121,10 +121,18 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		}
 	}
 	if set("label") {
-		t.Labels = splitList(f.labels)
+		ls := splitList(f.labels)
+		if err := validateLabels(ls); err != nil {
+			return nil, err
+		}
+		t.Labels = ls
 	}
 	if set("add-label") {
-		for _, l := range splitList(f.addLabels) {
+		add := splitList(f.addLabels)
+		if err := validateLabels(add); err != nil {
+			return nil, err
+		}
+		for _, l := range add {
 			if !slices.Contains(t.Labels, l) {
 				t.Labels = append(t.Labels, l)
 			}
@@ -412,6 +420,11 @@ func editCmd() *cobra.Command {
 			}
 			if _, err := ticket.ParseStatus(string(after.Status)); err != nil {
 				return saved(err)
+			}
+			for _, l := range after.Labels { // a label it had already may stay, as --rm-label can take it away
+				if err := ticket.ValidateLabel(l); err != nil && !slices.Contains(before.Labels, l) {
+					return saved(err)
+				}
 			}
 			errRaced := errors.New("changed while you were editing")
 			_, err = change(s, id, "edit", func(t *ticket.Ticket) ([]ticket.Entry, error) {

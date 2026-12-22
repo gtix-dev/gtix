@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -211,14 +212,14 @@ func ghTicket(is ghIssue, id string) (ImportTicket, error) {
 			prioritized = true
 			continue
 		}
-		if name := labelName(name); !slices.Contains(t.Labels, name) {
+		if name := labelName(name); name != "" && !slices.Contains(t.Labels, name) && keepLabel(is.Number, name) {
 			t.Labels = append(t.Labels, name)
 		}
 	}
 	// the milestone becomes a label; one named like m1 or v2-m3 ranks the work in ready and
 	// next by its number
 	if m := is.Milestone; m != nil {
-		if name := labelName(m.Title); name != "" && !slices.Contains(t.Labels, name) {
+		if name := labelName(m.Title); name != "" && !slices.Contains(t.Labels, name) && keepLabel(is.Number, name) {
 			t.Labels = append(t.Labels, name)
 		}
 	}
@@ -243,6 +244,16 @@ func ghTicket(is ghIssue, id string) (ImportTicket, error) {
 	}
 	slices.SortStableFunc(log, func(a, b ticket.Entry) int { return a.TS.Compare(b.TS) })
 	return ImportTicket{Ticket: t, Log: log}, nil
+}
+
+// keepLabel says whether a GitHub label (as labelName made it) can be a gtix label; one that
+// cannot (too long, control characters) is left out with a note, not the whole import.
+func keepLabel(issue int, name string) bool {
+	if err := ticket.ValidateLabel(name); err != nil {
+		fmt.Fprintf(os.Stderr, "gtix: note: issue #%d: label left out: %v\n", issue, err)
+		return false
+	}
+	return true
 }
 
 // labelName makes a GitHub label or milestone title one gtix label: spaces, commas and

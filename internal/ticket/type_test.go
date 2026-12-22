@@ -30,3 +30,23 @@ func TestTypeEncoding(t *testing.T) {
 		t.Fatalf("validate: %v", err)
 	}
 }
+
+// The labels and log kinds gtix writes itself pass its checks, so its exports import again;
+// a space of any kind, a comma or a control character makes a label invalid.
+func TestOwnLabelsAndKindsPass(t *testing.T) {
+	for _, k := range []Kind{KindCreate, KindStatus, KindHandoff, KindReview, KindUpdate, KindLink, KindDecision, KindBlocker, "progress", "result", "comment"} {
+		if err := ValidateKind(k); err != nil {
+			t.Errorf("kind %q: %v", k, err)
+		}
+	}
+	for _, l := range append([]string{"m1", "good-first-issue", "lumen-m2", "search-later"}, laterLabels...) {
+		if err := ValidateLabel(l); err != nil {
+			t.Errorf("label %q: %v", l, err)
+		}
+	}
+	for _, l := range []string{"", "a b", "a\u00a0b", "a,b", "a\tb", "a\x01b", strings.Repeat("x", 101)} {
+		if ValidateLabel(l) == nil {
+			t.Errorf("label %q passed", l)
+		}
+	}
+}

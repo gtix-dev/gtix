@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -158,10 +157,6 @@ func checkString(p param, s string) error {
 	return nil
 }
 
-var (
-	validWord = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
-)
-
 func isID(s string) error {
 	if len(s) > 100 || ticket.ValidateID(s) != nil {
 		return fmt.Errorf("%q is not a ticket id (letters, digits, . _ -; a unique prefix will do)", s)
@@ -199,19 +194,9 @@ func text(max int) func(string) error {
 	}
 }
 
-func isLabel(s string) error {
-	if s == "" || len(s) > 100 || strings.ContainsAny(s, ", ") || strings.IndexFunc(s, unicode.IsControl) >= 0 {
-		return fmt.Errorf("%q is not a label (no spaces or commas)", s)
-	}
-	return nil
-}
+func isLabel(s string) error { return ticket.ValidateLabel(s) }
 
-func isKind(s string) error {
-	if len(s) > 32 || !validWord.MatchString(s) {
-		return fmt.Errorf("%q is not an entry kind (a lowercase word: progress, decision, blocker, result)", s)
-	}
-	return nil
-}
+func isKind(s string) error { return ticket.ValidateKind(ticket.Kind(s)) }
 
 const textMax = 64 << 10
 

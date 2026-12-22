@@ -180,7 +180,7 @@ readers must accept any order and any valid YAML.
 | `status` | string | yes | `open`, `in_progress`, `in_review`, `closed` (`ticket.Statuses`) |
 | `type` | string | yes | `task`, `bug`, `feature`, `epic`, `chore` (`ticket.Types`); gtix writes `task` by default |
 | `priority` | int | yes | 0..4, 0 highest (shown as P0..P4); a missing key reads as 0 |
-| `labels` | list of strings | no | free labels; some have meaning, see 4.1 |
+| `labels` | list of strings | no | free labels, each one word of at most 100 bytes without spaces, commas or control characters (gtix and its MCP server refuse others); some have meaning, see 4.1 |
 | `scope` | string | no | the feature the ticket belongs to: letters, digits, `.` `-` `_` `/` (`ValidateScope`) |
 | `parent` | string | no | id of the parent (usually an epic) |
 | `deps` | list of strings | no | ids this ticket waits on |
@@ -242,7 +242,7 @@ every line and keep all other keys, including unknown ones (`renameInLog`).
 | `ticket` | string | yes | the ticket id |
 | `actor` | string | yes | who: `$GTIX_ACTOR`, else git `user.name`, else `$USER`, else `unknown` |
 | `branch` | string | no | the code branch checked out (absent outside git or on a detached HEAD) |
-| `kind` | string | yes | see below |
+| `kind` | string | yes | a lowercase word of at most 32 bytes: a letter, then letters, digits, `-` or `_` (`gtix log -k` and `gtix import` refuse others); see below |
 | `msg` | string | no | the text; may be multi-line |
 | `from`, `to` | string (status) | no | status change, for `status` and `review` |
 | `handoff` | object | no | for `handoff`: `done`, `remaining`, `decisions`, `uncertain`, each a list of strings, each omitted when empty |

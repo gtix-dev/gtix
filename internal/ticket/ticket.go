@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"gopkg.in/yaml.v3"
 )
@@ -108,6 +109,26 @@ func TypeNames() []string {
 		names[i] = string(x)
 	}
 	return names
+}
+
+var validKind = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+
+// ValidateLabel checks a label: one word of at most 100 bytes, without spaces of any kind
+// or commas (lists of labels are written with them) and without control characters.
+func ValidateLabel(l string) error {
+	bad := func(r rune) bool { return r == ',' || unicode.IsSpace(r) || unicode.IsControl(r) }
+	if l == "" || len(l) > 100 || strings.IndexFunc(l, bad) >= 0 {
+		return fmt.Errorf("%q is not a label (no spaces or commas)", l)
+	}
+	return nil
+}
+
+// ValidateKind checks the kind of a log entry: a lowercase word of at most 32 bytes.
+func ValidateKind(k Kind) error {
+	if len(k) > 32 || !validKind.MatchString(string(k)) {
+		return fmt.Errorf("%q is not an entry kind (a lowercase word: progress, decision, blocker, result)", k)
+	}
+	return nil
 }
 
 // PriorityNames are the priorities as written, P0 (the highest) to P4.

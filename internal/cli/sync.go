@@ -200,7 +200,7 @@ something is wrong; the tickets are added in one commit. The importers read file
 }
 
 // validateImport checks what the store relies on: valid ids, statuses, types, priorities,
-// scopes and plausible times.
+// scopes, labels, log entry kinds and plausible times.
 func validateImport(it *ImportTicket) error {
 	t := &it.Ticket
 	if err := ticket.ValidateID(t.ID); err != nil {
@@ -241,6 +241,9 @@ func validateImport(it *ImportTicket) error {
 			return err
 		}
 	}
+	if err := validateLabels(t.Labels); err != nil {
+		return err
+	}
 	for _, ref := range append([]string{t.Parent}, t.Deps...) {
 		if ref == "" {
 			continue
@@ -264,6 +267,9 @@ func validateImport(it *ImportTicket) error {
 		}
 		if e.Kind == "" {
 			return errors.New("log entry without a kind")
+		}
+		if err := ticket.ValidateKind(e.Kind); err != nil {
+			return fmt.Errorf("log entry: %w", err)
 		}
 	}
 	return nil
