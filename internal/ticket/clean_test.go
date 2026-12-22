@@ -37,7 +37,7 @@ func TestPercentilesUseTheNearestRank(t *testing.T) {
 // An open ticket under a closed epic was left behind: it comes last, and its epic is warned about.
 func TestTicketsUnderAClosedEpicAreNotReady(t *testing.T) {
 	now := time.Now()
-	mk := func(id, parent string, st Status, typ string) *Ticket {
+	mk := func(id, parent string, st Status, typ Type) *Ticket {
 		return &Ticket{ID: id, Parent: parent, Status: st, Type: typ, Priority: 1, Created: now}
 	}
 	ts := []*Ticket{

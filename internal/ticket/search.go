@@ -9,7 +9,7 @@ import (
 // Match reports whether a ticket matches every word of a filter: @person (assignee),
 // #label, type:x, p0..p4, or text in its id, title, labels, assignee, branch or type.
 func Match(t *Ticket, filter string) bool {
-	hay := strings.ToLower(t.ID + " " + t.Title + " " + strings.Join(t.Labels, " ") + " " + t.Assignee + " " + t.Branch + " " + t.Type)
+	hay := strings.ToLower(t.ID + " " + t.Title + " " + strings.Join(t.Labels, " ") + " " + t.Assignee + " " + t.Branch + " " + string(t.Type))
 	for w := range strings.FieldsSeq(strings.ToLower(filter)) {
 		if ok, special := matchSpecial(t, w); special {
 			if !ok {
@@ -30,7 +30,7 @@ func matchSpecial(t *Ticket, w string) (ok, special bool) {
 	case strings.HasPrefix(w, "#") && len(w) > 1:
 		return slices.ContainsFunc(t.Labels, func(l string) bool { return strings.ToLower(l) == w[1:] }), true
 	case strings.HasPrefix(w, "type:"):
-		return strings.ToLower(t.Type) == w[5:], true
+		return strings.ToLower(string(t.Type)) == w[5:], true
 	case len(w) == 2 && w[0] == 'p' && w[1] >= '0' && w[1] <= '4':
 		return t.Priority == int(w[1]-'0'), true
 	}
@@ -70,7 +70,7 @@ func Search(ts []*Ticket, logs map[string][]Entry, q string) []Hit {
 			{"id", strings.ToLower(t.ID), 100},
 			{"title", strings.ToLower(t.Title), 10},
 			{"label", strings.ToLower(strings.Join(t.Labels, " ")), 8},
-			{"assignee", strings.ToLower(t.Assignee + " " + t.Branch + " " + t.Type), 4},
+			{"assignee", strings.ToLower(t.Assignee + " " + t.Branch + " " + string(t.Type)), 4},
 			{"description", strings.ToLower(t.Description), 3},
 			{"acceptance", strings.ToLower(t.Acceptance), 2},
 			{"log", logText.String(), 1},

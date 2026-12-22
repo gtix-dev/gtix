@@ -67,13 +67,16 @@ func ParseStatus(s string) (Status, error) {
 // TimeLayout is how gtix prints a moment for people: date and minute.
 const TimeLayout = "2006-01-02 15:04"
 
+// Type is what kind of work a ticket is: task, bug, feature, epic or chore.
+type Type string
+
 // Ticket types.
 const (
-	TypeTask    = "task"
-	TypeBug     = "bug"
-	TypeFeature = "feature"
-	TypeEpic    = "epic"
-	TypeChore   = "chore"
+	TypeTask    Type = "task"
+	TypeBug     Type = "bug"
+	TypeFeature Type = "feature"
+	TypeEpic    Type = "epic"
+	TypeChore   Type = "chore"
 )
 
 var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -88,14 +91,23 @@ func ValidateID(id string) error {
 }
 
 // Types lists the accepted ticket types.
-var Types = []string{TypeTask, TypeBug, TypeFeature, TypeEpic, TypeChore}
+var Types = []Type{TypeTask, TypeBug, TypeFeature, TypeEpic, TypeChore}
 
 // ValidateType checks a ticket type.
-func ValidateType(t string) error {
+func ValidateType(t Type) error {
 	if slices.Contains(Types, t) {
 		return nil
 	}
-	return fmt.Errorf("invalid type %q (want one of %s)", t, strings.Join(Types, ", "))
+	return fmt.Errorf("invalid type %q (want one of %s)", t, strings.Join(TypeNames(), ", "))
+}
+
+// TypeNames are the names of Types, in their order.
+func TypeNames() []string {
+	names := make([]string, len(Types))
+	for i, x := range Types {
+		names[i] = string(x)
+	}
+	return names
 }
 
 // ParsePriority accepts "0".."4" or "P0".."P4".
@@ -112,7 +124,7 @@ type Ticket struct {
 	ID         string    `yaml:"id" json:"id"`
 	Title      string    `yaml:"title" json:"title"`
 	Status     Status    `yaml:"status" json:"status"`
-	Type       string    `yaml:"type" json:"type"`
+	Type       Type      `yaml:"type" json:"type"`
 	Priority   int       `yaml:"priority" json:"priority"`
 	Labels     []string  `yaml:"labels,omitempty" json:"labels,omitempty"`
 	Scope      string    `yaml:"scope,omitempty" json:"scope,omitempty"` // the feature it belongs to
@@ -341,7 +353,7 @@ type JSON struct {
 	ID          string     `json:"id"`
 	Title       string     `json:"title"`
 	Status      Status     `json:"status"`
-	Type        string     `json:"type"`
+	Type        Type       `json:"type"`
 	Priority    int        `json:"priority"`
 	Labels      []string   `json:"labels"`
 	Scope       string     `json:"scope"`

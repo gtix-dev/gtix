@@ -199,7 +199,7 @@ func Ticket(old, cur *ticket.Ticket, added []ticket.Entry, me string) []Change {
 				actor = e.Actor
 			}
 		}
-		text := "new " + cur.Type + " " + cur.PriorityLabel() + by(actor)
+		text := "new " + string(cur.Type) + " " + cur.PriorityLabel() + by(actor)
 		if cur.Assignee != "" && cur.Assignee != actor {
 			text += ", for " + cur.Assignee
 		}

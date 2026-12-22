@@ -61,7 +61,7 @@ func TestInsightsMeasureFlowAndForecastChains(t *testing.T) {
 func TestForecastMarksTheChainThatEndsLast(t *testing.T) {
 	now := t0.Add(30 * 24 * time.Hour)
 	var ts []*Ticket
-	closed := func(id, typ string, lead time.Duration) {
+	closed := func(id string, typ Type, lead time.Duration) {
 		x := tk(id, Closed, 2)
 		x.Type, x.ClosedAt = typ, t0.Add(lead)
 		ts = append(ts, x)

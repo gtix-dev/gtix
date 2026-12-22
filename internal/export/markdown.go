@@ -77,7 +77,7 @@ func Markdown(w io.Writer, d Data) error {
 
 func mdTicket(b *bytes.Buffer, a *ticket.Analysis, t *ticket.Ticket) {
 	fmt.Fprintf(b, "### %s: %s\n\n", t.ID, md(t.Title))
-	fields := []string{"**" + t.PriorityLabel() + "**", md(t.Type)}
+	fields := []string{"**" + t.PriorityLabel() + "**", md(string(t.Type))}
 	if t.Status == ticket.Open && isReady(a, t) {
 		fields = append(fields, "ready")
 	}

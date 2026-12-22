@@ -261,7 +261,7 @@ func lf(s string) string {
 }
 
 // labelType is the ticket type a label names: bug, type: feature, kind/chore, enhancement.
-func labelType(name string) (string, bool) {
+func labelType(name string) (ticket.Type, bool) {
 	l := strings.ToLower(stripLabelKey(name, "type", "kind"))
 	switch l {
 	case "bug", "defect":

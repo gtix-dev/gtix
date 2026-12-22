@@ -97,7 +97,7 @@ func listCmd() *cobra.Command {
 				case !a.View.Shows(t):
 				case len(want) > 0 && !want[t.Status]:
 				case len(want) == 0 && !closed && t.Status == ticket.Closed:
-				case typ != "" && t.Type != typ:
+				case typ != "" && t.Type != ticket.Type(typ):
 				case parent != "" && t.Parent != parent:
 				case slices.ContainsFunc(splitList(labels), func(l string) bool { return !t.HasLabel(l) }):
 				default:

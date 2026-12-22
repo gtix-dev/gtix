@@ -188,7 +188,7 @@ func detailIdentity(d *data, l *detailBuf, t *ticket.Ticket) {
 	if t.Scope != "" {
 		scope = "  " + sScope.Faint(false).Render("◇"+t.Scope)
 	}
-	l.add(trunc(idBadge(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+t.Type)+scope, w))
+	l.add(trunc(idBadge(t.ID)+"  "+badge(t.Status)+"  "+prio(t)+sDim.Render(" · "+string(t.Type))+scope, w))
 	l.add(wrapIndent(sBold.Render(t.Title), w, "", "")...)
 	if len(t.Labels) > 0 {
 		var ls []string

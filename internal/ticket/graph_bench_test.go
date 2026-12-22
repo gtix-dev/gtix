@@ -78,7 +78,7 @@ func genPlan(n int, seed int64) *benchPlan {
 				t.Deps = append(t.Deps, fmt.Sprintf("gt-%06x", r.Intn(i))) // across epics
 			}
 			prevInEpic[e.ID] = t.ID
-			t.Type = []string{"task", "task", "task", "bug", "feature", "chore"}[r.Intn(6)]
+			t.Type = []Type{"task", "task", "task", "bug", "feature", "chore"}[r.Intn(6)]
 		}
 		t.Scope = fmt.Sprintf("feature-%d", (i/400)%12)
 		if r.Intn(5) == 0 {

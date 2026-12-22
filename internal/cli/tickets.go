@@ -68,10 +68,10 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 		t.Title = f.title
 	}
 	if set("type") {
-		if err := ticket.ValidateType(f.typ); err != nil {
+		if err := ticket.ValidateType(ticket.Type(f.typ)); err != nil {
 			return nil, err
 		}
-		t.Type = f.typ
+		t.Type = ticket.Type(f.typ)
 	}
 	if set("priority") {
 		p, err := ticket.ParsePriority(f.prio)

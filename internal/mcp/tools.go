@@ -287,7 +287,7 @@ var tools = []tool{
 		params: []param{
 			{name: "title", typ: "string", desc: "one-line title", required: true, check: line(300)},
 			{name: "priority", typ: "string", desc: "P0 (highest) .. P4; default P2", enum: priorities},
-			{name: "type", typ: "string", desc: "default task", enum: ticket.Types},
+			{name: "type", typ: "string", desc: "default task", enum: ticket.TypeNames()},
 			{name: "parent", typ: "string", desc: "parent ticket (an epic) the new one belongs to", check: isID},
 			{name: "labels", typ: "array", desc: "labels, without spaces or commas", check: isLabel},
 			{name: "description", typ: "string", desc: "description (markdown)", check: text(textMax)},

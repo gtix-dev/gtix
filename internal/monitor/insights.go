@@ -218,7 +218,7 @@ func (d *data) ganttPanel(w int) ([]string, []intent) {
 	lines = append(lines, xaxis(w, labelW, label{nowCol, "now"}, label{cols - 1, to.Format("01-02")}, label{0, from.Format("01-02")}))
 	var by []string
 	for _, typ := range ticket.Types {
-		if s := in.LeadBy[typ]; s.N >= 3 {
+		if s := in.LeadBy[string(typ)]; s.N >= 3 {
 			by = append(by, fmt.Sprintf("%s %s", typ, dur(s.P50)))
 		}
 	}
@@ -397,7 +397,7 @@ func (d *data) mixPanel(w int) ([]string, []intent) {
 	prios := open(func(t *ticket.Ticket) []string { return []string{t.PriorityLabel()} })
 	slices.SortFunc(prios, func(x, y kv) int { return cmp.Compare(x.k, y.k) })
 	section("open by priority", prios, 5, strings.ToLower)
-	section("open by type", open(func(t *ticket.Ticket) []string { return []string{t.Type} }), 5, func(k string) string { return "type:" + k })
+	section("open by type", open(func(t *ticket.Ticket) []string { return []string{string(t.Type)} }), 5, func(k string) string { return "type:" + k })
 	section("open by label", open(func(t *ticket.Ticket) []string { return t.Labels }), 6, func(k string) string { return "#" + k })
 	return lines, acts
 }

@@ -88,7 +88,7 @@ func HTML(w io.Writer, d Data) error {
 	for _, g := range gs {
 		hg := htmlGroup{Key: g.Key, Title: g.Title, Count: g.Count, Unlisted: g.Unlisted()}
 		for _, t := range g.Tickets {
-			ht := htmlTicket{htmlRef: ref(t), Type: t.Type, Assignee: t.Assignee, Reviewer: t.Reviewer,
+			ht := htmlTicket{htmlRef: ref(t), Type: string(t.Type), Assignee: t.Assignee, Reviewer: t.Reviewer,
 				Scope: t.Scope, Branch: t.Branch, Labels: t.Labels, Description: t.Description,
 				Acceptance: t.Acceptance, Created: stamp(t.Created), Updated: stamp(t.Updated),
 				ClosedAt: stamp(t.ClosedAt), Ready: t.Status == ticket.Open && isReady(a, t)}

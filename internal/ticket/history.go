@@ -181,7 +181,7 @@ func (in *Insights) tickets(ts []*Ticket, tl map[string][]Change) {
 		if t.Status == Closed && !closedAt.IsZero() {
 			lead := closedAt.Sub(t.Created)
 			in.Leads = append(in.Leads, lead)
-			byType[t.Type] = append(byType[t.Type], lead)
+			byType[string(t.Type)] = append(byType[string(t.Type)], lead)
 			if !started.IsZero() && closedAt.After(started) {
 				cycles = append(cycles, closedAt.Sub(started))
 			}
@@ -282,7 +282,7 @@ func (in *Insights) schedule(a *Analysis, tl map[string][]Change) {
 	// Tickets closed right after creation give zero medians; a bar needs a length, or every
 	// chain ends at the same moment and none is critical.
 	est := func(t *Ticket) time.Duration {
-		if s := in.LeadBy[t.Type]; s.N >= 3 {
+		if s := in.LeadBy[string(t.Type)]; s.N >= 3 {
 			return max(s.P50, time.Hour)
 		}
 		if in.Lead.N > 0 {
