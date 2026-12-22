@@ -238,9 +238,9 @@ func (m *model) boardKey(key string) tea.Cmd {
 		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
 	case ",":
 		m.openSettings()
-	case "S": // Scopes zoomed, on every screen that has it
-		if ps.has(pScopes) {
-			m.board.focus, m.board.zoom = pScopes, pScopes
+	case "S", "E": // Scopes, Epics zoomed, on every screen that has it
+		if k := map[string]panelID{"S": pScopes, "E": pEpics}[key]; ps.has(k) {
+			m.board.focus, m.board.zoom = k, k
 		}
 	case "z":
 		m.board.zoom = ""

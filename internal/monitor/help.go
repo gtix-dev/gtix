@@ -7,12 +7,12 @@ const (
 	helpBoard = `gtix monitor · board
 
 Views
-  1  In progress    6  Critical path
-  2  In review      7  Scopes (S: zoomed)
-  3  Ready · next   8  Warnings
-  4  Epics          9  Activity
-  5  Blocked        i  Insights
-  m  More (Closed…) ,  Settings
+  1  In progress        6  Critical path
+  2  In review          7  Scopes (S: zoomed)
+  3  Ready · next       8  Warnings
+  4  Epics (E: zoomed)  9  Activity
+  5  Blocked            i  Insights
+  m  More (Closed…)     ,  Settings
 
 Move
   tab ⇧tab ← → [ ]  panel

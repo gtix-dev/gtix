@@ -41,6 +41,7 @@ y / Y                        copy its id / add its id to a list and copy the lis
                              (`gt-1 gt-2`; Y on an id already there takes it out, and leaves the
                              clipboard as it is when the list is left empty; y starts it over)
 n                            new ticket (under the selected epic), opened to edit with e
+4 E                          Epics panel (E zoomed)
 7 S                          Scopes panel (S zoomed), the only place to choose what the board shows: All
                              tickets first, then every scope, (unscoped) last; ▶ marks the view
                              and the cursor opens on it. enter (or a tap) views it for this

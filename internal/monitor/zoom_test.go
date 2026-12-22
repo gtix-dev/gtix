@@ -55,6 +55,10 @@ func TestZoom(t *testing.T) {
 	if m.board.focus != pScopes || !m.zoomed() {
 		t.Fatalf("S: focus %q zoomed %v", m.board.focus, m.zoomed())
 	}
+	key("E")
+	if m.board.focus != pEpics || !m.zoomed() {
+		t.Fatalf("E: focus %q zoomed %v", m.board.focus, m.zoomed())
+	}
 	key("v") // the other layout: no zoom
 	if m.board.zoom != "" {
 		t.Fatal("v kept the zoom")
