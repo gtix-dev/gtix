@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -652,23 +653,28 @@ func TestReviewRoundNine(t *testing.T) {
 		t.Fatal("- in Activity folded c's tree")
 	}
 
-	for w := 30; w <= 109; w++ {
-		m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
-		ps := m.d.panels("", m.prefs)
-		bar := m.tabLayout(ps)
-		if barWidth(append(slices.Clone(bar.labels), "!More ▾")) > w {
-			continue // too narrow for More next to the primary tabs at all (an older limit)
-		}
-		for _, p := range ps {
-			if p.key == "more" || slices.Contains(bar.keys, p.key) {
-				continue
-			}
-			m.focusPanel(p.key)
-			if line := strings.Split(ansi.Strip(m.View()), "\n")[2]; !strings.Contains(line, "▾]") {
-				t.Fatalf("%d wide, %s shown: no More button in %q", w, p.key, line)
+	// More has its button from 22 wide on (28 with a filter's Found tab): the counts, then the
+	// longer names make room, and no tab keeps its count once the primary ones dropped theirs
+	for _, f := range []struct {
+		filter string
+		from   int
+	}{{"", 22}, {"a", 28}} {
+		m.board.filter = f.filter
+		for w := f.from; w <= 109; w++ {
+			m.Update(tea.WindowSizeMsg{Width: w, Height: 25})
+			for _, p := range m.d.panels(f.filter, m.prefs) {
+				m.focusPanel(p.key)
+				line := strings.Split(ansi.Strip(m.View()), "\n")[2]
+				if !strings.Contains(line, "▾]") {
+					t.Fatalf("%d wide, %s shown: no More button in %q", w, p.key, line)
+				}
+				if strings.HasPrefix(line, "[Now]") && regexp.MustCompile(`\[[^]]* \d+\]`).MatchString(line) {
+					t.Fatalf("%d wide: a tab keeps its count next to the bare ones in %q", w, line)
+				}
 			}
 		}
 	}
+	m.board.filter = ""
 }
 
 // The tenth review: no screen draws more lines than the terminal has.
@@ -1007,5 +1013,19 @@ func TestReviewRoundEighteen(t *testing.T) {
 		if lw := lipgloss.Width(l); lw > w || !strings.HasSuffix(ansi.Strip(l), "界█") {
 			t.Fatalf("%d wide: %q (%d)", w, ansi.Strip(l), lw)
 		}
+	}
+}
+
+// Once the primary tabs dropped their counts for More, a secondary tab that fits has none
+// either: two-digit counts make room for Epics only without them.
+func TestNarrowTabsHaveNoCounts(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 38, 25)
+	ps := panelList{
+		{key: pActive, short: "Now", n: 12}, {key: pReview, short: "Review", n: 10},
+		{key: pReady, short: "Next", n: 15}, {key: pEpics, short: "Epics", n: 3},
+	}
+	bar := m.tabLayout(ps)
+	if want := []string{"Now", "Review", "Next", "Epics"}; !slices.Equal(bar.labels, want) {
+		t.Fatalf("38 wide: tabs %q, want %q", bar.labels, want)
 	}
 }

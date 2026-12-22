@@ -69,7 +69,8 @@ tickets need, so all three stay in sight; the room they leave goes to the other 
 a tab (Epics, Blocked, …), stacked below in the bar's order, so a tall screen shows more of the
 board at once. The tab bar marks the focused one. A wider bar
 names the tabs in full and shows the other panels (Epics, Blocked, …) as tabs too while they
-fit, More always last. A panel with a tab is part of the board: drawn as a box like Now,
+fit, More always last. A narrower bar drops the counts first (the panel titles have them),
+then shortens Review to Rev and More to ▾, so More keeps its button. A panel with a tab is part of the board: drawn as a box like Now,
 Review and Next, `tab` / `→` reach it in the bar's order, and back on it asks to quit, as on
 Now. **More ▾** lists only the panels without a tab and opens them one at a time at full
 height, in the same box; back there returns to the menu, and back on the menu to the tab

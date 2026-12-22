@@ -68,7 +68,11 @@ type tabs struct {
 	labels  []string
 	primary int
 	full    bool
+	tiny    bool // the shortest names: More is only ▾
 }
+
+// tinyNames are the primary tabs' names on the narrowest screens, where only those differ.
+var tinyNames = map[panelID]string{pReview: "Rev", pFound: "Fnd"}
 
 // tabLayout decides which panels have a tab at this width: the primary ones (named in full
 // when the bar fits), then the others in order while they fit, leaving room for More. The
@@ -89,6 +93,21 @@ func (m *model) tabLayout(ps panelList) tabs {
 	warned := "" // More carries a "!" while Warnings have no tab
 	if ps.has(pWarnings) {
 		warned = "!"
+	}
+	// narrow: the counts go first (each panel's title has them), then the longer names, so
+	// that More keeps its room
+	bare := false // no counts on any tab
+	if barWidth(append(slices.Clone(t.labels), warned+"More ▾")) > m.w {
+		bare = true
+		for i, k := range t.keys {
+			t.labels[i] = ps[ps.index(k)].short
+		}
+		if barWidth(append(slices.Clone(t.labels), warned+"More ▾")) > m.w {
+			for i, k := range t.keys {
+				t.labels[i] = cmp.Or(tinyNames[k], t.labels[i])
+			}
+			t.tiny = true
+		}
 	}
 	if barWidth(append(slices.Clone(long), warned+"More panels ▾")) <= m.w {
 		t.labels, t.full = long, true
@@ -112,7 +131,7 @@ func (m *model) tabLayout(ps panelList) tabs {
 			}
 			more = warn + more
 			l := q.short
-			if q.n >= 0 {
+			if q.n >= 0 && !bare {
 				l = fmt.Sprintf("%s %d", q.short, q.n)
 			}
 			if k == pWarnings {
@@ -157,6 +176,9 @@ func (m *model) tabbedView() string {
 	}
 	if barWidth(append(slices.Clone(labels), more)) > w { // a long panel name does not fit: More
 		more = "More ▾"
+		if bar.tiny {
+			more = "▾"
+		}
 		if warn {
 			more = sBad.Render("!") + more
 		}
