@@ -57,7 +57,7 @@ func (o Options) now() time.Time {
 	return time.Now()
 }
 
-func load(s *store.Store, l *store.Loader, o Options, p prefs, prev *data) (*data, error) {
+func load(s *store.Store, l *store.Loader, o Options, p prefs) (*data, error) {
 	sn, err := l.Load()
 	if err != nil {
 		return nil, err
@@ -79,15 +79,12 @@ func load(s *store.Store, l *store.Loader, o Options, p prefs, prev *data) (*dat
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
 	d := &data{closed: p.closed, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
 		last: last, sync: s.Status(), now: now}
-	if prev != nil {
-		d.syncedAt, d.syncMsg = prev.syncedAt, prev.syncMsg
-	}
 	return d, nil
 }
 
 // Snapshot renders the dashboard once, without interaction, rows per panel at most.
 func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
-	d, err := load(s, &store.Loader{S: s}, o, prefs{}, nil)
+	d, err := load(s, &store.Loader{S: s}, o, prefs{})
 	if err != nil {
 		return "", err
 	}
@@ -95,7 +92,7 @@ func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
 	lay := makeLayout(ps, width)
 	height := func(p panel) int { return min(want(p), rows+3) }
 	var b strings.Builder
-	b.WriteString(d.header(width) + "\n")
+	b.WriteString(d.header(width, synced{}) + "\n")
 	ws := colWidths(width, len(lay.cols))
 	var cols []string
 	for ci, c := range lay.cols {
@@ -124,7 +121,7 @@ func frame(s *store.Store, o Options, p prefs, width, height int, focus string) 
 	m := newModel(s, o)
 	m.prefs = p
 	m.w, m.h, m.board.focus = width, height, panelID(focus)
-	d, err := load(s, m.l, o, p, nil)
+	d, err := load(s, m.l, o, p)
 	if err != nil {
 		return "", err
 	}
@@ -164,7 +161,7 @@ func Run(s *store.Store, o Options) error {
 	}()
 	m := newModel(s, o)
 	m.notes = notes
-	d, err := load(s, m.l, o, prefs{}, nil)
+	d, err := load(s, m.l, o, prefs{})
 	if err != nil {
 		return err
 	}
@@ -231,6 +228,7 @@ type insightState struct {
 // syncState is the background sync.
 type syncState struct {
 	running bool
+	shown   synced // the last sync's time and what it said, for the header
 	err     string // the error of the last sync, if it failed
 	gen     int    // generation of the periodic sync timer
 	// news is what the syncs since the last s brought for the user, newsAll the rest
@@ -344,7 +342,7 @@ func (m *model) screenView() string {
 	m.focusIndex(ps, order)
 	m.numbers(ps, order)
 
-	head := m.d.header(m.w)
+	head := m.d.header(m.w, m.sync.shown)
 	headH := lipgloss.Height(head)
 	bodyH := max(m.h-headH-1, 6)
 	bottomH := 0

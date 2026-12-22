@@ -26,7 +26,7 @@ func loaded(t *testing.T, s *store.Store, o Options, w, h int) *model {
 	}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
@@ -281,8 +281,8 @@ func TestSyncWithoutRemoteCommitsPending(t *testing.T) {
 		t.Fatalf("q with a change pending quit at once: note %q", m.chrome.note)
 	}
 	_, cmd := m.Update(runeKey('s'))
-	if cmd == nil || !m.sync.running || !strings.Contains(m.d.syncMsg, "committing…") {
-		t.Fatalf("s: cmd %v syncing %v msg %q", cmd, m.sync.running, m.d.syncMsg)
+	if cmd == nil || !m.sync.running || !strings.Contains(m.sync.shown.msg, "committing…") {
+		t.Fatalf("s: cmd %v syncing %v msg %q", cmd, m.sync.running, m.sync.shown.msg)
 	}
 	if _, again := m.Update(runeKey('s')); again != nil {
 		t.Fatal("a second s while the first runs started another")
@@ -368,7 +368,7 @@ func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -558,8 +558,8 @@ func TestSyncWithRemotePushesPending(t *testing.T) {
 		t.Fatalf("header: %s", v)
 	}
 	_, cmd := m.Update(runeKey('s'))
-	if cmd == nil || !strings.Contains(m.d.syncMsg, "syncing…") {
-		t.Fatalf("s: cmd %v msg %q", cmd, m.d.syncMsg)
+	if cmd == nil || !strings.Contains(m.sync.shown.msg, "syncing…") {
+		t.Fatalf("s: cmd %v msg %q", cmd, m.sync.shown.msg)
 	}
 	msg := cmd()
 	if d, ok := msg.(syncDoneMsg); !ok || d.err != nil || d.local || d.res.Pushed == 0 {
@@ -567,7 +567,7 @@ func TestSyncWithRemotePushesPending(t *testing.T) {
 	}
 	m.Update(msg)
 	v := firstLine(ansi.Strip(m.View()))
-	if strings.Contains(v, "✎") || !strings.Contains(v, "pushed") || m.d.syncedAt.IsZero() {
+	if strings.Contains(v, "✎") || !strings.Contains(v, "pushed") || m.sync.shown.at.IsZero() {
 		t.Fatalf("after s: %s", v)
 	}
 	if got := gitIn(t, remote, "log", "-1", "--format=%s", store.DefaultBranch); got != "create gt-1" {
@@ -614,7 +614,7 @@ func TestTextInputsEditByCharacter(t *testing.T) {
 	} {
 		m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
+		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
 			t.Fatal(err)
 		}
 		m.w, m.h = 140, 40
@@ -670,7 +670,7 @@ func TestPromptOrderPerCaller(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs, nil); err != nil {
+	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.board.filtering = true

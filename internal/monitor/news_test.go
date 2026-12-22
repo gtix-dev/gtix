@@ -23,11 +23,11 @@ func TestSyncNewsForMeWaitsForS(t *testing.T) {
 	if m.chrome.pop != nil {
 		t.Fatal("a periodic sync opened a popup")
 	}
-	if h := ansi.Strip(m.d.syncMsg); !strings.Contains(h, "pulled 2, pushed 0 commit(s) · 1 for you, s lists them") {
+	if h := ansi.Strip(m.sync.shown.msg); !strings.Contains(h, "pulled 2, pushed 0 commit(s) · 1 for you, s lists them") {
 		t.Fatalf("header %q", h)
 	}
 	m.Update(syncDoneMsg{res: store.SyncResult{}}) // a quiet periodic sync keeps the hint
-	if h := ansi.Strip(m.d.syncMsg); !strings.Contains(h, "1 for you") {
+	if h := ansi.Strip(m.sync.shown.msg); !strings.Contains(h, "1 for you") {
 		t.Fatalf("the hint went away: %q", h)
 	}
 
@@ -47,7 +47,7 @@ func TestSyncNewsForMeWaitsForS(t *testing.T) {
 	if m.chrome.pop != nil {
 		t.Fatal("an s with nothing for the user opened a popup")
 	}
-	if h := ansi.Strip(m.d.syncMsg); h != "pulled 1, pushed 0 commit(s)" {
+	if h := ansi.Strip(m.sync.shown.msg); h != "pulled 1, pushed 0 commit(s)" {
 		t.Fatalf("header %q", h)
 	}
 }

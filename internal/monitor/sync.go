@@ -65,9 +65,9 @@ func (m *model) syncNow(asked bool) tea.Cmd {
 		return nil
 	}
 	m.sync.running = true
-	m.d.syncMsg = sDim.Render("syncing…")
+	m.sync.shown.msg = sDim.Render("syncing…")
 	if !m.d.sync.Remote { // nothing to exchange: s still commits what the actions left
-		m.d.syncMsg = sDim.Render("committing…")
+		m.sync.shown.msg = sDim.Render("committing…")
 		return func() tea.Msg {
 			n, err := m.s.Commit()
 			return syncDoneMsg{committed: n, local: true, err: err, asked: asked}
@@ -109,4 +109,11 @@ func (m *model) showNews() {
 		m.popup(sOK, fmt.Sprintf("for you, from the sync (%d)", len(m.sync.news)), lines)
 	}
 	m.sync.news, m.sync.newsAll = nil, nil
+}
+
+// synced is what the header says of the syncs: when the last one succeeded (zero: none, or
+// no remote), and a note (syncing…, what it brought, why it failed).
+type synced struct {
+	at  time.Time
+	msg string
 }

@@ -63,7 +63,7 @@ func (m *model) reload() {
 	if ns := m.notes.take(); len(ns) > 0 {
 		m.flash(sWarn.Render(strings.Join(ns, " · ")))
 	}
-	d, err := load(m.s, m.l, m.o, m.prefs, m.d)
+	d, err := load(m.s, m.l, m.o, m.prefs)
 	m.err = err
 	if err == nil {
 		m.d = d
@@ -87,7 +87,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.reload()
 		if msg.err != nil {
 			m.addNews(msg.res) // a push that failed after pulling: what came in is kept
-			m.d.syncMsg = sBad.Render("sync failed: " + firstLine(msg.err.Error()))
+			m.sync.shown.msg = sBad.Render("sync failed: " + firstLine(msg.err.Error()))
 			if text := msg.err.Error(); msg.asked || text != m.sync.err {
 				lines := strings.Split(text, "\n")
 				if store.NeedsYou(msg.err) {
@@ -98,18 +98,18 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.sync.err = msg.err.Error()
 		} else {
 			m.sync.err = ""
-			m.d.syncedAt, m.d.syncMsg = m.o.now(), ""
+			m.sync.shown.at, m.sync.shown.msg = m.o.now(), ""
 			switch {
 			case msg.local && msg.committed > 0:
-				m.d.syncedAt = time.Time{}
+				m.sync.shown.at = time.Time{}
 				m.flash(sOK.Render(fmt.Sprintf("committed %d change(s) · no remote to push to", msg.committed)))
 			case msg.local:
-				m.d.syncedAt = time.Time{}
+				m.sync.shown.at = time.Time{}
 				if msg.asked {
 					m.flash(sDim.Render("nothing to commit · no remote to push to"))
 				}
 			case msg.res.Pulled+msg.res.Pushed > 0 || len(msg.res.Resolved) > 0:
-				m.d.syncMsg = sOK.Render(msg.res.String())
+				m.sync.shown.msg = sOK.Render(msg.res.String())
 				m.addNews(msg.res)
 			}
 			// what came in for the user opens a popup after s; a periodic sync must not cover
@@ -117,9 +117,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if msg.asked {
 				m.showNews()
 			} else if n := len(m.sync.news); n > 0 {
-				m.d.syncMsg = sOK.Render(fmt.Sprintf("%d for you, s lists them", n))
+				m.sync.shown.msg = sOK.Render(fmt.Sprintf("%d for you, s lists them", n))
 				if msg.res.Pulled+msg.res.Pushed > 0 {
-					m.d.syncMsg = sOK.Render(msg.res.String()+" · ") + m.d.syncMsg
+					m.sync.shown.msg = sOK.Render(msg.res.String()+" · ") + m.sync.shown.msg
 				}
 			}
 		}

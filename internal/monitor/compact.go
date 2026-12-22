@@ -19,17 +19,17 @@ import (
 
 // compactHeader is the summary in two lines: as much of the full one as the width takes,
 // down to the short form on a phone.
-func (d *data) compactHeader(width int) string {
-	short := sTitle.Render("gtix") + " " + d.syncState(true)
+func (d *data) compactHeader(width int, sy synced) string {
+	short := sTitle.Render("gtix") + " " + d.syncState(true, sy)
 	if sc := d.scopeLabel(true); sc != "" {
-		short = sTitle.Render("gtix") + " " + sc + " " + d.syncState(true)
+		short = sTitle.Render("gtix") + " " + sc + " " + d.syncState(true, sy)
 	}
 	medium := sTitle.Render("gtix")
 	if sc := d.scopeLabel(false); sc != "" {
 		medium += " " + sc
 	}
-	medium += "  " + d.syncState(false)
-	line1 := firstFit(width-6, d.fullTitle(), medium, short) // room for the clock
+	medium += "  " + d.syncState(false, sy)
+	line1 := firstFit(width-6, d.fullTitle(sy), medium, short) // room for the clock
 	line1 = withClock(line1, sDim.Render(d.now.Local().Format("15:04")), width)
 	return trunc(line1, width) + "\n" + trunc(d.countsLine(width), width)
 }
@@ -150,7 +150,7 @@ func (m *model) tabbedView() string {
 	p := ps[order[m.focusIndex(ps, order)]]
 	m.numbers(ps, order)
 	w := m.w
-	head := m.d.compactHeader(w)
+	head := m.d.compactHeader(w, m.sync.shown)
 
 	// Tab bar: the panels with a tab, then More (named after the panel shown when it has none).
 	bar := m.tabLayout(ps)

@@ -102,8 +102,6 @@ type data struct {
 	bound       map[string][]string // local branches per scope
 	last        map[string]time.Time
 	sync        store.SyncStatus
-	syncedAt    time.Time
-	syncMsg     string
 	now         time.Time
 	ins         *ticket.Insights            // computed on first use
 	recent      []ticket.Entry              // the newest log entries, sorted on first use: every redraw needs them
@@ -698,13 +696,13 @@ func (d *data) uncommitted() string {
 }
 
 // header renders the two summary lines.
-func (d *data) header(width int) string {
-	line1 := withClock(d.fullTitle(), sDim.Render(d.now.Local().Format("15:04:05")), width)
+func (d *data) header(width int, sy synced) string {
+	line1 := withClock(d.fullTitle(sy), sDim.Render(d.now.Local().Format("15:04:05")), width)
 	return trunc(line1, width) + "\n" + trunc(d.countsLine(width), width)
 }
 
 // fullTitle is the header's first line in full: the store, the scope, the sync state.
-func (d *data) fullTitle() string {
+func (d *data) fullTitle(sy synced) string {
 	where := "plain store " + d.s.Root
 	if d.s.Git {
 		repo := d.s.Repo
@@ -716,7 +714,7 @@ func (d *data) fullTitle() string {
 			where += " of " + d.s.Central
 		}
 	}
-	return sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false)
+	return sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false, sy)
 }
 
 // firstFit returns the first of lines, from the most detailed, that fits width; else the last.
@@ -731,7 +729,7 @@ func firstFit(width int, lines ...string) string {
 
 // syncState is how far the store is from its remote, what waits to be committed and the
 // last sync's message; compact is the short form of the tabbed layout.
-func (d *data) syncState(compact bool) string {
+func (d *data) syncState(compact bool, sy synced) string {
 	plain, unsynced, sep := "", "never synced", "  "
 	if compact {
 		plain, unsynced, sep = sDim.Render("plain"), "unsynced", " "
@@ -747,14 +745,14 @@ func (d *data) syncState(compact bool) string {
 	default:
 		sync = aheadBehind(d.sync.Ahead, d.sync.Behind, compact)
 	}
-	if !compact && !d.syncedAt.IsZero() {
-		sync += sDim.Render(" · synced " + ticket.Age(d.now.Sub(d.syncedAt)) + " ago")
+	if !compact && !sy.at.IsZero() {
+		sync += sDim.Render(" · synced " + ticket.Age(d.now.Sub(sy.at)) + " ago")
 	}
 	if u := d.uncommitted(); u != "" {
 		sync += sep + u
 	}
-	if d.syncMsg != "" {
-		sync += " " + d.syncMsg
+	if sy.msg != "" {
+		sync += " " + sy.msg
 	}
 	return sync
 }

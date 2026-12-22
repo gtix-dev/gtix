@@ -600,9 +600,9 @@ func (m *model) insReveal() {
 }
 
 func (m *model) insightsView() string {
-	head := m.d.header(m.w)
+	head := m.d.header(m.w, m.sync.shown)
 	if m.tabbed() {
-		head = m.d.compactHeader(m.w)
+		head = m.d.compactHeader(m.w, m.sync.shown)
 	}
 	headH := lipgloss.Height(head)
 	lines, targets := m.d.insightsLines(m.w)
