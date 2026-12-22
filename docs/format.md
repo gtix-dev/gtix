@@ -316,7 +316,7 @@ lines). When the rebase still stops on conflicted files, each is resolved by `re
 |---|---|
 | a file outside `tickets/` | upstream's version (or the side that has it) |
 | `tickets/<id>.jsonl` | the union of both sides' distinct non-empty lines, sorted by `ts`; if any line does not parse, the lines are kept in their raw order instead |
-| `tickets/<id>.md` deleted on one side | the surviving side |
+| `tickets/<id>.md` or `.jsonl` deleted on one side, changed on the other | the surviving side, and its other file from that side too (a change to the log alone keeps the ticket); the sync reports `<id> was deleted here but changed in another clone: kept` (or `deleted in another clone but changed here`). A delete that meets no change reaches every clone |
 | `tickets/<id>.md` where only one side parses | the side that parses |
 | `tickets/<id>.md`, both parse, different `created` and not the same ticket | an **id collision** (7.3) |
 | `tickets/<id>.md`, upstream holds a competing claim | upstream (7.2) |

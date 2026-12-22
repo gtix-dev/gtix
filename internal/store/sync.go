@@ -68,13 +68,16 @@ func pushRejected(err error) bool {
 
 // SyncResult summarizes one sync. It is what `gtix sync --json` prints: pulled and pushed
 // count commits, resolved lists the files whose conflicts were resolved automatically,
-// renamed the local tickets that got a new id ("old → new"), and changes what came in from
-// the remote, one digest.Change per event (see digest.Ticket), whether or not it is for the user.
+// renamed the local tickets that got a new id ("old → new"), kept the tickets deleted on one
+// side and changed on the other, which sync keeps (nobody's change is lost), and changes what
+// came in from the remote, one digest.Change per event (see digest.Ticket), whether or not it
+// is for the user.
 type SyncResult struct {
 	Pulled   int             `json:"pulled"`
 	Pushed   int             `json:"pushed"`
 	Resolved []string        `json:"resolved"`
 	Renamed  []string        `json:"renamed"`
+	Kept     []string        `json:"kept"`
 	Changes  []digest.Change `json:"changes"`
 }
 
@@ -85,6 +88,9 @@ func (r SyncResult) String() string {
 	}
 	if len(r.Renamed) > 0 {
 		s += "; renamed " + strings.Join(r.Renamed, ", ") + " (the id was taken upstream)"
+	}
+	if len(r.Kept) > 0 {
+		s += "; " + strings.Join(r.Kept, "; ")
 	}
 	return s
 }
@@ -171,9 +177,13 @@ func (s *Store) Sync() (SyncResult, error) {
 // local ticket a new id and rebases again.
 func (s *Store) rebaseSettling(res *SyncResult) error {
 	for range 20 {
-		err := s.rebase(res)
+		var kept []keptNote // this attempt's: a collision starts the rebase over
+		err := s.rebase(res, &kept)
 		var c *IDCollision
 		if !errors.As(err, &c) {
+			if err == nil {
+				s.reportKept(res, kept)
+			}
 			return err
 		}
 		id, serr := s.settleCollision(c)
@@ -189,10 +199,29 @@ func (s *Store) rebaseSettling(res *SyncResult) error {
 	return errors.New("too many id collisions")
 }
 
-// rebase replays the local commits onto upstream, resolving ticket conflicts. Any stop it
-// cannot explain (a failed commit: signing, a lock) aborts the rebase, so a local commit is
-// never dropped: only a replayed commit that became empty is skipped.
-func (s *Store) rebase(res *SyncResult) error {
+// keptNote is a ticket deleted on one side and changed on the other, kept by a rebase.
+type keptNote struct{ id, note string }
+
+// reportKept says which tickets sync kept against a delete, once each: those no replayed
+// local commit deleted afterwards (the commit that kept one did not delete it), not even to
+// create it anew. Not seen: a local delete of a ticket upstream changed, whose commit the
+// keeping empties and drops, then a local re-creation of the id (gtix restore) in the same
+// sync; the ticket is there, the newer of the two versions, and the note says it was kept.
+func (s *Store) reportKept(res *SyncResult, kept []keptNote) {
+	for _, k := range kept {
+		later, err := git(s.Root, "log", "--format=%H", "--no-renames", "--diff-filter=D", s.trackRef()+"..HEAD", "--", "tickets/"+k.id+".md")
+		if err == nil && strings.TrimSpace(later) == "" && s.Exists(k.id) && !slices.Contains(res.Kept, k.note) {
+			res.Kept = append(res.Kept, k.note)
+			Notify(k.note)
+		}
+	}
+}
+
+// rebase replays the local commits onto upstream, resolving ticket conflicts; kept gathers
+// the tickets kept against a delete. Any stop it cannot explain (a failed commit: signing, a
+// lock) aborts the rebase, so a local commit is never dropped: only a replayed commit that
+// became empty is skipped.
+func (s *Store) rebase(res *SyncResult, kept *[]keptNote) error {
 	_, err := git(s.Root, "-c", "rebase.backend=merge", "rebase", "-q", s.trackRef())
 	abort := func(err error) error {
 		_, _ = git(s.Root, "rebase", "--abort")
@@ -221,9 +250,18 @@ func (s *Store) rebase(res *SyncResult) error {
 			continue
 		}
 		for _, f := range files {
-			if rerr := s.resolve(f); rerr != nil {
+			deleted, rerr := s.resolve(f)
+			if rerr != nil {
 				_, _ = git(s.Root, "rebase", "--abort")
 				return fmt.Errorf("resolving %s: %w", ticket.Clean(f, false), rerr)
+			}
+			if deleted != "" && s.sameTicketDeleted(f, deleted) {
+				id := ticket.Clean(strings.TrimSuffix(strings.TrimSuffix(filepath.Base(f), ".md"), ".jsonl"), false)
+				note := id + " was deleted in another clone but changed here: kept"
+				if deleted == deletedHere {
+					note = id + " was deleted here but changed in another clone: kept"
+				}
+				*kept = append(*kept, keptNote{id, note})
 			}
 			if name := ticket.Clean(filepath.Base(f), false); !slices.Contains(res.Resolved, name) { // once per sync
 				res.Resolved = append(res.Resolved, name)
@@ -257,12 +295,30 @@ func NewClaim() string {
 // ErrIDCollision means two clones created different tickets with the same id.
 var ErrIDCollision = errors.New("ticket id collision")
 
+// Which side of a sync deleted a ticket the other changed.
+const (
+	deletedHere  = "here"  // the local commit being replayed
+	deletedThere = "there" // upstream
+)
+
 // resolve settles a conflicted file. During a rebase stage 2 is the upstream side and stage
 // 3 the local commit being replayed. Logs are unioned. For a ticket, an upstream claim by
-// someone else wins; otherwise the newer "updated" wins, upstream on a tie.
-func (s *Store) resolve(file string) error {
+// someone else wins; otherwise the newer "updated" wins, upstream on a tie. A ticket deleted
+// on one side and changed on the other is kept, file and log, and deleted says which side
+// deleted it.
+func (s *Store) resolve(file string) (deleted string, err error) {
 	ours, okOurs := stage(s.Root, 2, file)
 	theirs, okTheirs := stage(s.Root, 3, file)
+	if strings.HasPrefix(file, "tickets/") && okOurs != okTheirs {
+		if okOurs { // the local commit deleted it: upstream's other file
+			deleted, err = deletedHere, s.keepCompanion(file, "HEAD")
+		} else {
+			deleted, err = deletedThere, s.keepCompanion(file, "REBASE_HEAD")
+		}
+		if err != nil {
+			return "", err
+		}
+	}
 	var merged []byte
 	switch {
 	case !strings.HasPrefix(file, "tickets/"): // the branch's own files: upstream wins
@@ -282,9 +338,9 @@ func (s *Store) resolve(file string) error {
 		b, errB := ticket.Parse(theirs)
 		switch {
 		case errA != nil && errB != nil:
-			return fmt.Errorf("neither side parses: %v / %v", errA, errB)
+			return "", fmt.Errorf("neither side parses: %v / %v", errA, errB)
 		case errA == nil && errB == nil && !a.Created.Equal(b.Created) && !sameTicket(a, b):
-			return &IDCollision{ID: a.ID, Upstream: a.Title, Local: b.Title}
+			return "", &IDCollision{ID: a.ID, Upstream: a.Title, Local: b.Title}
 		case errA != nil:
 			merged = theirs
 		case errB != nil, keepsClaim(a, b), !b.Updated.After(a.Updated):
@@ -293,12 +349,42 @@ func (s *Store) resolve(file string) error {
 			merged = theirs
 		}
 	default:
-		return errors.New("not a ticket file")
+		return "", errors.New("not a ticket file")
 	}
 	if err := writeNew(filepath.Join(s.Root, file), merged); err != nil {
-		return err
+		return "", err
 	}
-	_, err := git(s.Root, "add", "-f", "--", file)
+	_, err = git(s.Root, "add", "-f", "--", file)
+	return deleted, err
+}
+
+// sameTicketDeleted tells a ticket deleted here, while upstream changed it, from a file git
+// paired with a local one moved away (an id collision settled by renaming the local ticket):
+// the local commit's parent had the ticket. A deletion upstream is taken as such.
+func (s *Store) sameTicketDeleted(file, deleted string) bool {
+	if deleted != deletedHere {
+		return true
+	}
+	md := strings.TrimSuffix(strings.TrimSuffix(file, ".jsonl"), ".md") + ".md"
+	_, err := git(s.Root, "cat-file", "-e", "REBASE_HEAD^:"+md)
+	return err == nil
+}
+
+// keepCompanion brings back the other file of a kept ticket (its log for the ticket file,
+// the ticket file for its log) from rev, the side that kept it, when the delete removed it
+// without a conflict: a change to the log alone keeps the ticket too.
+func (s *Store) keepCompanion(file, rev string) error {
+	other := strings.TrimSuffix(file, ".md") + ".jsonl"
+	if strings.HasSuffix(file, ".jsonl") {
+		other = strings.TrimSuffix(file, ".jsonl") + ".md"
+	}
+	if _, err := os.Lstat(filepath.Join(s.Root, other)); err == nil {
+		return nil // there, or conflicted itself: resolved on its own
+	}
+	if _, err := git(s.Root, "cat-file", "-e", rev+":"+other); err != nil {
+		return nil // that side has none either
+	}
+	_, err := git(s.Root, "checkout", rev, "--", other)
 	return err
 }
 

@@ -23,7 +23,7 @@ const digestMax = 10
 // what came in, for the user first, the current scope first within each group.
 func printSync(res store.SyncResult) error {
 	if jsonOut {
-		for _, l := range []*[]string{&res.Resolved, &res.Renamed} {
+		for _, l := range []*[]string{&res.Resolved, &res.Renamed, &res.Kept} {
 			if *l == nil {
 				*l = []string{}
 			}

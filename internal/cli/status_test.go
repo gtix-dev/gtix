@@ -49,7 +49,7 @@ func TestSyncPrintsWhatCameInForMe(t *testing.T) {
 	if res.Pulled != 1 || len(res.Changes) != 1 || res.Changes[0].Kind != digest.ChangeClosed || res.Changes[0].ForMe || res.Changes[0].Actor != "alice" {
 		t.Errorf("json result %+v", res)
 	}
-	if !strings.Contains(out, `"resolved": []`) || !strings.Contains(out, `"for_me": false`) {
+	if !strings.Contains(out, `"resolved": []`) || !strings.Contains(out, `"kept": []`) || !strings.Contains(out, `"for_me": false`) {
 		t.Errorf("json keys:\n%s", out)
 	}
 }

@@ -255,6 +255,7 @@ The result of the sync (`store.SyncResult`), with what the remote side changed:
   "pushed": 0,
   "resolved": [],
   "renamed": [],
+  "kept": [],
   "changes": [
     { "ticket": "gt-dfc03d062d", "title": "Render output", "actor": "other", "kind": "blocker",
       "text": "blocker by other: stuck on X", "for_me": true }
@@ -268,6 +269,7 @@ The result of the sync (`store.SyncResult`), with what the remote side changed:
 | `pushed` | integer | commits pushed |
 | `resolved` | array of strings | file names whose conflicts were resolved automatically |
 | `renamed` | array of strings | local tickets that got a new id, `"<old> → <new>"` |
+| `kept` | array of strings | tickets deleted on one side and changed on the other, which sync kept: `"<id> was deleted here but changed in another clone: kept"` (or `deleted in another clone but changed here`) |
 | `changes` | array | what came in, one item per event, `[]` when nothing |
 
 Items of `changes` (`store.Change`):
