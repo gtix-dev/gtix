@@ -208,6 +208,17 @@ func (c *Checker) Remember(latest string) {
 	}
 }
 
+// SetOff records in the cache that the check is switched off (or on) now, as the next day's
+// claim would: the notice follows at once.
+func (c *Checker) SetOff(off bool) {
+	if unlock, ok := c.lock(); ok {
+		defer unlock()
+		s := c.Load()
+		s.Off = off
+		_ = c.save(s)
+	}
+}
+
 // Available is the cached latest release when it is newer than current and the check is not
 // switched off, else "".
 func (c *Checker) Available(current string) string {

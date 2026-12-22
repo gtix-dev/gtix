@@ -25,10 +25,17 @@ func monitorSettings(c *cobra.Command, o *monitor.Options) {
 	var unread error // git config that cannot be read: named, not taken for "not set"
 	get := func(key string) (string, bool) {
 		var stderr strings.Builder
-		cmd := exec.Command("git", "config", "--get", "gtix.monitor."+key)
+		args := []string{"config", "--get", monitor.ConfigName(key)}
+		if key == "updateCheck" { // as every gtix command reads it: git's booleans, true or false
+			args = []string{"config", "--type=bool", "--get", monitor.ConfigName(key)}
+		}
+		cmd := exec.Command("git", args...)
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
 		var exit *exec.ExitError
+		if err != nil && key == "updateCheck" { // not set, or not a boolean: the check is on, as in the CLI
+			return "", false
+		}
 		if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) && unread == nil { // 1: not set
 			why := strings.TrimSpace(stderr.String())
 			if why == "" {
@@ -39,7 +46,11 @@ func monitorSettings(c *cobra.Command, o *monitor.Options) {
 		return strings.TrimSpace(string(out)), err == nil
 	}
 	flags := map[string]string{"stale": "stale", "sync": "sync", "invertScroll": "invert-scroll"}
+	o.NoUpdateCheck = checkSwitchedOff()
 	keep := func(key string) bool {
+		if key == "updateCheck" && o.NoUpdateCheck { // the environment switches it off
+			return true
+		}
 		if key == "invertScroll" && os.Getenv("GTIX_INVERT_SCROLL") != "" {
 			return true
 		}
@@ -53,15 +64,22 @@ func monitorSettings(c *cobra.Command, o *monitor.Options) {
 		fmt.Fprintln(os.Stderr, "gtix mon: settings not read (git config gtix.monitor.*): "+unread.Error())
 	}
 	o.Save = func(key, value string) error {
-		if out, err := exec.Command("git", "config", "--global", "gtix.monitor."+key, value).CombinedOutput(); err != nil {
+		if out, err := exec.Command("git", "config", "--global", monitor.ConfigName(key), value).CombinedOutput(); err != nil {
 			why := strings.TrimSpace(string(out))
 			if why == "" {
 				why = err.Error()
 			}
 			return fmt.Errorf("not saved: %s", why)
 		}
-		if v, ok := get(key); ok && v != value {
-			return fmt.Errorf("saved, but this repository's git config sets gtix.monitor.%s = %s, which comes first", key, v)
+		want := value
+		if key == "updateCheck" { // read back as git's boolean
+			want = map[string]string{"on": "true", "off": "false"}[value]
+		}
+		if v, ok := get(key); ok && v != want {
+			return fmt.Errorf("saved, but this repository's git config sets %s = %s, which comes first", monitor.ConfigName(key), v)
+		}
+		if key == "updateCheck" { // at once, not at the next day's check
+			newChecker().SetOff(value == "off")
 		}
 		return nil
 	}

@@ -100,8 +100,8 @@ check that tells of a new release ([README](../README.md#staying-up-to-date)) ru
 background after a command run in a terminal, at most once a day; it is off for `--json`,
 without a terminal, with `CI` set, for development builds, and with
 `git config gtix.updateCheck false` or `GTIX_NO_UPDATE_CHECK=1`. Its cache is
-`~/.cache/gtix/update.json` (macOS: `~/Library/Caches/gtix`). A change to `gtix.updateCheck`
-takes effect at the next day's check.
+`~/.cache/gtix/update.json` (macOS: `~/Library/Caches/gtix`). The monitor's Settings switch it
+at once; a change to `gtix.updateCheck` by hand takes effect at the next day's check.
 
 ## Environment
 

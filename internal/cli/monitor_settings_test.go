@@ -3,11 +3,13 @@ package cli
 import (
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"gtix.dev/internal/monitor"
+	"gtix.dev/internal/selfupdate"
 )
 
 // gtix mon takes its settings from git config gtix.monitor.* (the repository's first), a
@@ -70,5 +72,45 @@ func TestMonitorSettingsFromABrokenConfig(t *testing.T) {
 	out, _ := io.ReadAll(r)
 	if !strings.Contains(string(out), "settings not read") {
 		t.Fatalf("stderr: %q", out)
+	}
+}
+
+// The update check's setting is gtix.updateCheck, read as git's boolean (as every command
+// reads it): an invalid value leaves it on; saving the value the repository already has is no
+// conflict; a save also tells the cache at once.
+func TestMonitorUpdateCheckSetting(t *testing.T) {
+	dir := repoWithStore(t)
+	t.Chdir(dir)
+	t.Setenv("GTIX_NO_UPDATE_CHECK", "")
+	t.Setenv("CI", "")
+	cache := filepath.Join(t.TempDir(), "update.json")
+	saved := newChecker
+	t.Cleanup(func() { newChecker = saved })
+	newChecker = func() *selfupdate.Checker { return &selfupdate.Checker{CacheFile: cache, Now: time.Now} }
+	read := func() monitor.Options {
+		var o monitor.Options
+		monitorSettings(monCmd(), &o)
+		return o
+	}
+	for value, off := range map[string]bool{"no": true, "0": true, "false": true, "maybe": false, "2": false, "yes": false} {
+		sh(t, dir, "git", "config", "--global", "gtix.updateCheck", value)
+		if o := read(); o.NoUpdateCheck != off {
+			t.Errorf("gtix.updateCheck %q: off %v", value, o.NoUpdateCheck)
+		}
+	}
+	sh(t, dir, "git", "config", "--local", "gtix.updateCheck", "false")
+	o := read()
+	if err := o.Save("updateCheck", "off"); err != nil {
+		t.Fatalf("saving what the repository has: %v", err)
+	}
+	if !newChecker().Load().Off {
+		t.Fatal("the cache was not told")
+	}
+	if err := o.Save("updateCheck", "on"); err == nil || !strings.Contains(err.Error(), "gtix.updateCheck = false") {
+		t.Fatalf("a local value that wins: %v", err)
+	}
+	sh(t, dir, "git", "config", "--local", "gtix.updateCheck", "yes") // git's way of saying on
+	if err := o.Save("updateCheck", "on"); err != nil || newChecker().Load().Off {
+		t.Fatalf("saving on where the repository says yes: %v", err)
 	}
 }

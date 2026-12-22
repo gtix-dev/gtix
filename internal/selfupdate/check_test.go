@@ -186,3 +186,18 @@ func TestChecker(t *testing.T) {
 		t.Fatal("a checker without a cache claimed or cached")
 	}
 }
+
+// Switched off or on from the monitor's Settings: the cache says so at once, keeping the rest.
+func TestSetOff(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	c := &Checker{CacheFile: filepath.Join(t.TempDir(), "update.json"), Now: func() time.Time { return now }}
+	c.Remember("v0.9.0")
+	c.SetOff(true)
+	if s := c.Load(); !s.Off || s.Latest != "v0.9.0" || c.Available("v0.1.0") != "" {
+		t.Fatalf("off: %+v", s)
+	}
+	c.SetOff(false)
+	if c.Available("v0.1.0") != "v0.9.0" {
+		t.Fatal("on again: nothing available")
+	}
+}

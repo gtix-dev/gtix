@@ -137,10 +137,11 @@ it hides, `/` there still finds them, and the scope in view or the branch's alwa
 
 ## Settings
 
-`,` (or **More ▾ → Settings**) lists the monitor's settings with their choices, the current one
-marked: `j` / `k` select one, `enter` or `→` takes its next value, `←` the previous, a tap that
+`,` (or **More ▾ → Settings**) lists the monitor's settings, one per line with their choices, the
+current one marked, and the selected one's explanation below: `j` / `k` select one, `enter` or `→` takes its next value, `←` the previous, a tap that
 value; `esc` goes back. A change applies at once and is saved for every repository in the global
-git config, as `gtix.monitor.<key>`; a repository's own git config comes before it (the
+git config, as `gtix.monitor.<key>` (the update check as `gtix.updateCheck`, which every gtix
+command reads); a repository's own git config comes before it (the
 screen says so when it does), and a flag given to `gtix mon` before both.
 
 | Setting (key)                            | Choices                    | Default |
@@ -149,6 +150,7 @@ screen says so when it does), and a flag given to `gtix mon` before both.
 | Stale after (`stale`, `--stale`)          | 1d, 3d, 7d, 14d            | 3d |
 | Sync every (`sync`, `--sync`)             | off, 1m, 5m, 15m           | off |
 | Layout at start (`layout`)               | auto, tabs, dashboard      | auto |
+| Update check (`gtix.updateCheck`; off: `GTIX_NO_UPDATE_CHECK=1`) | on, off | on |
 | Invert scroll (`invertScroll`, `--invert-scroll`) | off, on           | off |
 
 `git config --global gtix.monitor.stale 2d` sets one by hand: durations take `d`, `h` and `m`.

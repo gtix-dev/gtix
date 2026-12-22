@@ -177,7 +177,7 @@ func TestApplySettings(t *testing.T) {
 	if got := formatSpan(36*time.Hour, "off") + " " + formatSpan(72*time.Hour, "off") + " " + formatSpan(0, "off"); got != "36h 3d off" {
 		t.Fatal(got)
 	}
-	if strings.Join(SettingKeys(), " ") != "hideFinishedScopes stale sync layout invertScroll" {
+	if strings.Join(SettingKeys(), " ") != "hideFinishedScopes stale sync layout updateCheck invertScroll" {
 		t.Fatal(SettingKeys())
 	}
 }

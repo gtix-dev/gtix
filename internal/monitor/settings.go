@@ -57,6 +57,22 @@ var settings = []setting{
 			o.Layout = v
 			return nil
 		}},
+	{key: "updateCheck", label: "Update check",
+		hint:   "once a day, in the background, ask for a newer gtix release (⬆ in the footer); U U asks at once either way",
+		values: []string{"on", "off"},
+		get: func(o *Options) string {
+			if o.NoUpdateCheck {
+				return "off"
+			}
+			return "on"
+		},
+		set: func(o *Options, v string) error {
+			on, err := onOff("updateCheck", v)
+			if err == nil { // a bad value is skipped, as everywhere: the check stays on
+				o.NoUpdateCheck = !on
+			}
+			return err
+		}},
 	{key: "invertScroll", label: "Invert scroll",
 		hint:   "flip the wheel and swipe direction (--invert-scroll)",
 		values: []string{"off", "on"},
@@ -66,17 +82,30 @@ var settings = []setting{
 			}
 			return "off"
 		},
-		set: func(o *Options, v string) error {
-			switch strings.ToLower(v) {
-			case "on", "true", "yes", "1":
-				o.InvertScroll = true
-			case "off", "false", "no", "0":
-				o.InvertScroll = false
-			default:
-				return fmt.Errorf("invertScroll %q: on or off", v)
-			}
-			return nil
+		set: func(o *Options, v string) (err error) {
+			o.InvertScroll, err = onOff("invertScroll", v)
+			return err
 		}},
+}
+
+// onOff reads a switch as git config writes booleans; a bad value is an error (and false).
+func onOff(key, v string) (bool, error) {
+	switch strings.ToLower(v) {
+	case "on", "true", "yes", "1":
+		return true, nil
+	case "off", "false", "no", "0":
+		return false, nil
+	}
+	return false, fmt.Errorf("%s %q: on or off", key, v)
+}
+
+// ConfigName is the git config name a setting is kept under: gtix.monitor.<key>, but the update
+// check, which every gtix command reads, is gtix.updateCheck.
+func ConfigName(key string) string {
+	if key == "updateCheck" {
+		return "gtix.updateCheck"
+	}
+	return "gtix.monitor." + key
 }
 
 // ApplySettings sets o from saved settings: get returns the value of a key (without
@@ -90,7 +119,7 @@ func ApplySettings(o *Options, get func(key string) (string, bool), keep func(ke
 			continue
 		}
 		if err := s.set(o, strings.TrimSpace(v)); err != nil {
-			bad = append(bad, "gtix.monitor."+s.key+": "+err.Error())
+			bad = append(bad, ConfigName(s.key)+": "+err.Error())
 		}
 	}
 	if len(bad) > 0 {
@@ -258,7 +287,7 @@ func (m *model) choose(i, step int, value string) tea.Cmd {
 		if err := m.o.Save(s.key, value); err != nil {
 			m.flash(sWarn.Render(s.label + ": " + value + ", " + firstLine(err.Error())))
 		} else {
-			m.flash(sOK.Render(s.label + ": " + value + " · saved (git config --global gtix.monitor." + s.key + ")"))
+			m.flash(sOK.Render(s.label + ": " + value + " · saved (git config --global " + ConfigName(s.key) + ")"))
 		}
 	}
 	return cmd
@@ -284,8 +313,8 @@ func (m *model) applied(key string) tea.Cmd {
 // settingsView is the Settings screen: each setting with its choices, the current one marked.
 func (m *model) settingsView() string {
 	head := m.d.header(m.w, m.sync.shown)
-	lines := []string{trunc(sTitle.Render("Settings")+sDim.Render(" · j k - move · enter → - next value · ← - previous · tap - choose · esc - back"), m.w)}
-	y := lipgloss.Height(head) // the line the next one goes on
+	lines := []string{trunc(sTitle.Render("Settings")+sDim.Render(" · j k - move · enter → - next value · ← - previous · tap - choose · esc - back"), m.w), ""}
+	y := lipgloss.Height(head) + 1 // the line the next one goes on (one per setting)
 	m.set.zones, m.set.firsts = nil, make([]int, len(settings))
 	labelW := 0
 	for _, s := range settings {
@@ -301,8 +330,7 @@ func (m *model) settingsView() string {
 		for _, v := range values {
 			width += lipgloss.Width(v) + 3
 		}
-		lines = append(lines, "")
-		y += 2
+		y++
 		m.set.firsts[i] = len(lines)
 		label := fmt.Sprintf("%-*s", labelW, s.label)
 		line, x := mark+sBold.Render(label)+"  ", 2+labelW+2
@@ -322,17 +350,21 @@ func (m *model) settingsView() string {
 			line += st.Render(" "+v+" ") + " "
 			x += w + 1
 		}
-		lines = append(lines, trunc(line, m.w), trunc("    "+sDim.Render(s.hint), m.w))
-		y++
+		lines = append(lines, trunc(line, m.w))
+	}
+	// the selected setting's hint, once, under the list
+	lines = append(lines, "")
+	for _, l := range wrapIndent(settings[m.set.sel].hint, m.w, "  ", "  ") {
+		lines = append(lines, sDim.Render(l))
 	}
 	view := max(0, m.h-lipgloss.Height(head)-1)
-	// the selected setting in view: from its blank line to its hint, the page scrolled to it
-	top, bottom := m.set.firsts[m.set.sel]-1, len(lines)
-	if m.set.sel+1 < len(settings) {
-		bottom = m.set.firsts[m.set.sel+1] - 1
+	// the selected setting in view (and its hint, when there is room), the page scrolled to it
+	top, bottom := m.set.firsts[m.set.sel], len(lines)
+	if m.set.sel+1 < len(settings) && len(lines)-top > view {
+		bottom = m.set.firsts[m.set.sel+1]
 	}
 	off := max(0, min(m.set.off, len(lines)-view))
-	off = max(min(off, top), bottom-view)
+	off = min(max(min(off, top), bottom-view), top) // the setting itself first, its hint if room
 	m.set.off = min(max(0, off), len(lines))
 	lines = lines[m.set.off:min(len(lines), m.set.off+view)]
 	for len(lines) < view {
@@ -344,7 +376,7 @@ func (m *model) settingsView() string {
 		m.set.zones[i].y -= m.set.off
 	}
 	body := strings.Join(lines, "\n")
-	where := "changes apply now and are saved for every repository (git config --global gtix.monitor.*); flags win"
+	where := "changes apply now and are saved for every repository (git config --global gtix.monitor.*, gtix.updateCheck); flags win"
 	if m.o.Save == nil {
 		where = "changes apply to this session"
 	}

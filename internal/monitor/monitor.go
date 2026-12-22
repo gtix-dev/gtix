@@ -52,7 +52,10 @@ type Options struct {
 	// Check asks for the latest release now (U, then U again, when none newer is known): the
 	// newer release, or "" when this is the latest; nil: no update check (a development build).
 	Check func(ctx context.Context) (string, error)
-	Edit  func(id string) *exec.Cmd
+	// NoUpdateCheck switches the daily update check off (Settings; git config gtix.updateCheck):
+	// no ⬆ button for what it finds.
+	NoUpdateCheck bool
+	Edit          func(id string) *exec.Cmd
 
 	clock func() time.Time // the time now; nil is time.Now (tests pin it)
 }
