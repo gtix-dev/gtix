@@ -271,3 +271,34 @@ func parseLog(data []byte) ([]ticket.Entry, int) {
 	slices.SortStableFunc(out, func(a, b ticket.Entry) int { return a.TS.Compare(b.TS) })
 	return out, bad
 }
+
+// Delete removes the files of ticket id: the ticket and its log, if it has one. The history
+// of the ticket branch keeps them. Call it inside Mutate; references to the ticket in other
+// tickets are the caller's.
+func (s *Store) Delete(id string) error {
+	if err := ticket.ValidateID(id); err != nil {
+		return err
+	}
+	if err := os.Remove(s.path(id, ".md")); err != nil {
+		return err
+	}
+	if err := os.Remove(s.path(id, ".jsonl")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// IDs lists the ids of every ticket file of the store, readable or not.
+func (s *Store) IDs() ([]string, error) {
+	entries, err := os.ReadDir(s.ticketsDir())
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	for _, e := range entries {
+		if id, ok := strings.CutSuffix(e.Name(), ".md"); ok && ticket.ValidateID(id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	return ids, nil
+}

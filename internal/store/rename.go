@@ -103,7 +103,9 @@ func renameInLog(data []byte, id string) []byte {
 }
 
 // settleCollision squashes the unpushed commits into one, so that a rebase no longer replays
-// the commit that created the colliding ticket, and gives that ticket a new id in it.
+// the commit that created the colliding ticket, and gives that ticket a new id in it. A
+// ticket created and deleted here since the last sync is in none of them: then nothing is
+// renamed, and the id it returns is "".
 func (s *Store) settleCollision(c *IDCollision) (string, error) {
 	if base, err := git(s.Root, "merge-base", s.branch(), s.trackRef()); err == nil {
 		if _, err := git(s.Root, "reset", "-q", "--soft", strings.TrimSpace(base)); err != nil {
@@ -111,6 +113,9 @@ func (s *Store) settleCollision(c *IDCollision) (string, error) {
 		}
 	} else if _, err := git(s.Root, "update-ref", "-d", "refs/heads/"+s.branch()); err != nil {
 		return "", err // no common history (both clones ran init): start the branch anew
+	}
+	if _, err := os.Lstat(s.path(c.ID, ".md")); errors.Is(err, fs.ErrNotExist) {
+		return "", s.commit(fmt.Sprintf("gtix: local changes; %s was created and deleted here", c.ID))
 	}
 	id, err := s.NewID()
 	if err != nil {

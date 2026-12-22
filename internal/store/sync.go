@@ -180,6 +180,9 @@ func (s *Store) rebaseSettling(res *SyncResult) error {
 		if serr != nil {
 			return fmt.Errorf("%w; settling it failed: %v", err, serr)
 		}
+		if id == "" { // created and deleted here: nothing left to rename
+			continue
+		}
 		res.Renamed = append(res.Renamed, c.ID+" → "+id)
 		Notify(fmt.Sprintf("%s (%q) was also created in another clone: the local one is now %s", c.ID, c.Local, id))
 	}

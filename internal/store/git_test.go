@@ -431,3 +431,38 @@ func TestUnknownLogKindSurvives(t *testing.T) {
 		t.Fatalf("log %+v %v", log, err)
 	}
 }
+
+// A ticket created and deleted in one clone between syncs, whose id another clone took
+// meanwhile, leaves nothing to rename: sync goes through and the id is the other clone's.
+func TestIDCollisionWithATicketDeletedLocally(t *testing.T) {
+	a, b, dirA, dirB, _ := twoClones(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	mk := func(id, title string, created time.Time) *ticket.Ticket {
+		return &ticket.Ticket{ID: id, Title: title, Status: ticket.Open, Type: "task", Created: created, Updated: created}
+	}
+	t.Chdir(dirA)
+	put(t, a, mk("rp-2", "fix parser", now), ticket.Entry{TS: now, Ticket: "rp-2", Actor: "a", Kind: ticket.KindCreate})
+	if _, err := a.Sync(); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dirB)
+	later := now.Add(time.Second)
+	put(t, b, mk("rp-2", "a mistake", later), ticket.Entry{TS: later, Ticket: "rp-2", Actor: "b", Kind: ticket.KindCreate})
+	put(t, b, mk("rp-3", "kept", later), ticket.Entry{TS: later, Ticket: "rp-3", Actor: "b", Kind: ticket.KindCreate})
+	if err := b.Mutate("gtix: delete rp-2", func() error { return b.Delete("rp-2") }); err != nil {
+		t.Fatal(err)
+	}
+	res, err := b.Sync()
+	if err != nil || len(res.Renamed) != 0 {
+		t.Fatalf("sync: %v %+v", err, res)
+	}
+	if got, _ := b.Get("rp-2"); got == nil || got.Title != "fix parser" {
+		t.Fatalf("rp-2 must be the upstream ticket, got %+v", got)
+	}
+	if got, _ := b.Get("rp-3"); got == nil {
+		t.Fatal("the other local change is lost")
+	}
+	if st := b.Status(); st.Dirty || st.Ahead != 0 {
+		t.Fatalf("all pushed and clean: %+v", st)
+	}
+}

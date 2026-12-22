@@ -11,7 +11,8 @@ import (
 )
 
 // Every MCP tool, called with every argument it offers, builds a command line the CLI
-// accepts: the command exists, its flags parse, and it takes that many arguments.
+// accepts: the command exists, its flags parse, and it takes that many arguments. None of
+// them deletes tickets.
 func TestMCPToolsMakeValidCommandLines(t *testing.T) {
 	var argvs [][]string
 	s := &mcp.Server{Name: "gtix", Version: "test", Timeout: time.Second,
@@ -69,6 +70,9 @@ func TestMCPToolsMakeValidCommandLines(t *testing.T) {
 			continue
 		}
 		argv := argvs[0]
+		if argv[0] == "delete" { // agents cannot delete tickets
+			t.Errorf("%s runs delete: %q", name, argv)
+		}
 		cmd, rest, err := Root().Find(argv)
 		if err != nil || cmd.Name() != argv[0] {
 			t.Errorf("%s: %q is no gtix command: %v", name, argv, err)
