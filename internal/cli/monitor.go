@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"gtix.dev/internal/monitor"
+	"gtix.dev/internal/selfupdate"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
@@ -83,6 +84,9 @@ func monCmd() *cobra.Command {
 			}
 			o.Version = Version
 			o.Newer = newerRelease
+			if selfupdate.Valid(Version) {
+				o.Check = checkNow
+			}
 			if selfUpgradable() {
 				o.Upgrade = monitorUpgrade
 			}

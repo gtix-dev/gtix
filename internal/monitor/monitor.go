@@ -49,7 +49,10 @@ type Options struct {
 	// Upgrade runs gtix upgrade (U, then U again, when Newer names a release) and says what it
 	// did; nil: U only says how to upgrade.
 	Upgrade func(ctx context.Context) (string, error)
-	Edit    func(id string) *exec.Cmd
+	// Check asks for the latest release now (U, then U again, when none newer is known): the
+	// newer release, or "" when this is the latest; nil: no update check (a development build).
+	Check func(ctx context.Context) (string, error)
+	Edit  func(id string) *exec.Cmd
 
 	clock func() time.Time // the time now; nil is time.Now (tests pin it)
 }

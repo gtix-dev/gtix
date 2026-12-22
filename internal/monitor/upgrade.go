@@ -14,6 +14,7 @@ const (
 	upIdle = iota
 	upRunning
 	upDone
+	upChecking // asking for the latest release (U U with none newer known); q still quits
 )
 
 type upgradeDoneMsg struct {
@@ -53,6 +54,61 @@ func (m *model) upgradeKey(upAt time.Time) tea.Cmd {
 		}
 	}
 	return nil
+}
+
+type checkDoneMsg struct {
+	newer string
+	err   error
+}
+
+// checkKey handles U while no newer release is known: it says so, and a second U asks for
+// the latest release now.
+func (m *model) checkKey(upAt time.Time) tea.Cmd {
+	since := m.o.now().Sub(upAt)
+	armed := !upAt.IsZero() && since < quitWindow
+	this := strings.TrimSpace("gtix " + m.o.Version)
+	switch {
+	case m.chrome.upState == upDone:
+		m.flash(sOK.Render("the new gtix is installed") + sDim.Render(" · quit and start gtix monitor again to use it"))
+	case m.o.Check == nil:
+		m.flash(sDim.Render(this + ": not a release build, so no update check"))
+	case m.chrome.upState == upChecking:
+		m.flash(sDim.Render("asking for the latest release…"))
+	case armed && since < upMinGap:
+		m.chrome.upAt = upAt
+	case !armed:
+		m.chrome.upAt = m.o.now()
+		m.flash(sDim.Render(this+": no newer release known") + sWarn.Render(" · U again checks now"))
+	default:
+		m.chrome.upState = upChecking
+		m.flash(sDim.Render("asking for the latest release…"))
+		check := m.o.Check
+		return func() tea.Msg {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			newer, err := check(ctx)
+			return checkDoneMsg{newer: newer, err: err}
+		}
+	}
+	return nil
+}
+
+// checked shows what the check found: the latest release, or a newer one (its button appears).
+func (m *model) checked(msg checkDoneMsg) {
+	m.chrome.upState = upIdle
+	switch {
+	case msg.err != nil:
+		m.flash(sWarn.Render("no answer about the latest release: " + firstLine(msg.err.Error())))
+	case msg.newer == "":
+		m.flash(sOK.Render(strings.TrimSpace("gtix "+m.o.Version) + " is the latest release"))
+	default:
+		m.chrome.newer, m.chrome.newerAt = msg.newer, m.o.now()
+		hint := " · U U upgrades"
+		if m.o.Upgrade == nil {
+			hint = " · quit and run: gtix upgrade"
+		}
+		m.flash(sWarn.Render("gtix "+msg.newer+" is available") + sDim.Render(hint))
+	}
 }
 
 // upgraded shows how the upgrade went: done, the button goes (restarting the monitor starts the

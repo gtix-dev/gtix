@@ -54,6 +54,21 @@ func goInstallable(exe string) bool {
 	return err == nil && filepath.Base(exe) == "gtix"
 }
 
+// checkNow asks the proxy for the latest release now (the monitor's U U when none newer is
+// known), and caches it for the notice: the newer release, or "".
+func checkNow(ctx context.Context) (string, error) {
+	c := newChecker()
+	latest, err := c.Latest(ctx)
+	if err != nil {
+		return "", err
+	}
+	c.Remember(latest)
+	if selfupdate.Newer(latest, Version) {
+		return latest, nil
+	}
+	return "", nil
+}
+
 // monitorUpgrade is the monitor's U U: upgrade, remembered for the notice.
 func monitorUpgrade(ctx context.Context) (string, error) {
 	msg, err := upgrade(ctx)

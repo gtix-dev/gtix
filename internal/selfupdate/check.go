@@ -194,6 +194,20 @@ func (c *Checker) Refresh(ctx context.Context) error {
 	return c.save(s)
 }
 
+// Remember caches latest, asked for outside the daily check, when the cache can take it now;
+// the daily check's state (when it ran, whether it is switched off) is left as it is.
+func (c *Checker) Remember(latest string) {
+	if !Valid(latest) {
+		return
+	}
+	if unlock, ok := c.lock(); ok {
+		defer unlock()
+		s := c.Load()
+		s.Latest = latest
+		_ = c.save(s)
+	}
+}
+
 // Available is the cached latest release when it is newer than current and the check is not
 // switched off, else "".
 func (c *Checker) Available(current string) string {

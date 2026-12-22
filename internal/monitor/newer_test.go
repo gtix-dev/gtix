@@ -151,3 +151,75 @@ func TestUpgradeFromTheMonitor(t *testing.T) {
 		t.Fatalf("the button came back, or U upgraded again: %q", footer())
 	}
 }
+
+// U with no newer release known: it says so; U again asks now, and says the release is the
+// latest, or shows the newer one's button; a development build says it has no check.
+func TestCheckFromTheMonitor(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	asked, answer := 0, ""
+	var fail error
+	o := Options{Version: "v0.3.0", clock: func() time.Time { return now }, Newer: func() string { return "" },
+		Check: func(context.Context) (string, error) { asked++; return answer, fail }}
+	m := loaded(t, fixture(t), o, 140, 40)
+	m.reload()
+	footer := func() string { v := strings.Split(ansi.Strip(m.View()), "\n"); return v[len(v)-1] }
+	press := func(r rune) {
+		t.Helper()
+		now = now.Add(time.Second)
+		_, cmd := m.Update(runeKey(r))
+		if cmd != nil {
+			m.Update(cmd())
+		}
+	}
+	press('U')
+	if asked != 0 || !strings.Contains(footer(), "gtix v0.3.0: no newer release known") || !strings.Contains(footer(), "U again checks now") {
+		t.Fatalf("a first U: asked %d, %q", asked, footer())
+	}
+	press('U')
+	if asked != 1 || !strings.Contains(footer(), "gtix v0.3.0 is the latest release") {
+		t.Fatalf("U U: asked %d, %q", asked, footer())
+	}
+	// while it asks, q still quits (nothing is being replaced); another key cancels a first U
+	now = now.Add(time.Second)
+	m.Update(runeKey('U'))
+	now = now.Add(time.Second)
+	_, ask := m.Update(runeKey('U'))
+	if ask == nil || !strings.Contains(footer(), "asking for the latest release") {
+		t.Fatalf("U U did not ask: %q", footer())
+	}
+	m.Update(runeKey('q'))
+	if _, cmd := m.Update(runeKey('q')); cmd == nil {
+		t.Fatalf("q q did not quit during a check: %q", footer())
+	}
+	m.Update(ask())
+	press('U')
+	press('j')
+	press('U')
+	if asked != 2 || !strings.Contains(footer(), "U again checks now") {
+		t.Fatalf("U, another key, U asked: %d, %q", asked, footer())
+	}
+	press('j')
+	fail = errors.New("dial tcp: no route")
+	press('U')
+	press('U')
+	if asked != 3 || !strings.Contains(footer(), "no answer about the latest release: dial tcp") {
+		t.Fatalf("a failed check: %q", footer())
+	}
+	fail, answer = nil, "v0.4.0"
+	press('U')
+	press('U')
+	if !strings.HasPrefix(footer(), "[⬆ v0.4.0]") || !strings.Contains(footer(), "gtix v0.4.0 is available") {
+		t.Fatalf("a newer release found: %q", footer())
+	}
+	now = now.Add(time.Hour)
+	m.reload() // the cache knows nothing of it (the daily check is off): the button stays
+	if !strings.HasPrefix(footer(), "[⬆ v0.4.0]") {
+		t.Fatalf("the button went with a reload: %q", footer())
+	}
+
+	m = loaded(t, fixture(t), Options{Version: "v0.3.1-0.2026-abc"}, 140, 40) // no check
+	press('U')
+	if !strings.Contains(footer(), "not a release build, so no update check") {
+		t.Fatalf("a development build: %q", footer())
+	}
+}

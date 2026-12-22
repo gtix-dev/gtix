@@ -65,7 +65,10 @@ func (m *model) flash(s string) { m.chrome.note, m.chrome.noteAt = s, m.o.now() 
 
 func (m *model) reload() {
 	if m.o.Newer != nil && m.chrome.upState == upIdle && m.o.now().Sub(m.chrome.newerAt) >= time.Minute { // the update check's cache
-		m.chrome.newer, m.chrome.newerAt = m.o.Newer(), m.o.now()
+		if v := m.o.Newer(); v != "" { // a release found newer stays so (U U may have found it)
+			m.chrome.newer = v
+		}
+		m.chrome.newerAt = m.o.now()
 	}
 	if ns := m.notes.take(); len(ns) > 0 {
 		m.flash(sWarn.Render(strings.Join(ns, " · ")))
@@ -165,6 +168,8 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case upgradeDoneMsg:
 		m.upgraded(msg)
+	case checkDoneMsg:
+		m.checked(msg)
 	case actDoneMsg:
 		m.done(msg)
 	case copyDoneMsg:
@@ -204,7 +209,10 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		m.chrome.help = false
 		return nil
 	}
-	if key == "U" && m.chrome.newer != "" && (m.mode() == modeBoard || m.mode() == modeInsights) { // the ⬆ button
+	if key == "U" && (m.mode() == modeBoard || m.mode() == modeInsights) { // updates; the ⬆ button
+		if m.chrome.newer == "" {
+			return m.checkKey(upAt)
+		}
 		return m.upgradeKey(upAt)
 	}
 	switch m.mode() {

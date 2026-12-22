@@ -179,6 +179,27 @@ func TestUpgrade(t *testing.T) {
 	if got := afterCommand(listCmd()); got != "v0.3.0" {
 		t.Fatalf("before the upgrade, the notice names %q", got)
 	}
+	// the monitor's check now: the proxy's answer, cached for the notice
+	latest = "v0.3.1"
+	if got, err := checkNow(ctx); err != nil || got != "v0.3.1" || !strings.Contains(must(string(must2(os.ReadFile(cache))), nil), `"latest":"v0.3.1"`) {
+		t.Fatalf("check now: %q, %v", got, err)
+	}
+	// on an empty cache it records only the release: the daily check still runs (and reads
+	// gtix.updateCheck) at the next command
+	empty := filepath.Join(t.TempDir(), "update.json")
+	c := &selfupdate.Checker{CacheFile: empty, Now: time.Now}
+	c.Remember("v0.3.1")
+	if s := c.Load(); s.Latest != "v0.3.1" || !s.Checked.IsZero() || !c.Due(s) {
+		t.Fatalf("remembered on an empty cache: %+v", s)
+	}
+	latest = "v0.2.0"
+	if got, err := checkNow(ctx); err != nil || got != "" {
+		t.Fatalf("check now, an older latest: %q, %v", got, err)
+	}
+	latest = "v0.3.0"
+	if _, err := checkNow(ctx); err != nil {
+		t.Fatal(err)
+	}
 	if msg, err := monitorUpgrade(ctx); err != nil || !upgradedHere.Load() {
 		t.Fatalf("the monitor's upgrade: %q, %v", msg, err)
 	}
@@ -201,4 +222,11 @@ func must(s string, err error) string {
 		panic(err)
 	}
 	return s
+}
+
+func must2(b []byte, err error) []byte {
+	if err != nil {
+		panic(err)
+	}
+	return b
 }
