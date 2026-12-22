@@ -76,7 +76,7 @@ func updateCheckOff() bool {
 // afterCommand runs the update check after cmd: it starts the background check when one is
 // due, and returns the latest release when it is newer than this one ("" for none).
 func afterCommand(cmd *cobra.Command) string {
-	if !updateCheckWanted(cmd) {
+	if !updateCheckWanted(cmd) || upgradedHere.Load() {
 		return ""
 	}
 	c := newChecker()

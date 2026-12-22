@@ -64,7 +64,7 @@ func (m *model) open(r row) {
 func (m *model) flash(s string) { m.chrome.note, m.chrome.noteAt = s, m.o.now() }
 
 func (m *model) reload() {
-	if m.o.Newer != nil && m.o.now().Sub(m.chrome.newerAt) >= time.Minute { // the update check's cache
+	if m.o.Newer != nil && m.chrome.upState == upIdle && m.o.now().Sub(m.chrome.newerAt) >= time.Minute { // the update check's cache
 		m.chrome.newer, m.chrome.newerAt = m.o.Newer(), m.o.now()
 	}
 	if ns := m.notes.take(); len(ns) > 0 {
@@ -163,6 +163,8 @@ func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			gen := m.sync.gen
 			return m, tea.Tick(m.o.SyncEvery, func(time.Time) tea.Msg { return syncTickMsg(gen) })
 		}
+	case upgradeDoneMsg:
+		m.upgraded(msg)
 	case actDoneMsg:
 		m.done(msg)
 	case copyDoneMsg:
@@ -179,9 +181,9 @@ func firstLine(s string) string { return strings.SplitN(s, "\n", 2)[0] }
 
 func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	key := k.String()
-	armed := m.quitting()
-	m.chrome.quitAt = time.Time{} // any key but a second back on the board cancels a first one
-	if key == "ctrl+c" {          // at once, whatever is open or typed
+	armed, upAt := m.quitting(), m.chrome.upAt
+	m.chrome.quitAt, m.chrome.upAt = time.Time{}, time.Time{} // any other key cancels a first q or U
+	if key == "ctrl+c" {                                      // at once, whatever is open or typed
 		return tea.Quit
 	}
 	if m.chrome.pop != nil {
@@ -203,8 +205,7 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	if key == "U" && m.chrome.newer != "" && (m.mode() == modeBoard || m.mode() == modeInsights) { // the ⬆ button
-		m.flash(sWarn.Render("gtix "+m.chrome.newer+" is available") + sDim.Render(" · quit and run: gtix upgrade"))
-		return nil
+		return m.upgradeKey(upAt)
 	}
 	switch m.mode() {
 	case modeTicket:
@@ -247,6 +248,10 @@ func (m *model) quitting() bool {
 // quitKey handles a back key on the board, where there is nothing to go back from: the
 // second in a row quits; the first says so, with a warning when changes are not committed.
 func (m *model) quitKey(armed bool) tea.Cmd {
+	if m.chrome.upState == upRunning { // not in the middle of replacing gtix (ctrl+c still quits)
+		m.flash(sWarn.Render("upgrading gtix: quit when it is done"))
+		return nil
+	}
 	if armed {
 		return tea.Quit
 	}

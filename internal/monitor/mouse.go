@@ -26,10 +26,13 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 	if e.Action != tea.MouseActionPress {
 		return nil
 	}
-	armed := m.chrome.quitAt // a tap or swipe cancels a first back on the board, but for the q button
+	armed, upArmed := m.chrome.quitAt, m.chrome.upAt // a tap or swipe cancels a first back or U, but for their buttons
 	defer func() {
 		if m.chrome.quitAt.Equal(armed) {
 			m.chrome.quitAt = time.Time{}
+		}
+		if m.chrome.upAt.Equal(upArmed) {
+			m.chrome.upAt = time.Time{}
 		}
 	}()
 	wheel := 0

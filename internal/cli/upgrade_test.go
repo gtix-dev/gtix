@@ -11,6 +11,7 @@ import (
 	"runtime/debug"
 	"strings"
 	"testing"
+	"time"
 
 	"gtix.dev/internal/selfupdate"
 )
@@ -150,6 +151,39 @@ func TestUpgrade(t *testing.T) {
 	}
 	if updateCheckWanted(upgradeCmd()) {
 		t.Fatal("the update check runs after gtix upgrade")
+	}
+
+	// the monitor's U U: only for a gtix that upgrade replaces; afterwards no notice of the
+	// release it installed
+	if selfUpgradable() { // Homebrew
+		t.Fatal("a Homebrew gtix is self-upgradable")
+	}
+	exe = filepath.Join(dir, "gtix")
+	if !selfUpgradable() {
+		t.Fatal("a release gtix is not self-upgradable")
+	}
+	info = build("v0.2.1-0.2026-37ae48a+dirty", "", "vcs.modified", "true")
+	if selfUpgradable() {
+		t.Fatal("a development build is self-upgradable")
+	}
+	info = release
+	cache := filepath.Join(t.TempDir(), "update.json")
+	stamp := time.Now().UTC().Format(time.RFC3339)
+	if err := os.WriteFile(cache, []byte(`{"checked":"`+stamp+`","latest":"v0.3.0"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	newChecker = func() *selfupdate.Checker {
+		return &selfupdate.Checker{Proxy: proxy.URL, Module: "gtix.dev", Client: proxy.Client(), CacheFile: cache, Now: time.Now}
+	}
+	defer upgradedHere.Store(false)
+	if got := afterCommand(listCmd()); got != "v0.3.0" {
+		t.Fatalf("before the upgrade, the notice names %q", got)
+	}
+	if msg, err := monitorUpgrade(ctx); err != nil || !upgradedHere.Load() {
+		t.Fatalf("the monitor's upgrade: %q, %v", msg, err)
+	}
+	if got := afterCommand(listCmd()); got != "" {
+		t.Fatalf("after the monitor upgraded gtix, the notice names %q", got)
 	}
 }
 

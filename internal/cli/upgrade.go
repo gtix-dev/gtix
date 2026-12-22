@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -29,6 +30,38 @@ var (
 		return cmd
 	}
 )
+
+// upgradedHere is set when this process upgraded gtix (the monitor's U U, in its own goroutine):
+// the binary on disk is no longer the one running, so the update check's notice would be wrong.
+var upgradedHere atomic.Bool
+
+// selfUpgradable says upgrade would replace this gtix itself (a release build, or go install),
+// not only say what to run.
+func selfUpgradable() bool {
+	exe, err := upgradeExe()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	info, _ := buildInfo()
+	m := selfupdate.MethodOf(info, exe, Version)
+	return err == nil && (m == selfupdate.Release || m == selfupdate.GoInstall && goInstallable(exe))
+}
+
+// goInstallable says go install can build gtix again where exe is: go is there to run, and
+// the binary has the name go install gives it.
+func goInstallable(exe string) bool {
+	_, err := exec.LookPath("go")
+	return err == nil && filepath.Base(exe) == "gtix"
+}
+
+// monitorUpgrade is the monitor's U U: upgrade, remembered for the notice.
+func monitorUpgrade(ctx context.Context) (string, error) {
+	msg, err := upgrade(ctx)
+	if err == nil && strings.HasPrefix(msg, "gtix upgraded") {
+		upgradedHere.Store(true)
+	}
+	return msg, err
+}
 
 // upgrade brings this gtix to the latest release in the way it was installed, asking the
 // proxy afresh (an explicit upgrade ignores the update check's switches), and says what it
@@ -61,7 +94,7 @@ func upgrade(ctx context.Context) (string, error) {
 		}
 		return fmt.Sprintf("gtix upgraded from %s to %s (signature and checksum verified): %s", Version, latest, exe), nil
 	case selfupdate.GoInstall:
-		if _, err := exec.LookPath("go"); err != nil || filepath.Base(exe) != "gtix" {
+		if !goInstallable(exe) {
 			break // advice only
 		}
 		out, err := goInstallCmd(ctx, filepath.Dir(exe), latest).CombinedOutput()

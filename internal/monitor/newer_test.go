@@ -1,6 +1,8 @@
 package monitor
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -62,5 +64,90 @@ func TestNewerReleaseInTheFooter(t *testing.T) {
 	m.Update(runeKey('U'))
 	if strings.Contains(footer(), "⬆") || strings.Contains(footer(), "available") {
 		t.Fatalf("without an update check: %q", footer())
+	}
+}
+
+// U, then U again, upgrades in the background; any other key between them cancels; a failure
+// says why and U can try again; once done, the button goes, also when the cache is read again.
+func TestUpgradeFromTheMonitor(t *testing.T) {
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	ran := 0
+	var fail error
+	o := Options{clock: func() time.Time { return now }, Newer: func() string { return "v0.3.0" },
+		Upgrade: func(context.Context) (string, error) {
+			ran++
+			return "gtix upgraded from v0.2.0 to v0.3.0 (signature and checksum verified): /x/gtix", fail
+		}}
+	m := loaded(t, fixture(t), o, 140, 40)
+	m.reload()
+	footer := func() string { v := strings.Split(ansi.Strip(m.View()), "\n"); return v[len(v)-1] }
+	press := func(r rune) {
+		t.Helper()
+		now = now.Add(time.Second) // a person's pace
+		_, cmd := m.Update(runeKey(r))
+		for cmd != nil { // run what the key started, as Bubble Tea would
+			msg := cmd()
+			if _, ok := msg.(upgradeDoneMsg); !ok {
+				break
+			}
+			_, cmd = m.Update(msg)
+		}
+	}
+	press('U')
+	if ran != 0 || !strings.Contains(footer(), "U again: upgrade gtix to v0.3.0") {
+		t.Fatalf("a first U: ran %d, %q", ran, footer())
+	}
+	press('j') // another key: not now
+	press('U')
+	if ran != 0 {
+		t.Fatal("U, another key, U upgraded")
+	}
+	now = now.Add(time.Hour) // too late for the second
+	press('U')
+	if ran != 0 {
+		t.Fatal("a U long after the first upgraded")
+	}
+	press('j') // (that U asked again)
+	fail = errors.New("signature: does not verify")
+	press('U')
+	press('U')
+	if ran != 1 || m.chrome.pop == nil || !strings.Contains(strings.Join(m.chrome.pop.lines, " "), "does not verify") {
+		t.Fatalf("a failed upgrade: ran %d, popup %v", ran, m.chrome.pop)
+	}
+	press('x') // closes the popup
+	fail = nil
+	m.Update(runeKey('U')) // a double click on the button: too quick to be meant
+	if _, cmd := m.Update(runeKey('U')); cmd != nil || ran != 1 || !strings.Contains(footer(), "U again") {
+		t.Fatalf("a double click upgraded, or stopped asking: ran %d, %q", ran, footer())
+	}
+	now = now.Add(time.Second)
+	m.Update(tea.MouseMsg{X: 70, Y: 10, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown}) // a scroll: not now
+	press('U')
+	if ran != 1 || !strings.Contains(footer(), "U again") {
+		t.Fatalf("U after a scroll did not ask again: ran %d, %q", ran, footer())
+	}
+	// while it runs: q does not quit (ctrl+c would)
+	now = now.Add(time.Second)
+	_, run := m.Update(runeKey('U'))
+	if run == nil {
+		t.Fatal("U U did not start the upgrade")
+	}
+	for _, r := range "qq" {
+		if _, cmd := m.Update(runeKey(r)); cmd != nil {
+			t.Fatal("q quit during the upgrade")
+		}
+	}
+	if !strings.Contains(footer(), "quit when it is done") {
+		t.Fatalf("q during the upgrade: %q", footer())
+	}
+	m.Update(run())
+	if ran != 2 || !strings.Contains(footer(), "quit and start gtix monitor again") || strings.Contains(footer(), "⬆") {
+		t.Fatalf("after the upgrade: ran %d, %q", ran, footer())
+	}
+	now = now.Add(time.Hour)
+	m.reload()
+	press('U')
+	if strings.Contains(footer(), "⬆") || ran != 2 {
+		t.Fatalf("the button came back, or U upgraded again: %q", footer())
 	}
 }

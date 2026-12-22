@@ -1,6 +1,7 @@
 package monitor
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"slices"
@@ -45,7 +46,10 @@ type Options struct {
 	// Newer is the newer release the update check knows of ("" for none, nil: no check); it
 	// reads a cache, and is asked at most once a minute.
 	Newer func() string
-	Edit  func(id string) *exec.Cmd
+	// Upgrade runs gtix upgrade (U, then U again, when Newer names a release) and says what it
+	// did; nil: U only says how to upgrade.
+	Upgrade func(ctx context.Context) (string, error)
+	Edit    func(id string) *exec.Cmd
 
 	clock func() time.Time // the time now; nil is time.Now (tests pin it)
 }
@@ -263,6 +267,8 @@ type actState struct {
 type chromeState struct {
 	newer   string    // a newer release (Options.Newer), shown in the footer
 	newerAt time.Time // when Newer was asked
+	upAt    time.Time // a first U: a second within quitWindow upgrades
+	upState int       // upIdle, upRunning, upDone
 	help    bool
 	pop     *popup // a message over the screen until a key or a tap closes it
 	note    string // short confirmation shown in the footer for a few seconds

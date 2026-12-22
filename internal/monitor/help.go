@@ -27,7 +27,7 @@ Move
 
 View
   /  search         v  tabs / dashboard
-  s  sync           r  reload   U  ⬆ update
+  s  sync           r  reload   U U  ⬆ upgrade
   z  zoom (or its digit again); back: out
 
 In Scopes (7, S)
