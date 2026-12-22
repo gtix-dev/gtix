@@ -312,7 +312,7 @@ func (m *model) actionButtons(t *ticket.Ticket) []footButton {
 	return append(bs, keyButton("y copy id", runeKey('y')))
 }
 
-// copyDoneMsg says how copying what ("the id of gt-1", "2 ids: gt-1 gt-2") went.
+// copyDoneMsg says how copying what ("the id of gt-1", "2 ids: gt-2 gt-1") went.
 type copyDoneMsg struct {
 	what string
 	err  error
@@ -327,12 +327,16 @@ func copyCmd(text, what string) tea.Cmd {
 	}
 }
 
-// idList names the ids Y collected, for the note: "2 ids: gt-1 gt-2".
+// idList names the ids Y collected, for the note, the last added first, so the one just
+// added shows even where a long list is cut off: "2 ids: gt-2 gt-1". The clipboard has
+// them in the order added.
 func idList(ids []string) string {
 	if len(ids) == 1 {
 		return "1 id: " + ids[0]
 	}
-	return fmt.Sprintf("%d ids: %s", len(ids), strings.Join(ids, " "))
+	newest := slices.Clone(ids)
+	slices.Reverse(newest)
+	return fmt.Sprintf("%d ids: %s", len(ids), strings.Join(newest, " "))
 }
 
 // writeTerm writes to the terminal: writeTerminal, or a test's stand-in.

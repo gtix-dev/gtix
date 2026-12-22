@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -303,8 +304,8 @@ func TestCopyKeysFlashWhatTheyCopy(t *testing.T) {
 	press('Y', "copying 1 id: r…", "r")
 	press('y', "copying the id of r…", "r")
 	m.show("c")
-	press('Y', "copying 2 ids: r c…", "r c")
-	if !strings.Contains(m.chrome.note, "copied 2 ids: r c") {
+	press('Y', "copying 2 ids: c r…", "r c") // the note: the last added first
+	if !strings.Contains(m.chrome.note, "copied 2 ids: c r") {
 		t.Fatalf("once copied: %q", m.chrome.note)
 	}
 	press('M', "copying the ticket as markdown of c…", ticketMarkdown(m.d.full.ByID["c"]))
@@ -466,5 +467,16 @@ func TestCopyReportsTheOutcome(t *testing.T) {
 	m.Update(copyDoneMsg{what: "the id of a", err: errors.Join(errors.New("write failed"), errors.New("close failed"))})
 	if got := ansi.Strip(m.chrome.note); got != "copying the id of a failed: write failed; close failed" {
 		t.Fatalf("two errors, not on one line: %q", got)
+	}
+}
+
+// The note names the collected ids the last added first; the list itself keeps its order.
+func TestIDListNewestFirst(t *testing.T) {
+	ids := []string{"a", "b", "c"}
+	if got := idList(ids); got != "3 ids: c b a" {
+		t.Fatalf("idList: %q", got)
+	}
+	if !slices.Equal(ids, []string{"a", "b", "c"}) {
+		t.Fatalf("the list changed: %v", ids)
 	}
 }
