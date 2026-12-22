@@ -256,16 +256,17 @@ func TestScopeInheritsThroughTheRemoteBranch(t *testing.T) {
 	// remotes foo and foo/bar: foo/bar/x is foo/bar's x, not foo's bar/x; a local branch named
 	// like the remote-tracking one does not hide the one that tracks it
 	git("remote", "add", "foo", remote)
-	git("remote", "add", "foo/bar", remote)
-	git("fetch", "-q", "foo/bar")
-	git("fetch", "-q", "foo")
-	git("switch", "-q", "-c", "bar/rr.iceberg", "main")
-	if err := coderepo.BindScope("bar/rr.iceberg", "wrong"); err != nil {
-		t.Fatal(err)
-	}
-	git("switch", "-q", "--no-track", "-c", "via-foo-bar", "foo/bar/rr.iceberg")
-	if info := scope(); info.Name != "iceberg" || info.From != "rr.iceberg" {
-		t.Fatalf("created from foo/bar/rr.iceberg: %+v", info)
+	if _, err := codeGitIn(t, dir, "remote", "add", "foo/bar", remote); err == nil { // newer git refuses nested remote names
+		git("fetch", "-q", "foo/bar")
+		git("fetch", "-q", "foo")
+		git("switch", "-q", "-c", "bar/rr.iceberg", "main")
+		if err := coderepo.BindScope("bar/rr.iceberg", "wrong"); err != nil {
+			t.Fatal(err)
+		}
+		git("switch", "-q", "--no-track", "-c", "via-foo-bar", "foo/bar/rr.iceberg")
+		if info := scope(); info.Name != "iceberg" || info.From != "rr.iceberg" {
+			t.Fatalf("created from foo/bar/rr.iceberg: %+v", info)
+		}
 	}
 	git("branch", "-q", "origin/feat2", "main") // shortens my-feat2's peers to heads/...
 	git("switch", "-q", "-c", "feat2-fix2", "refs/remotes/origin/feat2")
