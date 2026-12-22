@@ -104,12 +104,7 @@ func listCmd() *cobra.Command {
 					out = append(out, t)
 				}
 			}
-			slices.SortFunc(out, func(x, y *ticket.Ticket) int {
-				if x.Priority != y.Priority {
-					return x.Priority - y.Priority
-				}
-				return x.Created.Compare(y.Created)
-			})
+			sortList(out)
 			if err := printList(out, a.View); err != nil || jsonOut {
 				return err
 			}
@@ -309,3 +304,7 @@ func queryCmd() *cobra.Command {
 		},
 	}
 }
+
+// sortList orders list's tickets: by priority, then the oldest first, then by id, so that
+// equal ones come in the same order every run, whatever order they were read in.
+func sortList(ts []*ticket.Ticket) { slices.SortFunc(ts, ticket.ByPriority) }
