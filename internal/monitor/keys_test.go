@@ -26,7 +26,7 @@ func loaded(t *testing.T, s *store.Store, o Options, w, h int) *model {
 	}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
@@ -368,7 +368,7 @@ func TestFailedBindStaysInTheScopesPanel(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -614,7 +614,7 @@ func TestTextInputsEditByCharacter(t *testing.T) {
 	} {
 		m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (ActResult, error) { return ActResult{}, nil }})
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			t.Fatal(err)
 		}
 		m.w, m.h = 140, 40
@@ -670,7 +670,7 @@ func TestPromptOrderPerCaller(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (ActResult, error) { return ActResult{}, nil }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.board.filtering = true

@@ -61,7 +61,7 @@ func tick(d time.Duration) tea.Cmd {
 // opens a popup. A periodic sync (--sync) opens one only when its error changes, so a remote
 // that stays out of reach does not cover the screen every minute.
 func (m *model) syncNow(asked bool) tea.Cmd {
-	if !m.s.Git || m.sync.running {
+	if !m.b.Place().Git || m.sync.running {
 		return nil
 	}
 	m.sync.running = true
@@ -69,12 +69,12 @@ func (m *model) syncNow(asked bool) tea.Cmd {
 	if !m.d.sync.Remote { // nothing to exchange: s still commits what the actions left
 		m.sync.shown.msg = sDim.Render("committing…")
 		return func() tea.Msg {
-			n, err := m.s.Commit()
+			n, err := m.b.Commit()
 			return syncDoneMsg{committed: n, local: true, err: err, asked: asked}
 		}
 	}
 	return func() tea.Msg {
-		res, err := m.s.Sync()
+		res, err := m.b.Sync()
 		return syncDoneMsg{res: res, err: err, asked: asked}
 	}
 }

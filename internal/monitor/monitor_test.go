@@ -95,7 +95,7 @@ func TestModelNavigatesFiltersAndOpensDetail(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	send := func(msgs ...tea.Msg) {
@@ -156,7 +156,7 @@ func TestTouchSelectsOpensAndUsesButtons(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.board.layout = 2 // the dashboard, in its one-column form
@@ -191,7 +191,7 @@ func TestPhoneLayoutUsesTabsCardsAndMenu(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
@@ -272,7 +272,7 @@ func TestSwipeScrollsContentAndCanBeInverted(t *testing.T) {
 		invert := tc.invert
 		m := newModel(s, Options{Interval: time.Hour, InvertScroll: invert})
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: 48, Height: tc.height})
@@ -322,7 +322,7 @@ func TestKeyboardNavigationConventions(t *testing.T) {
 	for _, size := range []tea.WindowSizeMsg{{Width: 160, Height: 40}, {Width: 48, Height: 30}} {
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(size)
@@ -379,7 +379,7 @@ func TestDetailEndKeyGoesToBottom(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 8})
@@ -410,7 +410,7 @@ func TestDetailOrderIsStableAcrossRefreshes(t *testing.T) {
 	for i := range 20 { // map order differs between loads; the view must not
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: 60, Height: 80})
@@ -431,7 +431,7 @@ func TestInsightsPageFitsAndIsReachable(t *testing.T) {
 	for _, size := range [][2]int{{48, 45}, {100, 30}, {202, 54}} {
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -496,7 +496,7 @@ func TestInsightsHandleEmptyStoresTinyScreensTouchAndHelp(t *testing.T) {
 		}
 	}
 	m := newModel(fixture(t), Options{Interval: time.Hour})
-	if m.d, err = load(m.s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
@@ -608,7 +608,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	}
 
 	m := newModel(s, o)
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 45})
@@ -627,7 +627,7 @@ func TestScopedMonitorShowsScopeBoundaryAndToggles(t *testing.T) {
 	m = newModel(s, Options{Interval: time.Hour, Scope: func() Origin {
 		return Origin{Name: "", How: coderepo.HowUnbound, Text: "branch main is not bound: gtix scope <name>"}
 	}})
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -658,7 +658,7 @@ func TestForecastFitsLongIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := load(s, &store.Loader{S: s}, Options{}, prefs{})
+	d, err := load(newBackend(s), Options{}, prefs{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -693,7 +693,7 @@ func TestScopesPanelSwitchesViewAndBindsTheBranch(t *testing.T) {
 	}}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -833,7 +833,7 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -934,7 +934,7 @@ func TestViewingAScopeFromAnUnboundBranchSaysItShowsAll(t *testing.T) {
 	o := Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "", How: coderepo.HowUnbound, Text: "branch main is not bound"} }}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 400, Height: 40}) // the header names the temp dir: long on macOS
@@ -967,7 +967,7 @@ func TestInsightsTapsOpenTicketsAndFilterTheBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := newModel(s, Options{Interval: time.Hour})
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 120})
@@ -1014,7 +1014,7 @@ func TestSearchFindsTicketsInEveryPanel(t *testing.T) {
 	for _, size := range [][2]int{{160, 40}, {60, 30}} {
 		m := newModel(s, Options{Interval: time.Hour})
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
@@ -1052,7 +1052,7 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	key := func(k tea.KeyMsg) { m.Update(k); m.View() }
@@ -1178,7 +1178,7 @@ func TestMonitorActions(t *testing.T) {
 	}}
 	m := newModel(s, o)
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
@@ -1281,7 +1281,7 @@ func TestMonitorCreatesTickets(t *testing.T) {
 		return ActResult{Out: "gtix: a joins scope x\na\n", CreatedID: "a"}, nil // an id the fixture has
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
@@ -1315,7 +1315,7 @@ func TestMonitorActionFailurePopup(t *testing.T) {
 		return ActResult{Out: out, Saved: true}, errors.New("exit status 1")
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
@@ -1377,7 +1377,7 @@ func TestMonitorOneActionAtATime(t *testing.T) {
 		return ActResult{}, nil
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
@@ -1399,7 +1399,7 @@ func TestMonitorPopupOnPhone(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 48, Height: 30})
@@ -1464,7 +1464,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	s := fixture(t)
 	m := newModel(s, Options{Interval: time.Hour})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 50, Height: 40})
@@ -1553,7 +1553,7 @@ func TestRemainingKeys(t *testing.T) {
 	s := scoped(t)
 	m := newModel(s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{Name: "f1", How: coderepo.HowBound, Text: "bound"} }})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 202, Height: 54})
@@ -2617,7 +2617,7 @@ func TestAskOnTheSmallBoardAndADashTitle(t *testing.T) {
 		return ActResult{Out: "a\n", CreatedID: "a"}, nil
 	}})
 	var err error
-	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+	if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 		t.Fatal(err)
 	}
 	m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})

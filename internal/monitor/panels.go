@@ -92,7 +92,7 @@ type panel struct {
 
 // data is one loaded state of the store with everything the panels need.
 type data struct {
-	s           *store.Store
+	at          storePlace // where the store is
 	sn          *store.Snapshot
 	a           *ticket.Analysis    // restricted to the scope worked in
 	full        *ticket.Analysis    // the whole plan
@@ -697,15 +697,15 @@ func (d *data) header(width int, sy synced) string {
 
 // fullTitle is the header's first line in full: the store, the scope, the sync state.
 func (d *data) fullTitle(sy synced) string {
-	where := "plain store " + d.s.Root
-	if d.s.Git {
-		repo := d.s.Repo
+	where := "plain store " + d.at.Root
+	if d.at.Git {
+		repo := d.at.Repo
 		if repo == "" { // GTIX_DIR: the checkout itself
-			repo = d.s.Root
+			repo = d.at.Root
 		}
-		where = filepath.Base(repo) + " · branch " + d.s.Branch
-		if d.s.Central != "" {
-			where += " of " + d.s.Central
+		where = filepath.Base(repo) + " · branch " + d.at.Branch
+		if d.at.Central != "" {
+			where += " of " + d.at.Central
 		}
 	}
 	return sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false, sy)
@@ -720,7 +720,7 @@ func (d *data) syncState(compact bool, sy synced) string {
 	}
 	sync := ""
 	switch {
-	case !d.s.Git:
+	case !d.at.Git:
 		sync = plain
 	case !d.sync.Remote:
 		sync = sDim.Render("no remote")

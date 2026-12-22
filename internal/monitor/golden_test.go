@@ -82,7 +82,7 @@ func golden(t *testing.T, name, got string) {
 // goldenFrames draws every screen of a store at one size, each under a heading.
 func goldenFrames(t *testing.T, s *store.Store, o Options, p prefs, w, h int) string {
 	t.Helper()
-	d, err := load(s, &store.Loader{S: s}, o, p)
+	d, err := load(newBackend(s), o, p)
 	if err != nil {
 		t.Fatal(err)
 	}

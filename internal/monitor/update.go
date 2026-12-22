@@ -63,7 +63,7 @@ func (m *model) reload() {
 	if ns := m.notes.take(); len(ns) > 0 {
 		m.flash(sWarn.Render(strings.Join(ns, " · ")))
 	}
-	d, err := load(m.s, m.l, m.o, m.prefs)
+	d, err := load(m.b, m.o, m.prefs)
 	m.err = err
 	if err == nil {
 		m.d = d

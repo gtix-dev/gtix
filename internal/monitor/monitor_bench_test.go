@@ -93,13 +93,13 @@ func BenchmarkFrame(b *testing.B) {
 		m := newModel(s, Options{})
 		m.w, m.h = w, h
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			b.Fatal(err)
 		}
 		b.ReportAllocs()
 		b.ResetTimer()
 		for range b.N {
-			if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+			if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 				b.Fatal(err)
 			}
 			_ = m.View()
@@ -109,7 +109,7 @@ func BenchmarkFrame(b *testing.B) {
 		m := newModel(s, Options{})
 		m.w, m.h = 60, 20
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			b.Fatal(err)
 		}
 		_ = m.View()
@@ -124,7 +124,7 @@ func BenchmarkFrame(b *testing.B) {
 		m := newModel(s, Options{})
 		m.w, m.h = w, h
 		var err error
-		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+		if m.d, err = load(m.b, m.o, m.prefs); err != nil {
 			b.Fatal(err)
 		}
 		b.ReportAllocs()

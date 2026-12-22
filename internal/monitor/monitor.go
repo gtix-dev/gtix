@@ -57,8 +57,8 @@ func (o Options) now() time.Time {
 	return time.Now()
 }
 
-func load(s *store.Store, l *store.Loader, o Options, p prefs) (*data, error) {
-	sn, err := l.Load()
+func load(b backend, o Options, p prefs) (*data, error) {
+	sn, err := b.Load()
 	if err != nil {
 		return nil, err
 	}
@@ -77,14 +77,14 @@ func load(s *store.Store, l *store.Loader, o Options, p prefs) (*data, error) {
 		v.Scope, how = *p.pick, Origin{Name: *p.pick, How: howPicked, Text: string(howPicked)}
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{closed: p.closed, s: s, sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
-		last: last, sync: s.Status(), now: now}
+	d := &data{closed: p.closed, at: b.Place(), sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
+		last: last, sync: b.Status(), now: now}
 	return d, nil
 }
 
 // Snapshot renders the dashboard once, without interaction, rows per panel at most.
 func Snapshot(s *store.Store, o Options, width, rows int) (string, error) {
-	d, err := load(s, &store.Loader{S: s}, o, prefs{})
+	d, err := load(newBackend(s), o, prefs{})
 	if err != nil {
 		return "", err
 	}
@@ -121,7 +121,7 @@ func frame(s *store.Store, o Options, p prefs, width, height int, focus string) 
 	m := newModel(s, o)
 	m.prefs = p
 	m.w, m.h, m.board.focus = width, height, panelID(focus)
-	d, err := load(s, m.l, o, p)
+	d, err := load(m.b, o, p)
 	if err != nil {
 		return "", err
 	}
@@ -146,7 +146,7 @@ func colWidths(total, n int) []int {
 }
 
 func newModel(s *store.Store, o Options) *model {
-	return &model{s: s, l: &store.Loader{S: s}, o: o, ins: insightState{sel: -1}, ticket: ticketState{sel: -1}, board: boardState{lists: map[panelID]*listState{}}}
+	return &model{b: newBackend(s), o: o, ins: insightState{sel: -1}, ticket: ticketState{sel: -1}, board: boardState{lists: map[panelID]*listState{}}}
 }
 
 // Run starts the interactive monitor.
@@ -161,7 +161,7 @@ func Run(s *store.Store, o Options) error {
 	}()
 	m := newModel(s, o)
 	m.notes = notes
-	d, err := load(s, m.l, o, prefs{})
+	d, err := load(m.b, o, prefs{})
 	if err != nil {
 		return err
 	}
@@ -172,8 +172,7 @@ func Run(s *store.Store, o Options) error {
 
 type model struct {
 	notes *noteBox // nil: nothing collects the store's notes
-	s     *store.Store
-	l     *store.Loader
+	b     backend  // the store
 	o     Options
 	prefs prefs // the session's choices: closed, picked scope, scope search, expanded rows
 	d     *data
