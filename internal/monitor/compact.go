@@ -183,6 +183,25 @@ func (m *model) tabbedView() string {
 	if p.key == pMore || w >= 90 {
 		titleLines = 1
 	}
+	f := m.settleCards(p, bodyTop, bodyH, titleLines)
+	foot := m.compactFooter(bodyTop+bodyH, bar.keys)
+	return strings.Join(append([]string{head, tabs, trunc(title, w)}, append(cardsBody(f, w), foot)...), "\n")
+}
+
+// cardsFrame is a panel drawn as cards (the More menu) as settled: its cards, those shown in
+// full from off, and how many follow behind a "+N more" line (0: none, or no room for it).
+type cardsFrame struct {
+	p                panel
+	cards            [][]string
+	off, shown, rest int
+	bodyH            int
+}
+
+// settleCards fits the panel's list to bodyH lines of cards starting at line top: the
+// cursor on a row still there, with a card of context in sight; the offset, the cards in
+// sight noted for the keys, the hits taps find. The cards are drawn to measure them.
+func (m *model) settleCards(p panel, top, bodyH, titleLines int) cardsFrame {
+	w := m.w
 	sel := min(m.list(p.key).sel, max(0, len(p.rows)-1))
 	m.list(p.key).sel = sel
 	cards := make([][]string, len(p.rows))
@@ -207,34 +226,48 @@ func (m *model) tabbedView() string {
 		off++
 	}
 	m.list(p.key).off = off
-	shown := 0
-	defer func() { m.list(p.key).span = max(shown, 1) }()
-	var body []string
+	f := cardsFrame{p: p, cards: cards, off: off, bodyH: bodyH}
+	lines := 0 // of the body so far
 	if len(p.rows) == 0 {
-		body = append(body, sDim.Render(p.empty))
+		lines++ // what the empty panel says
 	}
 	for i := off; i < len(cards); i++ {
 		need := len(cards[i])
-		if i < len(cards)-1 && (shown > 0 || need < bodyH) {
+		if i < len(cards)-1 && (f.shown > 0 || need < bodyH) {
 			need++ // more after it: the "+N more" line must fit too (a first card that fills the body shows anyway)
 		}
-		if len(body)+need > bodyH {
-			if rest := len(cards) - i; len(body) < bodyH {
-				body = append(body, trunc(sDim.Render(fmt.Sprintf("… +%d more · swipe or j/k", rest)), m.w))
-				m.chrome.hits = append(m.chrome.hits, hit{y0: bodyTop + len(body) - 1, y1: bodyTop + len(body), idx: i, more: true})
+		if lines+need > bodyH {
+			if rest := len(cards) - i; lines < bodyH {
+				f.rest = rest
+				lines++
+				m.chrome.hits = append(m.chrome.hits, hit{y0: top + lines - 1, y1: top + lines, idx: i, more: true})
 			}
 			break
 		}
-		m.chrome.hits = append(m.chrome.hits, hit{y0: bodyTop + len(body), y1: bodyTop + len(body) + len(cards[i]), idx: i})
-		body = append(body, cards[i]...)
-		shown++
+		m.chrome.hits = append(m.chrome.hits, hit{y0: top + lines, y1: top + lines + len(cards[i]), idx: i})
+		lines += len(cards[i])
+		f.shown++
 	}
-	for len(body) < bodyH {
+	m.list(p.key).span = max(f.shown, 1)
+	return f
+}
+
+// cardsBody draws the settled cards in w columns, bodyH lines.
+func cardsBody(f cardsFrame, w int) []string {
+	var body []string
+	if len(f.p.rows) == 0 {
+		body = append(body, sDim.Render(f.p.empty))
+	}
+	for _, c := range f.cards[f.off : f.off+f.shown] {
+		body = append(body, c...)
+	}
+	if f.rest > 0 {
+		body = append(body, trunc(sDim.Render(fmt.Sprintf("… +%d more · swipe or j/k", f.rest)), w))
+	}
+	for len(body) < f.bodyH {
 		body = append(body, "")
 	}
-
-	foot := m.compactFooter(bodyTop+bodyH, bar.keys)
-	return strings.Join(append([]string{head, tabs, trunc(title, w)}, append(body, foot)...), "\n")
+	return body
 }
 
 // stacked returns the panels to stack when p is one of them: the primary ones when the screen
@@ -302,15 +335,19 @@ func (m *model) stackedView(head, tabs string, band []panel, tabKeys []panelID) 
 		}
 		hs[n-1] = min(rest, want(band[n-1]))
 	}
-	lines := []string{head, tabs}
+	var boxes []boxFrame
 	y := top
 	for i, p := range band {
 		if m.board.filter != "" && len(band) == 1 { // alone: its title names the search, as the cards did
 			p.title += sWarn.Render(" · filter \"" + m.board.filter + "\"")
 		}
-		lines = append(lines, m.box(p, m.w, hs[i]))
+		boxes = append(boxes, m.settleBox(p, m.w, hs[i]))
 		m.chrome.rects = append(m.chrome.rects, rect{key: p.key, x: 0, y: y, w: m.w, h: hs[i]})
 		y += hs[i]
+	}
+	lines := []string{head, tabs}
+	for _, b := range boxes {
+		lines = append(lines, drawBox(b))
 	}
 	for ; y < m.h-1; y++ {
 		lines = append(lines, "")

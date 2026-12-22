@@ -416,9 +416,6 @@ func dashboardBody(f dashFrame) string {
 	return lipgloss.JoinVertical(lipgloss.Left, parts...)
 }
 
-// box renders a panel, keeping its cursor visible.
-func (m *model) box(p panel, w, h int) string { return drawBox(m.settleBox(p, w, h)) }
-
 // boxFrame is a panel as settled in a box of w by h: its cursor (-1: none) and offset.
 type boxFrame struct {
 	p              panel
