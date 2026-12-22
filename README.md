@@ -2,7 +2,7 @@
 
 A git-distributed ticket tracker for humans and AI agents, with a live terminal monitor.
 
-![gtix mon: a scoped board, a ticket with its handoff, another team's scope and the insights charts](docs/demo.gif)
+![gtix mon: a scoped board, a ticket with its handoff, another team's scope, a panel zoomed and the insights charts](docs/demo.gif)
 
 <sub>`gtix mon` on a fictional project: bind a branch to a scope, pick the next ticket, open the
 board, look at another team, then the insights. Mouse and touch work too; narrow screens and
