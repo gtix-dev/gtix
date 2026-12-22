@@ -270,7 +270,7 @@ func (m *model) applied(key string) tea.Cmd {
 	case "hideFinishedScopes", "stale":
 		m.reload()
 	case "layout":
-		m.board.layout = layoutOf(m.o.Layout)
+		m.board.layout, m.board.zoom = layoutOf(m.o.Layout), "" // as v
 	case "sync": // a new timer; the one running is stale now
 		m.sync.gen++
 		if m.o.SyncEvery > 0 && !m.sync.running {

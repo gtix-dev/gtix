@@ -202,6 +202,7 @@ func (m *model) filterKey(k tea.KeyMsg) {
 
 // boardKey handles a key on the board of panels.
 func (m *model) boardKey(key string) tea.Cmd {
+	zoomed := m.zoomed()
 	ps, order := m.screen()
 	cur := m.focusIndex(ps, order)
 	p := ps[order[cur]]
@@ -237,8 +238,15 @@ func (m *model) boardKey(key string) tea.Cmd {
 		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
 	case ",":
 		m.openSettings()
-	case "S":
-		m.board.focus = pScopes
+	case "S": // Scopes zoomed, on every screen that has it
+		if ps.has(pScopes) {
+			m.board.focus, m.board.zoom = pScopes, pScopes
+		}
+	case "z":
+		m.board.zoom = ""
+		if !zoomed && m.board.focus != pMore {
+			m.board.zoom = m.board.focus
+		}
 	case "+":
 		m.fold(p, foldOpen)
 	case "-":
@@ -255,9 +263,10 @@ func (m *model) boardKey(key string) tea.Cmd {
 		m.board.filtering = true
 	case "m":
 		if m.tabbed() {
-			m.board.focus = pMore
+			m.board.focus, m.board.zoom = pMore, ""
 		}
 	case "v": // the other layout, whichever the screen chose at first
+		m.board.zoom = ""
 		if m.tabbed() {
 			m.board.layout = 2
 		} else {
@@ -288,6 +297,9 @@ func (m *model) boardKey(key string) tea.Cmd {
 		}
 		if d, ok := digit(key); ok {
 			if k := digitPanels[d-1]; ps.has(k) { // not on this screen: nothing
+				if k == m.board.focus { // again: zoomed (while zoomed, key() carries it to k)
+					m.board.zoom = k
+				}
 				m.board.focus = k
 			}
 		}
@@ -303,4 +315,21 @@ func (m *model) focusIndex(ps []panel, order []int) int {
 	}
 	m.board.focus = ps[order[0]].key
 	return 0
+}
+
+// zoomHint ends a zoomed panel's title.
+const zoomHint = " · z - back"
+
+// zoomed says the focused panel fills the screen: zoom is on and it changes what is drawn
+// (on the small board only a panel of the stack is not already alone).
+func (m *model) zoomed() bool {
+	if m.board.zoom == "" || m.board.zoom != m.board.focus || m.board.focus == pMore {
+		return false
+	}
+	ps, _ := m.screen()
+	i := ps.index(m.board.focus)
+	if i < 0 { // not on this screen
+		return false
+	}
+	return !m.tabbed() || len(m.stacked(ps, ps[i])) > 1
 }

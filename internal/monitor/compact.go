@@ -192,6 +192,10 @@ func (m *model) tabbedView() string {
 	panels = append(panels, pMore)
 	tabs := m.tabBar(2, labels, panels, active)
 	if band := m.stacked(ps, p); band != nil {
+		if m.zoomed() { // the focused one of the stack alone, at full height
+			p.title += zoomHint
+			band = []panel{p}
+		}
 		return m.stackedView(head, tabs, band, bar.keys)
 	}
 

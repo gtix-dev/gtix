@@ -211,10 +211,21 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 	case isBack(key) && m.board.focus == pScopes && m.prefs.scopeFind != "": // back: the scope search first
 		m.findScope("")
 		return nil
+	case isBack(key) && m.zoomed(): // then back to the board from a zoomed panel
+		m.board.zoom = ""
+		return nil
 	case isBack(key) && m.board.filter == "" && m.hasTab(m.board.focus): // on the board itself
 		return m.quitKey(armed) // nothing left to go back from: twice quits
 	}
-	return m.boardKey(key)
+	was, zoom := m.zoomed(), m.board.zoom
+	cmd := m.boardKey(key)
+	if was && m.board.zoom == zoom { // digits, tab, j/k past the end: the next panel zoomed too
+		m.board.zoom = m.board.focus
+	}
+	if m.board.zoom != "" && !m.zoomed() { // a panel that is alone anyway: no zoom left behind
+		m.board.zoom = ""
+	}
+	return cmd
 }
 
 // quitWindow is how long a first back on the board waits for the second: as long as its

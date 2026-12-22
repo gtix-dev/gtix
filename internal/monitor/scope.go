@@ -72,7 +72,7 @@ func (m *model) resetLists(keep ...panelID) {
 // scope, for the board, focused on what is next; scope says to name the scope now in view,
 // after what the reload of the new view said since before (a warning is not lost).
 func (m *model) backToBoard(scope bool, before time.Time) {
-	m.board.focus = pReady
+	m.board.focus, m.board.zoom = pReady, "" // the whole board of what was chosen
 	if scope {
 		label := m.d.scopeLabel(true)
 		if !m.d.a.View.Active() {

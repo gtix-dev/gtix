@@ -202,8 +202,9 @@ type boardState struct {
 	lists       map[panelID]*listState // cursor, scroll and rows shown per panel: list(k)
 	filter      string
 	filtering   bool
-	scopeTyping bool // the scope search is typed: keys edit it
-	layout      int  // 0 auto, 1 tabbed, 2 dashboard; "v" switches to the one not shown
+	scopeTyping bool    // the scope search is typed: keys edit it
+	layout      int     // 0 auto, 1 tabbed, 2 dashboard; "v" switches to the one not shown
+	zoom        panelID // the panel zoomed to fill the screen (z, its digit again, S): zoomed()
 }
 
 // ticketState is the ticket shown full screen.
@@ -328,6 +329,9 @@ func (m *model) View() string {
 
 func (m *model) screenView() string {
 	m.chrome.rects, m.chrome.buttons, m.chrome.hits = nil, nil, nil
+	if m.board.zoom != "" && !m.zoomed() { // the focus moved on (a tap, a search, a reload): no zoom left behind
+		m.board.zoom = ""
+	}
 	if m.w == 0 {
 		return "loading…"
 	}
@@ -370,6 +374,10 @@ func (m *model) settleDashboard() dashFrame {
 	head := m.d.header(m.w, m.sync.shown)
 	headH := lipgloss.Height(head)
 	bodyH := max(m.h-headH-1, 6)
+	if i := ps.index(m.board.focus); m.zoomed() && i >= 0 { // the focused panel alone, all of the body
+		ps[i].title += zoomHint
+		lay = layout{cols: [][]int{{i}}}
+	}
 	bottomH := 0
 	if len(lay.bottom) > 0 {
 		bottomH = min(max(bodyH/4, 6), 12)
@@ -386,6 +394,9 @@ func (m *model) settleDashboard() dashFrame {
 			sub = append(sub, ps[i])
 		}
 		hs := share(sub, colH, 4)
+		if len(sub) == 1 && len(lay.cols) == 1 { // zoomed: at full height
+			hs[0] = colH
+		}
 		var boxes []boxFrame
 		y := headH
 		for j, p := range sub {

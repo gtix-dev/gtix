@@ -213,7 +213,7 @@ gtix monitor · board
 
 Views
   1  In progress    6  Critical path
-  2  In review      7  Scopes (also S)
+  2  In review      7  Scopes (S: zoomed)
   3  Ready · next   8  Warnings
   4  Epics          9  Activity
   5  Blocked        i  Insights
@@ -233,6 +233,7 @@ Move
 View
   /  search         v  tabs / dashboard
   s  sync           r  reload
+  z  zoom (or its digit again); back: out
 
 In Scopes (7, S)
   enter, tap        view it (this session);

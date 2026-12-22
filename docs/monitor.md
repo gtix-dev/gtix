@@ -14,6 +14,8 @@ plain snapshot, `gtix mon --sync 1m` also pulls and pushes.
 
 ```
 tab / shift+tab, ← / → (h / l), [ / ]   panels (tabs)    1..9   jump to a panel
+z, or the panel's digit again  zoom: the panel alone on the whole screen, every row in sight;
+                             digits and tab go on zoomed, back returns to the board
 j / k, ↑ / ↓                 one row; past the last (first) row, or in an empty panel, on to the
                              next (previous) panel; they stop at the ends and at More
 g / G                        first / last row
@@ -39,7 +41,7 @@ y / Y                        copy its id / add its id to a list and copy the lis
                              (`gt-1 gt-2`; Y on an id already there takes it out, and leaves the
                              clipboard as it is when the list is left empty; y starts it over)
 n                            new ticket (under the selected epic), opened to edit with e
-7 S                          Scopes panel, the only place to choose what the board shows: All
+7 S                          Scopes panel (S zoomed), the only place to choose what the board shows: All
                              tickets first, then every scope, (unscoped) last; ▶ marks the view
                              and the cursor opens on it. enter (or a tap) views it for this
                              session, b - set default for the checked-out branch (as gtix scope

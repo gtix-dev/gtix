@@ -327,8 +327,8 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 		t.Fatalf("after choosing from a search the cursor is on %q", sc.rows[m.list("scopes").sel].scope)
 	}
 	// a tap ends typing the search (it stays); the [✕ filter] chip clears the ticket search,
-	// not the scope search
-	key("S")
+	// not the scope search (7: Scopes in its place, Ready beside it)
+	key("7")
 	key("/")
 	key("f")
 	m.Update(tea.MouseMsg{X: 5, Y: 10, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})

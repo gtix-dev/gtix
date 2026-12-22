@@ -171,8 +171,12 @@ func (m *model) dump(acts []string) string {
 		}
 	}
 	sort.Strings(exp)
-	fmt.Fprintf(&b, "focus=%q layout=%d tabbed=%v help=%v insights=%v filter=%q filtering=%v scopeTyping=%v scopeFind=%q\n",
-		m.board.focus, m.board.layout, m.tabbed(), m.chrome.help, m.ins.on, m.board.filter, m.board.filtering, m.board.scopeTyping, m.prefs.scopeFind)
+	zoom := "" // only when zoomed: the scripts that never zoom stay as they were
+	if m.zoomed() {
+		zoom = " zoomed"
+	}
+	fmt.Fprintf(&b, "focus=%q layout=%d tabbed=%v help=%v insights=%v filter=%q filtering=%v scopeTyping=%v scopeFind=%q%s\n",
+		m.board.focus, m.board.layout, m.tabbed(), m.chrome.help, m.ins.on, m.board.filter, m.board.filtering, m.board.scopeTyping, m.prefs.scopeFind, zoom)
 	fmt.Fprintf(&b, "sel: %s\noff: %s\nspan: %s\n", keys(func(l *listState) int { return l.sel }),
 		keys(func(l *listState) int { return l.off }), keys(func(l *listState) int { return l.span }))
 	fmt.Fprintf(&b, "detail=%q off=%d sel=%d at=%q line=%d sec=%d head=%v secOff=%d secLine=%d back=%v stack=%v\n",

@@ -37,44 +37,102 @@ gtix plain store store                                                          
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key 1 (cmd=false settled=false)
-focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind="" zoomed
 sel: 
 off: 
-span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
+span: active=34 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 note="" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
-╭─(1)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Blocked (2)                                                         │
-│P2 ● c Third step 3h                                                ││P2 ○ b Second step ⟵ a                                              │
-╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
-╭─(2)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭─(6)────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Critical path (3)                                                   │
-╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-╭─(3)────────────────────────────────────────────────────────────────╮│ 2. P2 ○ b Second step                                              │
-│Ready (1) · ▶ next                                                  ││ 3. P2 ● c Third step                                               │
-│▶ P1 ○ a First step long title long title long title long title lon…││most unblocking:                                                    │
-╰────────────────────────────────────────────────────────────────────╯│P1 ○ a First step long title long title long title long title long …│
-╭─(4)────────────────────────────────────────────────────────────────╮│P2 ○ b Second step unblocks 1                                       │
-│Epics (1)                                                           │╰────────────────────────────────────────────────────────────────────╯
-│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │╭────────────────────────────────────────────────────────────────────╮
-╰────────────────────────────────────────────────────────────────────╯│Recently closed (1) · O - reopen                                    │
-                                                                      │P2 ✓ z Done                                                         │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│Activity                                                                                                                                  │
-│  3h c @agent-1 progress halfway                                                                                                          │
+╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1) · z - back                                                                                                                │
+│P2 ● c Third step 3h                                                                                                                      │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
 │                                                                                                                                          │
 │                                                                                                                                          │
 │                                                                                                                                          │
 │                                                                                                                                          │
 │                                                                                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
+[i insights] [/ filter] [s sync] [r reload] [? help] [◀ back] tab/←→: panel · j/k: row · enter/tap: open · a approve x reject C close (? al…
 ### key x (cmd=false settled=false)
+focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind="" zoomed
+sel: 
+off: 
+span: active=34 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
+note="c is in progress: cannot reject it" acting="" err=<nil> acts=[]
+gtix plain store store                                                                                                              12:33:53
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
+╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1) · z - back                                                                                                                │
+│P2 ● c Third step 3h                                                                                                                      │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+│                                                                                                                                          │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+[i insights] [/ filter] [s sync] [r reload] [? help] [◀ back] c is in progress: cannot reject it                                            
+### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
 off: 
@@ -112,44 +170,6 @@ gtix plain store store                                                          
 │                                                                                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
 [i insights] [/ filter] [s sync] [r reload] [? help] [q quit] c is in progress: cannot reject it                                            
-### key esc (cmd=false settled=false)
-focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
-sel: 
-off: 
-span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
-detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
-insSel=-1 insOff=0 expanded=[] quitting=true pick=false all=false
-note="again to quit (q, esc or ⌫)" acting="" err=<nil> acts=[]
-gtix plain store store                                                                                                              12:33:53
-○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
-╭─(1)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
-│In progress (1)                                                     ││Blocked (2)                                                         │
-│P2 ● c Third step 3h                                                ││P2 ○ b Second step ⟵ a                                              │
-╰────────────────────────────────────────────────────────────────────╯│P2 ● c Third step ⟵ b                                               │
-╭─(2)────────────────────────────────────────────────────────────────╮╰────────────────────────────────────────────────────────────────────╯
-│In review (1)                                                       │╭─(6)────────────────────────────────────────────────────────────────╮
-│P0 ◎ r Awaiting review 3h                                           ││Critical path (3)                                                   │
-╰────────────────────────────────────────────────────────────────────╯│ 1. P1 ○ a First step long title long title long title long title l…│
-╭─(3)────────────────────────────────────────────────────────────────╮│ 2. P2 ○ b Second step                                              │
-│Ready (1) · ▶ next                                                  ││ 3. P2 ● c Third step                                               │
-│▶ P1 ○ a First step long title long title long title long title lon…││most unblocking:                                                    │
-╰────────────────────────────────────────────────────────────────────╯│P1 ○ a First step long title long title long title long title long …│
-╭─(4)────────────────────────────────────────────────────────────────╮│P2 ○ b Second step unblocks 1                                       │
-│Epics (1)                                                           │╰────────────────────────────────────────────────────────────────────╯
-│▸ ██░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                             │╭────────────────────────────────────────────────────────────────────╮
-╰────────────────────────────────────────────────────────────────────╯│Recently closed (1) · O - reopen                                    │
-                                                                      │P2 ✓ z Done                                                         │
-                                                                      ╰────────────────────────────────────────────────────────────────────╯
-╭─(9)──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│Activity                                                                                                                                  │
-│  3h c @agent-1 progress halfway                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
-│                                                                                                                                          │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-[i insights] [/ filter] [s sync] [r reload] [? help] [q again] again to quit (q, esc or ⌫)                                                  
 ### key 3 (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
@@ -157,7 +177,7 @@ off:
 span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
-note="again to quit (q, esc or ⌫)" acting="" err=<nil> acts=[]
+note="c is in progress: cannot reject it" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
@@ -187,7 +207,7 @@ gtix plain store store                                                          
 │                                                                                                                                          │
 │                                                                                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] again to quit (q, esc or ⌫)                                                   
+[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] c is in progress: cannot reject it                                            
 ### key C (cmd=false settled=false)
 focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
@@ -196,7 +216,7 @@ span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 ask: close "a" create=false input=""
-note="again to quit (q, esc or ⌫)" acting="" err=<nil> acts=[]
+note="c is in progress: cannot reject it" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
@@ -235,7 +255,7 @@ span: active=1 activity=6 blocked=2 closed=1 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
 insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false
 ask: close "a" create=false input="why"
-note="again to quit (q, esc or ⌫)" acting="" err=<nil> acts=[]
+note="c is in progress: cannot reject it" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(5)────────────────────────────────────────────────────────────────╮
