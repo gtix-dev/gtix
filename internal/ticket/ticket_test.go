@@ -234,3 +234,16 @@ func TestUnknownKeyWithAnAliasSurvives(t *testing.T) {
 		t.Fatalf("%s", out)
 	}
 }
+
+func TestParseSpan(t *testing.T) {
+	for in, want := range map[string]time.Duration{"90d": 90 * 24 * time.Hour, "2w": 14 * 24 * time.Hour, "12h": 12 * time.Hour, "1h30m": 90 * time.Minute, " 1d ": 24 * time.Hour} {
+		if got, err := ParseSpan(in); err != nil || got != want {
+			t.Errorf("%q: %v %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"", "0", "-1d", "0d", "d", "1.5d", "soon", "-2h", "99999999d", "106752d", "200000w", "9999999999999h"} {
+		if _, err := ParseSpan(in); err == nil {
+			t.Errorf("%q parsed", in)
+		}
+	}
+}

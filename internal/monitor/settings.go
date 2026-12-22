@@ -3,12 +3,13 @@ package monitor
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
+	"gtix.dev/internal/ticket"
 )
 
 // DefaultHideFinishedScopes is how long a finished scope stays in the Scopes panel after its
@@ -117,15 +118,9 @@ func setSpan(to *time.Duration, v string, zero bool) error {
 		*to = 0
 		return nil
 	}
-	if n, ok := strings.CutSuffix(v, "d"); ok {
-		if i, err := strconv.Atoi(n); err == nil && i > 0 {
-			*to = time.Duration(i) * 24 * time.Hour
-			return nil
-		}
-	}
-	d, err := time.ParseDuration(v)
-	if err != nil || d <= 0 {
-		return fmt.Errorf("%q is no duration (e.g. 1d, 12h, 5m)", v)
+	d, err := ticket.ParseSpan(v)
+	if err != nil {
+		return err
 	}
 	*to = d
 	return nil

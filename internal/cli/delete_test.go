@@ -6,6 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 // delete refuses tickets others refer to or that are being worked on, deleting nothing;
@@ -286,5 +290,155 @@ func TestRestoreAReusedID(t *testing.T) {
 	show, _ := gtix(t, dir, "show", "xx-1")
 	if !strings.Contains(show, "second") {
 		t.Fatalf("restored the wrong ticket:\n%s", show)
+	}
+}
+
+// delete --closed-before selects the closed tickets of the scope closed longer ago than the
+// age, -l narrows it, --dry-run changes nothing; the commit counts them and names them in
+// its body; a ticket that waits on one refuses as with ids.
+func TestDeleteClosedBefore(t *testing.T) {
+	dir := repoWithStore(t)
+	t.Setenv("GTIX_ACTOR", "ann")
+	id := func(out, _ string) string { return strings.TrimSpace(out) }
+	mk := func(title, scope string, closed bool, labels ...string) string {
+		args := []string{"create", title}
+		for _, l := range labels {
+			args = append(args, "-l", l)
+		}
+		x := id(gtix(t, dir, args...))
+		gtix(t, dir, "update", x, "--set-scope", scope)
+		if closed {
+			gtix(t, dir, "close", x, "-r", "done")
+		}
+		return x
+	}
+	old1, old2, fresh, open1, other := mk("old one", "f1", true, "x"), mk("old two", "f1", true), mk("fresh", "f1", true), mk("open", "f1", false), mk("old other", "f2", true)
+	t.Chdir(dir)
+	s, err := store.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Mutate("age", func() error { // closed 100 days ago
+		for _, x := range []string{old1, old2, other, open1} {
+			tk, err := s.Get(x)
+			if err != nil {
+				return err
+			}
+			tk.Updated = time.Now().UTC().Add(-100 * 24 * time.Hour) // the open one too: only closed ones go
+			if tk.Status == ticket.Closed {
+				tk.ClosedAt = tk.Updated
+			}
+			if err := s.Put(tk); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	commits := func() string {
+		out, _ := exec.Command("git", "-C", filepath.Join(dir, ".git", "gtix"), "rev-list", "--count", "HEAD").Output()
+		return string(out)
+	}
+	exists := func(x string) bool {
+		_, err := os.Stat(filepath.Join(dir, ".git", "gtix", "tickets", x+".md"))
+		return err == nil
+	}
+	for _, bad := range [][]string{
+		{"delete", old1, "--closed-before", "90d", "-r", "x"},
+		{"delete", old1, "-l", "x", "-r", "x"},
+		{"delete", "--closed-before", "soon", "-r", "x"},
+		{"delete", "--closed-before", "90d"},
+		{"delete", "--closed-before", "90d", "-l", "", "--dry-run"},
+		{"delete", "--closed-before", "90d", "-l", ",", "--dry-run"},
+		{"delete", "--closed-before", "90d", "-l", "x", "-l", "", "--dry-run"},
+		{"delete", "--closed-before", "90d", "-l", "a b", "--dry-run"},
+		{"delete", "--closed-before", "200000d", "--dry-run"},
+		{"delete"},
+	} {
+		if _, _, err := gtixErr(t, dir, bad...); err == nil {
+			t.Errorf("%v was accepted", bad)
+		}
+	}
+	before := commits()
+	out, _ := gtix(t, dir, "delete", "--closed-before", "90d", "--dry-run", "--scope", "f1")
+	if !strings.Contains(out, "would delete "+old1) || !strings.Contains(out, "would delete "+old2) || strings.Contains(out, fresh) || strings.Contains(out, other) ||
+		!strings.Contains(out, "dry run: 2 ticket(s)") || commits() != before || !exists(old1) {
+		t.Fatalf("dry run:\n%s", out)
+	}
+	gtix(t, dir, "delete", "--closed-before", "90d", "-l", "x", "--scope", "f1", "-r", "cleanup")
+	if exists(old1) || !exists(old2) {
+		t.Fatal("-l x must delete old1 only")
+	}
+	msg, _ := exec.Command("git", "-C", filepath.Join(dir, ".git", "gtix"), "log", "-1", "--format=%B").Output()
+	if !strings.Contains(string(msg), "delete 1 ticket(s) closed before") || !strings.Contains(string(msg), "labeled x") || !strings.Contains(string(msg), "\n\n"+old1) {
+		t.Fatalf("commit message:\n%s", msg)
+	}
+	waiter := mk("waits", "f2", false)
+	gtix(t, dir, "dep", "add", waiter, other)
+	if _, _, err := gtixErr(t, dir, "delete", "--closed-before", "90d", "-A", "--dry-run"); err == nil || !strings.Contains(err.Error(), waiter+" waits on "+other) {
+		t.Fatalf("a dry run with a ticket waiting on one: %v", err)
+	}
+	gtix(t, dir, "delete", "--closed-before", "90d", "-A", "--force", "-r", "cleanup")
+	if exists(old2) || exists(other) || !exists(fresh) || !exists(open1) {
+		t.Fatal("-A --force: the old closed ones of every scope go, the rest stays")
+	}
+	if out, _ := gtix(t, dir, "delete", "--closed-before", "90d", "-A", "-r", "again"); !strings.Contains(out, "nothing to delete") {
+		t.Fatalf("nothing left: %s", out)
+	}
+	gtix(t, dir, "restore", old1)
+	if !exists(old1) {
+		t.Fatal("a ticket deleted in bulk was not restored")
+	}
+}
+
+// A bulk delete's commit message names as many ids as fit, then counts the rest; a closed
+// ticket whose close time is not known is skipped, not taken as old.
+func TestDeleteClosedBeforeNamesAndSkips(t *testing.T) {
+	dir := repoWithStore(t)
+	t.Chdir(dir)
+	s, err := store.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().UTC().Add(-100 * 24 * time.Hour)
+	if err := s.Mutate("tickets", func() error {
+		for _, id := range []string{"gt-a1", "gt-a2", "gt-a3"} {
+			if err := s.Put(&ticket.Ticket{ID: id, Title: id, Status: ticket.Closed, Type: "task", Priority: 2, Created: old, Updated: old, ClosedAt: old}); err != nil {
+				return err
+			}
+		}
+		return s.Put(&ticket.Ticket{ID: "gt-unknown", Title: "no time", Status: ticket.Closed, Type: "task", Priority: 2})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	maxNamed = 2
+	t.Cleanup(func() { maxNamed = 2000 })
+	if _, stderr := gtix(t, dir, "delete", "--closed-before", "90d", "-A", "-r", "cleanup"); !strings.Contains(stderr, "skipped gt-unknown") {
+		t.Fatalf("stderr: %s", stderr)
+	}
+	msg, _ := exec.Command("git", "-C", filepath.Join(dir, ".git", "gtix"), "log", "-1", "--format=%B").Output()
+	if !strings.Contains(string(msg), "delete 3 ticket(s)") || !strings.Contains(string(msg), "gt-a1\ngt-a2\nand 1 more") {
+		t.Fatalf("commit message:\n%s", msg)
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".git", "gtix", "tickets", "gt-unknown.md")); err != nil {
+		t.Fatal("the ticket without a close time was deleted")
+	}
+}
+
+// A closed ticket's close time: closed_at, else its last close in the log, else its update.
+func TestClosedAt(t *testing.T) {
+	at := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	tk := &ticket.Ticket{Status: ticket.Closed, Updated: at(9)}
+	log := []ticket.Entry{{TS: at(2), To: ticket.Closed}, {TS: at(3), To: ticket.Open}, {TS: at(4), To: ticket.Closed}, {TS: at(5), Msg: "note"}}
+	if got := closedAt(tk, log); !got.Equal(at(4)) {
+		t.Fatal(got)
+	}
+	if got := closedAt(tk, nil); !got.Equal(at(9)) {
+		t.Fatal(got)
+	}
+	tk.ClosedAt = at(1)
+	if got := closedAt(tk, log); !got.Equal(at(1)) {
+		t.Fatal(got)
 	}
 }
