@@ -352,12 +352,43 @@ func abs(x int) int { return max(x, -x) }
 
 // detailView shows the open ticket with a footer of buttons.
 func (m *model) detailView() string {
+	f, ok := m.settleTicket()
+	if !ok {
+		return "ticket disappeared"
+	}
+	back := "◀ back"
+	if len(m.ticket.stack) > 0 {
+		back = "◀ " + m.ticket.stack[len(m.ticket.stack)-1].id
+	}
+	bs := append([]footButton{keyButton(back, tea.KeyMsg{Type: tea.KeyEsc}), keyButton("▲", tea.KeyMsg{Type: tea.KeyPgUp}),
+		keyButton("▼", tea.KeyMsg{Type: tea.KeyPgDown})}, m.actionButtons(f.t)...)
+	foot := m.buttonBar(f.view, bs,
+		m.tail(fmt.Sprintf("%d-%d/%d%s", f.off+1, f.end, len(f.doc.out), relatedHint(len(f.doc.links)))))
+	if m.act.ask != nil {
+		foot = trunc(m.askLine(), m.w)
+	}
+	return ticketBody(f, m.w) + "\n" + foot
+}
+
+// ticketFrame is the ticket screen as settled: the page, what of it is on screen and the
+// lines marked (the selected related ticket, the heading tab moved to; -1 for none).
+type ticketFrame struct {
+	t                 *ticket.Ticket
+	doc               *detailBuf // read only
+	off, end, view    int
+	selLine, headLine int
+}
+
+// settleTicket fits the open ticket's state to its page as it is now (a reload or a resize
+// changes it): the selection, the offset, the section mark, the links that taps find. Not
+// ok when the ticket is gone: then back to the board.
+func (m *model) settleTicket() (ticketFrame, bool) {
 	t, doc := m.d.a.ByID[m.ticket.id], m.ticketPage()
 	if doc == nil {
 		m.ticket.id, m.ticket.stack, m.ticket.sel = "", nil, -1 // nothing to go back through: the board
-		return "ticket disappeared"
+		return ticketFrame{}, false
 	}
-	lines, links := slices.Clone(doc.out), doc.links // the cursor is marked on a copy: the page is kept
+	lines, links := doc.out, doc.links
 	view := m.pageView()
 	moved := m.ticket.sel >= 0 && m.ticket.sel < len(links) && (m.ticket.back || m.ticket.line >= 0 && links[m.ticket.sel].line != m.ticket.line)
 	m.ticket.back = false
@@ -377,37 +408,37 @@ func (m *model) detailView() string {
 	if m.ticket.sel >= 0 && (links[m.ticket.sel].line < m.ticket.off || links[m.ticket.sel].line >= m.ticket.off+view) {
 		m.ticket.sel = -1 // scrolled out of sight: nothing selected, as on Insights
 	}
-	mark := func(i int) { lines[i] = cursorPad(lines[i], m.w) }
+	f := ticketFrame{t: t, doc: doc, off: m.ticket.off, view: view, selLine: -1, headLine: -1}
 	if m.ticket.head && (m.ticket.sec > len(doc.heads) || m.ticket.sec > 0 && doc.heads[m.ticket.sec-1] != m.ticket.secLine) {
 		m.ticket.head = false // a reload moved the sections: no heading is the one tab moved to
 	}
 	if m.ticket.head && m.ticket.sec > 0 { // the section tab moved to
-		mark(doc.heads[m.ticket.sec-1])
+		f.headLine = doc.heads[m.ticket.sec-1]
 	}
 	m.ticket.line = -1
 	if m.ticket.sel >= 0 { // the selected related ticket, highlighted
-		mark(links[m.ticket.sel].line)
-		m.ticket.line = links[m.ticket.sel].line
+		f.selLine = links[m.ticket.sel].line
+		m.ticket.line = f.selLine
 	}
-	end := min(len(lines), m.ticket.off+view)
+	f.end = min(len(lines), m.ticket.off+view)
 	m.ticket.links = nil
 	for _, l := range links {
-		if l.line >= m.ticket.off && l.line < end {
+		if l.line >= m.ticket.off && l.line < f.end {
 			m.ticket.links = append(m.ticket.links, link{line: l.line - m.ticket.off, id: l.id})
 		}
 	}
-	back := "◀ back"
-	if len(m.ticket.stack) > 0 {
-		back = "◀ " + m.ticket.stack[len(m.ticket.stack)-1].id
+	return f, true
+}
+
+// ticketBody draws the page lines on screen in w columns, the marked lines highlighted.
+func ticketBody(f ticketFrame, w int) string {
+	lines := slices.Clone(f.doc.out) // the page is kept: marked on a copy
+	for _, l := range []int{f.headLine, f.selLine} {
+		if l >= 0 {
+			lines[l] = cursorPad(lines[l], w)
+		}
 	}
-	bs := append([]footButton{keyButton(back, tea.KeyMsg{Type: tea.KeyEsc}), keyButton("▲", tea.KeyMsg{Type: tea.KeyPgUp}),
-		keyButton("▼", tea.KeyMsg{Type: tea.KeyPgDown})}, m.actionButtons(t)...)
-	foot := m.buttonBar(view, bs,
-		m.tail(fmt.Sprintf("%d-%d/%d%s", m.ticket.off+1, end, len(lines), relatedHint(len(links)))))
-	if m.act.ask != nil {
-		foot = trunc(m.askLine(), m.w)
-	}
-	return strings.Join(lines[m.ticket.off:end], "\n") + strings.Repeat("\n", view-(end-m.ticket.off)) + "\n" + foot
+	return strings.Join(lines[f.off:f.end], "\n") + strings.Repeat("\n", f.view-(f.end-f.off))
 }
 
 // closedOf counts the closed tickets among ts.
