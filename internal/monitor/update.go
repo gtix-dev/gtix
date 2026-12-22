@@ -78,6 +78,7 @@ func (m *model) reload() {
 	m.err = err
 	if err == nil {
 		m.d = d
+		m.prefs.kept = d.keep(m.prefs.kept)
 		if on != "" && !m.cursorOnScope(on) {
 			m.cursorOnScope(m.d.viewKey())
 		}

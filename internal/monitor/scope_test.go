@@ -519,7 +519,7 @@ func TestAllTicketsOnAnUnboundBranchFollowsTheBranch(t *testing.T) {
 	scope := "f1"
 	m := loaded(t, s, Options{Interval: time.Hour, Scope: func() Origin {
 		if scope == "" {
-			return Origin{How: coderepo.HowUnbound, Text: "not bound"}
+			return Origin{How: coderepo.HowNone, Text: "bound to no scope"}
 		}
 		return Origin{Name: scope, How: coderepo.HowBound, Text: "bound"}
 	}}, 202, 54)
@@ -534,5 +534,62 @@ func TestAllTicketsOnAnUnboundBranchFollowsTheBranch(t *testing.T) {
 	m.reload()
 	if v := m.d.a.View; v.All || v.Scope != "f2" {
 		t.Fatalf("a branch bound to f2 afterwards: %+v", v)
+	}
+}
+
+// An agent's new branch without a scope (or a detached HEAD) keeps the scope the monitor
+// showed, and the header says so; a branch with a scope takes over again; a branch bound to
+// no scope ends it.
+func TestScopeKeptOnABranchWithoutOne(t *testing.T) {
+	s := scoped(t)
+	how, scope := coderepo.HowBound, "f1"
+	m := loaded(t, s, Options{Interval: time.Hour, Scope: func() Origin {
+		return Origin{Name: scope, How: how, Text: string(how)}
+	}}, 202, 54)
+	m.reload()
+	head := func() string { return strings.Split(ansi.Strip(m.View()), "\n")[0] }
+	for h, says := range map[coderepo.How]string{coderepo.HowUnbound: "kept: branch has no scope (7 b binds it)", coderepo.HowDetached: "kept: detached HEAD"} {
+		how, scope = h, ""
+		m.reload()
+		if v := m.d.a.View; v.Scope != "f1" || !strings.Contains(head(), "◇ f1") || !strings.Contains(head(), says) {
+			t.Fatalf("%s: view %+v, header %q", h, v, head())
+		}
+	}
+	how, scope = coderepo.HowInherited, "f2"
+	m.reload()
+	how, scope = coderepo.HowUnbound, ""
+	m.reload()
+	if v := m.d.a.View; v.Scope != "f2" {
+		t.Fatalf("the scope after an inherited one: %+v", v)
+	}
+	how = coderepo.HowNone
+	m.reload()
+	if v := m.d.a.View; v.Scope != "" || strings.Contains(head(), "kept") {
+		t.Fatalf("bound to no scope: %+v, %q", v, head())
+	}
+	how = coderepo.HowUnbound
+	m.reload()
+	if v := m.d.a.View; v.Scope != "" {
+		t.Fatalf("unbound after no scope: %+v", v)
+	}
+
+	// a monitor started on a branch without a scope shows every ticket
+	m = loaded(t, s, Options{Interval: time.Hour, Scope: func() Origin { return Origin{How: coderepo.HowUnbound} }}, 202, 54)
+	m.reload()
+	if v := m.d.a.View; v.Scope != "" {
+		t.Fatalf("started unbound: %+v", v)
+	}
+}
+
+// The header names the branch checked out, and where the tickets are only when that is not
+// this repository's gtix branch.
+func TestHeaderNamesTheCheckedOutBranch(t *testing.T) {
+	d := &data{at: storePlace{Git: true, Repo: "/w/db.ice", Branch: "gtix.dev"}, branch: "rr.iceberg.quick-followups", a: &ticket.Analysis{}, full: &ticket.Analysis{}}
+	if got := ansi.Strip(d.fullTitle(synced{})); !strings.HasPrefix(got, "gtix db.ice · ⎇ rr.iceberg.quick-followups") || !strings.HasSuffix(got, "· tickets: gtix.dev") {
+		t.Fatalf("%q", got)
+	}
+	d.at.Branch = "gtix"
+	if got := ansi.Strip(d.fullTitle(synced{})); strings.Contains(got, "tickets:") {
+		t.Fatalf("the usual branch named: %q", got)
 	}
 }

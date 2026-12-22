@@ -64,6 +64,9 @@ type Options struct {
 // Snapshot and Frame show none of it.
 type prefs struct {
 	pick *string // scope chosen in the scopes panel for this session; nil follows the branch
+	// kept is the scope the branch last gave: kept when the branch changes to one without a
+	// binding (an agent's new branch, a detached HEAD), until one with a binding comes
+	kept string
 	// scopeFind narrows the scopes panel to the scopes whose name contains it ("/" there)
 	scopeFind string
 	expanded  map[string]bool // tickets whose children the board shows under them (+, -, *)
@@ -89,15 +92,18 @@ func load(b backend, o Options, p prefs) (*data, error) {
 	branch := ""
 	if o.Scope != nil {
 		how = o.Scope()
+		if (how.How == coderepo.HowUnbound || how.How == coderepo.HowDetached) && p.kept != "" {
+			how = Origin{Name: p.kept, How: howKept, Text: string(how.How)} // Text: why (unbound, detached)
+		}
 		v.Scope = how.Name
 		bound, branch = coderepo.ScopeBranches(), coderepo.Branch()
 	}
-	branchScope := v.Scope
+	branchScope, branchHow := v.Scope, how.How
 	if p.pick != nil {
 		v.Scope, how = *p.pick, Origin{Name: *p.pick, How: howPicked, Text: string(howPicked)}
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{hideFinished: o.HideFinishedScopes, at: b.Place(), sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
+	d := &data{hideFinished: o.HideFinishedScopes, at: b.Place(), sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, branchHow: branchHow, bound: bound, branch: branch,
 		last: last, sync: b.Status(), now: now}
 	return d, nil
 }
@@ -186,6 +192,7 @@ func Run(s *store.Store, o Options) error {
 		return err
 	}
 	m.d = d
+	m.prefs.kept = d.keep("")
 	if o.Newer != nil { // known at once, then asked again on reloads
 		m.chrome.newer, m.chrome.newerAt = o.Newer(), o.now()
 	}

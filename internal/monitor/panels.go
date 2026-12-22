@@ -12,6 +12,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
+	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/render"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
@@ -98,6 +99,7 @@ type data struct {
 	full        *ticket.Analysis    // the whole plan
 	how         Origin              // the scope shown and where it comes from
 	branchScope string              // the scope of the branch, even while another is viewed
+	branchHow   coderepo.How        // how the branch's scope came (kept: from the branch before)
 	branch      string              // the checked-out code branch; "" or HEAD when none
 	bound       map[string][]string // local branches per scope
 	last        map[string]time.Time
@@ -675,6 +677,12 @@ func (d *data) scopeLabel(short bool) string {
 			return sScope.Faint(false).Bold(true).Render("◇" + name)
 		}
 		viewing := ""
+		if d.how.How == howKept { // the branch checked out has none: the one before's, kept
+			viewing = " · kept: branch has no scope (7 b binds it)"
+			if d.how.Text == string(coderepo.HowDetached) { // nothing to bind
+				viewing = " · kept: detached HEAD"
+			}
+		}
 		if d.how.How == howPicked {
 			// an unbound branch shows every ticket; "(unscoped)" would name the tickets without a scope
 			viewing = " · viewing, branch: all tickets"
@@ -721,12 +729,25 @@ func (d *data) fullTitle(sy synced) string {
 		if repo == "" { // GTIX_DIR: the checkout itself
 			repo = d.at.Root
 		}
-		where = filepath.Base(repo) + " · branch " + d.at.Branch
-		if d.at.Central != "" {
-			where += " of " + d.at.Central
+		where = filepath.Base(repo)
+		if d.branch != "" { // the branch checked out, which decides the scope
+			where += " · ⎇ " + d.branch
 		}
 	}
-	return sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false, sy)
+	return sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false, sy) + d.ticketsAt()
+}
+
+// ticketsAt names where the tickets are kept, when not the usual gtix branch of this
+// repository: the header's last part, the first a narrow screen cuts.
+func (d *data) ticketsAt() string {
+	if !d.at.Git || d.at.Branch == store.DefaultBranch && d.at.Central == "" {
+		return ""
+	}
+	at := d.at.Branch
+	if d.at.Central != "" {
+		at += " of " + d.at.Central
+	}
+	return sDim.Render("  · tickets: " + at)
 }
 
 // syncState is how far the store is from its remote, what waits to be committed and the

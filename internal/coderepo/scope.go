@@ -188,7 +188,10 @@ func createdFrom(branch string) []string {
 		return nil
 	}
 	if from != "HEAD" {
-		return onlyIf(localBranch(from))
+		if b := localBranch(from); b != "" {
+			return []string{b}
+		}
+		return localsOf(from) // created from a remote's branch (origin/X): the local X, or what tracks it
 	}
 	// every worktree: its HEAD log and the file naming its branch now
 	type wt struct {
@@ -252,6 +255,37 @@ func createdFrom(branch string) []string {
 		}
 	}
 	return slices.Sorted(maps.Keys(found))
+}
+
+// localsOf finds the local branches that stand for a remote-tracking branch (origin/X): the
+// local X, else the local branches whose upstream it is.
+func localsOf(ref string) []string {
+	ref = strings.TrimPrefix(ref, "refs/remotes/")
+	if _, err := Git("show-ref", "--verify", "-q", "refs/remotes/"+ref); err != nil {
+		return nil
+	}
+	remotes, _ := Git("remote")
+	remote := "" // the longest remote the ref is under (remotes foo and foo/bar: foo/bar/x is foo/bar's)
+	for r := range strings.FieldsSeq(remotes) {
+		if strings.HasPrefix(ref, r+"/") && len(r) > len(remote) {
+			remote = r
+		}
+	}
+	name := strings.TrimPrefix(ref, remote+"/")
+	if remote == "" || name == "HEAD" {
+		return nil
+	}
+	if b := localBranch(name); b != "" {
+		return []string{b}
+	}
+	out, _ := Git("for-each-ref", "--format=%(refname:lstrip=2) %(upstream)", "refs/heads/") // full names, never git's shortened heads/x
+	var tracking []string
+	for l := range strings.SplitSeq(out, "\n") {
+		if b, up, ok := strings.Cut(l, " "); ok && up == "refs/remotes/"+ref {
+			tracking = append(tracking, b)
+		}
+	}
+	return tracking
 }
 
 func onlyIf(b string) []string {

@@ -205,3 +205,92 @@ func TestWorktreesInheritWithoutCheckoutsAndNotByGuess(t *testing.T) {
 		t.Fatalf("an ambiguous parent must leave the branch unbound, not guess: %+v", info)
 	}
 }
+
+// A branch created from a remote's branch (git switch -c x origin/feat, as agents do to start
+// from what was pushed) inherits the scope of the local branch for it: the local feat, else a
+// local branch that tracks origin/feat.
+func TestScopeInheritsThroughTheRemoteBranch(t *testing.T) {
+	isolateGit(t)
+	t.Setenv("GTIX_SCOPE", "")
+	base := t.TempDir()
+	remote := filepath.Join(base, "remote.git")
+	run(t, base, "git", "init", "-q", "--bare", remote)
+	a := clone(t, remote, "a")
+	dir := a.Repo
+	git := func(args ...string) { t.Helper(); run(t, dir, append([]string{"git"}, args...)...) }
+	scope := func() coderepo.ScopeInfo {
+		t.Helper()
+		info, err := coderepo.CurrentScope()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	git("switch", "-q", "-c", "rr.iceberg")
+	if err := coderepo.BindScope("rr.iceberg", "iceberg"); err != nil {
+		t.Fatal(err)
+	}
+	git("commit", "-q", "--allow-empty", "-m", "iceberg work")
+	git("push", "-q", "-u", "origin", "rr.iceberg")
+	git("branch", "-q", "--unset-upstream", "rr.iceberg") // found by its name alone
+	git("switch", "-q", "main")
+	git("switch", "-q", "-c", "rr.iceberg.quick-followups", "origin/rr.iceberg")
+	if info := scope(); info.Name != "iceberg" || info.How != "inherited" || info.From != "rr.iceberg" {
+		t.Fatalf("created from origin/rr.iceberg: %+v", info)
+	}
+
+	// a local branch of another name that tracks the remote's branch
+	git("switch", "-q", "-c", "feat2-remote")
+	git("push", "-q", "origin", "feat2-remote:feat2")
+	git("switch", "-q", "-c", "my-feat2", "--track", "origin/feat2")
+	if err := coderepo.BindScope("my-feat2", "feature2"); err != nil {
+		t.Fatal(err)
+	}
+	git("switch", "-q", "main")
+	git("branch", "-q", "-D", "feat2-remote")
+	git("switch", "-q", "-c", "feat2-fix", "origin/feat2")
+	if info := scope(); info.Name != "feature2" || info.From != "my-feat2" {
+		t.Fatalf("created from origin/feat2, tracked by my-feat2: %+v", info)
+	}
+
+	// remotes foo and foo/bar: foo/bar/x is foo/bar's x, not foo's bar/x; a local branch named
+	// like the remote-tracking one does not hide the one that tracks it
+	git("remote", "add", "foo", remote)
+	git("remote", "add", "foo/bar", remote)
+	git("fetch", "-q", "foo/bar")
+	git("fetch", "-q", "foo")
+	git("switch", "-q", "-c", "bar/rr.iceberg", "main")
+	if err := coderepo.BindScope("bar/rr.iceberg", "wrong"); err != nil {
+		t.Fatal(err)
+	}
+	git("switch", "-q", "--no-track", "-c", "via-foo-bar", "foo/bar/rr.iceberg")
+	if info := scope(); info.Name != "iceberg" || info.From != "rr.iceberg" {
+		t.Fatalf("created from foo/bar/rr.iceberg: %+v", info)
+	}
+	git("branch", "-q", "origin/feat2", "main") // shortens my-feat2's peers to heads/...
+	git("switch", "-q", "-c", "feat2-fix2", "refs/remotes/origin/feat2")
+	if info := scope(); info.Name != "feature2" || info.From != "my-feat2" {
+		t.Fatalf("with a local branch named origin/feat2: %+v", info)
+	}
+
+	// a local branch named origin/feat3 that tracks refs/remotes/origin/feat3: found by its
+	// full name, which git would shorten to heads/origin/feat3
+	git("push", "-q", "origin", "main:feat3")
+	git("fetch", "-q", "origin")
+	git("branch", "-q", "--track", "origin/feat3", "refs/remotes/origin/feat3")
+	if err := coderepo.BindScope("origin/feat3", "feature3"); err != nil {
+		t.Fatal(err)
+	}
+	git("switch", "-q", "-c", "feat3-fix", "refs/remotes/origin/feat3")
+	if info := scope(); info.Name != "feature3" || info.From != "origin/feat3" {
+		t.Fatalf("tracked by a local origin/feat3: %+v", info)
+	}
+
+	// a remote branch nobody here works on: unbound
+	git("push", "-q", "origin", "main:other")
+	git("fetch", "-q", "origin")
+	git("switch", "-q", "-c", "other-fix", "origin/other")
+	if info := scope(); info.How != "unbound" {
+		t.Fatalf("created from origin/other: %+v", info)
+	}
+}

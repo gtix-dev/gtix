@@ -22,7 +22,9 @@ gtix next                           # "branch rr.master.feature1-parser joins sc
 - **Automatic for new branches.** An unbound branch inherits the scope of the branch it was
   created from (from the reflogs: `git switch -c`, `git checkout -b`, `git branch x base`,
   `git worktree add -b`) and is bound on first use, so it keeps the scope after the reflog
-  expires. When the parent cannot be told (`git branch x` while worktrees on different
+  expires. A branch created from a remote's branch (`git switch -c x origin/feat1-base`, as
+  agents do to start from what was pushed) inherits from the local branch for it: the local
+  `feat1-base`, else the local branches that track `origin/feat1-base`. When the parent cannot be told (`git branch x` while worktrees on different
   branches share that commit), the branch stays unbound: run `gtix scope <name>` in it.
   `gtix scope -` binds a branch to the unscoped tickets (those of no feature yet).
   `gtix scope --clear` binds a branch to no scope, which also stops inheritance; an
@@ -39,6 +41,11 @@ gtix next                           # "branch rr.master.feature1-parser joins sc
 - `--scope <name>` (or `GTIX_SCOPE`) works in another scope for one command without
   touching the binding (`--scope -` selects the unscoped tickets);
   `gtix update <id> --set-scope <name>` moves a ticket.
+- **The monitor follows the checked-out branch** (its header names it: `⎇ branch`, then the
+  scope). When the branch changes to one without a scope (a new branch with nothing to
+  inherit, a detached HEAD), it keeps the scope it showed, and the header says `kept: branch
+  has no scope (7 b binds it)`; a branch with a scope takes over, and one bound to no scope
+  (`gtix scope --clear`) shows every ticket.
 - **The Scopes panel** of the monitor (`S`, or More ▾ → Scopes) lists every scope like
   lazygit lists branches: progress, ○●◎✓ counts, how many tickets are ready and blocked, how many of
   its tickets block us or wait on us, and the local branches bound to it. `enter` (or a tap)

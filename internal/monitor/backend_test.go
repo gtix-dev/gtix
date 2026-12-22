@@ -41,7 +41,7 @@ func TestMonitorOnABackend(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.w, m.h = 140, 40
-	if v := ansi.Strip(m.View()); !strings.Contains(v, "proj · branch gtix") || !strings.Contains(v, "Only task") {
+	if v := ansi.Strip(m.View()); !strings.Contains(v, "gtix proj  ") || !strings.Contains(v, "Only task") {
 		t.Fatalf("the board does not show the backend:\n%s", v)
 	}
 	if cmd := m.syncNow(true); cmd == nil {

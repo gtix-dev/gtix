@@ -19,8 +19,25 @@ type Origin struct {
 	Text string
 }
 
-// howPicked is a scope chosen in the Scopes panel for this session.
-const howPicked coderepo.How = "picked"
+// howPicked is a scope chosen in the Scopes panel for this session; howKept, the scope of the
+// branch before, kept while the one checked out now has none.
+const (
+	howPicked coderepo.How = "picked"
+	howKept   coderepo.How = "kept"
+)
+
+// keep is the scope to keep for the next load, given the one kept so far: the branch's scope
+// when it has one (bound, inherited, GTIX_SCOPE), none when it is bound to none, else (unbound,
+// detached, the kept one shown) what was kept.
+func (d *data) keep(kept string) string {
+	switch d.branchHow {
+	case coderepo.HowBound, coderepo.HowInherited, coderepo.HowEnv:
+		return d.branchScope
+	case coderepo.HowNone, coderepo.HowNoGit:
+		return ""
+	}
+	return kept
+}
 
 // unbound reports whether the branch has no scope bound, so the header suggests one. An
 // error that says so counts too (GTIX_SCOPE set to a scope that is "not bound"), as before.
