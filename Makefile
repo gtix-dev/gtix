@@ -37,3 +37,13 @@ clean:
 .PHONY: release-snapshot
 release-snapshot:
 	go run github.com/goreleaser/goreleaser/v2@latest release --snapshot --clean --skip=publish
+
+# sign-release rebuilds a published release, and signs it with the maintainer's key when every
+# archive matches (release/sign.sh); check-release only rebuilds and compares.
+.PHONY: sign-release check-release
+sign-release:
+	@test -n "$(V)" || { echo "usage: make sign-release V=v1.2.3 [KEY=...]"; exit 1; }
+	release/sign.sh $(V) $(KEY)
+check-release:
+	@test -n "$(V)" || { echo "usage: make check-release V=v1.2.3"; exit 1; }
+	CHECK_ONLY=1 release/sign.sh $(V)

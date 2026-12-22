@@ -23,6 +23,7 @@ internal/harness    agent harnesses for `gtix agents --install` and the init wiz
 internal/mcp        the MCP server behind `gtix mcp`
 internal/export     the formats of `gtix export`
 site                gtix.dev pages (go-import tags), published by the pages workflow
+release             the release key's allowed_signers and sign.sh (make sign-release)
 docs                these pages, and demo.gif for the README (recorded with asciinema, rendered with agg)
 ```
 
@@ -79,6 +80,42 @@ Push a version tag (`git tag v1.2.3 && git push origin v1.2.3`): the release wor
 (`.github/workflows/release.yml`) runs the tests, then GoReleaser (`.goreleaser.yaml`) builds
 the binaries for Linux and macOS and publishes them as a GitHub release with a changelog from
 the git history. Tags with a pre-release suffix (`v1.2.3-rc1`) are marked as pre-releases.
+
+Only the maintainer can push, move or delete `v*` tags (the ruleset "release tags" on the
+repository; administrators bypass it), so nobody else can start a release.
+
+When the release is published, sign it on the maintainer's machine:
+
+```sh
+make sign-release V=v1.2.3     # KEY=... for another key than ~/.ssh/id_ed25519_gtix_release
+make check-release V=v1.2.3    # the same checks, without signing
+```
+
+`release/sign.sh` signs only what it can rebuild. It checks that the tag on
+github.com/gtix-dev/gtix names the same commit as the tag here; that the release holds exactly
+the archives `checksums.txt` lists, each matching its line, and `checksums.txt` nothing else;
+it builds every archive's binary from this repository's tag (with the Go version in its
+`go.mod`, the release's flags and none of this machine's Go settings: the builds are
+reproducible) and requires each to match the release's byte for byte, and every other file
+of an archive to be a regular file and the tag's own. Then it signs `checksums.txt` with the
+release key (`ssh-keygen -Y sign`, namespace `gtix-release`), checks the signature against
+[`release/allowed_signers`](../release/allowed_signers) and uploads `checksums.txt.sig`.
+
+The key never leaves that machine, and what it signs was built here from the maintainer's own
+tag: a compromised GitHub account or release workflow can publish a release, but not one that
+gets signed, so not one that `gtix update` installs (it checks this signature against the
+public key built into gtix). What the key cannot catch is a malicious commit under the tag
+itself. Anyone can check a release by hand:
+
+```sh
+gh release download v1.2.3 -R gtix-dev/gtix -p 'checksums.txt*' -p '*_linux_amd64.tar.gz'
+ssh-keygen -Y verify -f release/allowed_signers -I gtix-release -n gtix-release \
+  -s checksums.txt.sig < checksums.txt
+grep _linux_amd64 checksums.txt | sha256sum -c     # macOS: shasum -a 256 -c
+```
+
+A new release key means a new `release/allowed_signers` and a gtix built with it: releases
+signed with the new key verify only in gtix versions that carry it.
 
 `make release-snapshot` builds the same archives locally into `dist/` without publishing
 anything.
