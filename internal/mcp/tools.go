@@ -243,7 +243,7 @@ func idOnly(name string, json bool) func(args) ([]string, error) {
 	return func(a args) ([]string, error) { return cmd(name, json, nil, a.str["id"]), nil }
 }
 
-var priorities = []string{"P0", "P1", "P2", "P3", "P4"}
+var priorities = ticket.PriorityNames()
 
 // tools are what the server offers, in the order of a session.
 var tools = []tool{

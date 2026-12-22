@@ -110,6 +110,15 @@ func TypeNames() []string {
 	return names
 }
 
+// PriorityNames are the priorities as written, P0 (the highest) to P4.
+func PriorityNames() []string {
+	var names []string
+	for p := 0; p <= 4; p++ {
+		names = append(names, fmt.Sprintf("P%d", p))
+	}
+	return names
+}
+
 // ParsePriority accepts "0".."4" or "P0".."P4".
 func ParsePriority(s string) (int, error) {
 	s = strings.TrimPrefix(strings.ToUpper(strings.TrimSpace(s)), "P")
