@@ -30,7 +30,7 @@ Consumers should ignore fields they do not know, so that additions do not break 
   `-A`/`--all` gives every ticket, `--scope <name>` another scope.
 - `--json` is a global flag. Commands not listed here (`start`, `stop`, `review`,
   `approve`, `reject`, `close`, `reopen`, `claim`, `update`, `edit`, `dep`, `rename`,
-  `delete`, `defer`, `undefer`, `log`, `handoff`, `link`, `init`, `import`, `mon`, `mcp`, `agents`)
+  `delete`, `restore`, `defer`, `undefer`, `log`, `handoff`, `link`, `init`, `import`, `mon`, `mcp`, `agents`)
   accept it and **ignore** it: they print their usual text. Do not parse that text; read
   the ticket back with `show --json`.
 

@@ -129,3 +129,162 @@ func TestDeleteWithAnUnreadableFileAndATwiceListedDependency(t *testing.T) {
 		t.Fatal("the unreadable ticket is still there")
 	}
 }
+
+// restore brings a deleted ticket and its log back as they were, logging that it was
+// restored; show on a deleted id says who deleted it and points to restore. A renamed id was
+// not deleted; an id that exists, or never did, cannot be restored.
+func TestRestoreADeletedTicket(t *testing.T) {
+	dir := repoWithStore(t)
+	t.Setenv("GTIX_ACTOR", "ann")
+	id := func(out, _ string) string { return strings.TrimSpace(out) }
+	epic := id(gtix(t, dir, "create", "epic", "-t", "epic"))
+	child := id(gtix(t, dir, "create", "child", "--parent", epic))
+	gtix(t, dir, "log", child, "found the cause")
+	tickets := filepath.Join(dir, ".git", "gtix", "tickets")
+	read := func(name string) string {
+		b, err := os.ReadFile(filepath.Join(tickets, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	md, log := read(child+".md"), read(child+".jsonl")
+	gtix(t, dir, "delete", epic, child, "-r", "not needed")
+
+	_, _, err := gtixErr(t, dir, "show", child)
+	if err == nil || !strings.Contains(err.Error(), "was deleted by tester on") || !strings.Contains(err.Error(), "gtix restore "+child) {
+		t.Fatalf("show of a deleted ticket: %v", err)
+	}
+	out, errOut, err := gtixErr(t, dir, "restore", child, "-r", "needed after all")
+	if err != nil || !strings.Contains(out, child) || !strings.Contains(errOut, child+" refers to "+epic+", which is gone") {
+		t.Fatalf("restore: %v %q %q", err, out, errOut)
+	}
+	if read(child+".md") != md || !strings.HasPrefix(read(child+".jsonl"), log) {
+		t.Fatal("the ticket or its log is not as it was")
+	}
+	show, _ := gtix(t, dir, "show", child)
+	if !strings.Contains(show, "found the cause") || !strings.Contains(show, "restored: deleted in ") || !strings.Contains(show, "needed after") {
+		t.Fatalf("show after restore:\n%s", show)
+	}
+	msg, _ := exec.Command("git", "-C", filepath.Join(dir, ".git", "gtix"), "log", "-1", "--format=%s").Output()
+	if got := strings.TrimSpace(string(msg)); got != "gtix: restore "+child+" by ann" {
+		t.Fatalf("commit message %q", got)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", child); err == nil || !strings.Contains(err.Error(), "exists") {
+		t.Fatalf("restoring a ticket that exists: %v", err)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", "gt-0000000000"); err == nil || !strings.Contains(err.Error(), "never deleted") {
+		t.Fatalf("restoring a ticket that never existed: %v", err)
+	}
+	gtix(t, dir, "rename", child, "gt-moved")
+	if _, _, err := gtixErr(t, dir, "show", child); err == nil || strings.Contains(err.Error(), "was deleted") {
+		t.Fatalf("show of a renamed id: %v", err)
+	}
+}
+
+// A delete not committed yet (the monitor defers its commits) is a deletion too: show says
+// so and restore brings back the ticket as committed, even when an earlier delete of the
+// same id is in the history. A unique part of a deleted id will do.
+func TestRestoreAPendingDeleteAndAPartialID(t *testing.T) {
+	dir := repoWithStore(t)
+	id := func(out, _ string) string { return strings.TrimSpace(out) }
+	x := id(gtix(t, dir, "create", "x"))
+	gtix(t, dir, "delete", x, "-r", "first")
+	gtix(t, dir, "restore", x[:len(x)-2])
+	gtix(t, dir, "log", x, "after the first restore")
+	t.Setenv("GTIX_DEFER_COMMIT", "1")
+	gtix(t, dir, "delete", x, "-r", "second")
+	if _, _, err := gtixErr(t, dir, "show", x[:7]); err == nil || !strings.Contains(err.Error(), "deleted here, not committed yet") {
+		t.Fatalf("show of a pending delete: %v", err)
+	}
+	gtix(t, dir, "restore", x)
+	show, _ := gtix(t, dir, "show", x)
+	if !strings.Contains(show, "after the first restore") || !strings.Contains(show, "restored: deleted here before it was committed") {
+		t.Fatalf("restored from an older version:\n%s", show)
+	}
+}
+
+// Live and deleted ids are one namespace: a part matching a live ticket is never taken for a
+// deleted one. A rename not committed yet is no deletion.
+func TestRestoreNamesAndPendingRenames(t *testing.T) {
+	dir := repoWithStore(t)
+	id := func(out, _ string) string { return strings.TrimSpace(out) }
+	gtix(t, dir, "rename", id(gtix(t, dir, "create", "live")), "aa-live")
+	gtix(t, dir, "rename", id(gtix(t, dir, "create", "dead")), "aa-dead")
+	gtix(t, dir, "delete", "aa-dead", "-r", "gone")
+	if _, _, err := gtixErr(t, dir, "restore", "aa"); err == nil || !strings.Contains(err.Error(), "ambiguous") {
+		t.Fatalf("restore of a part matching a live and a deleted ticket: %v", err)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", "aa-li"); err == nil || !strings.Contains(err.Error(), "aa-live exists") {
+		t.Fatalf("restore of a part matching a live ticket: %v", err)
+	}
+	gtix(t, dir, "rename", id(gtix(t, dir, "create", "short")), "bb")
+	gtix(t, dir, "rename", id(gtix(t, dir, "create", "longer")), "bb-live")
+	gtix(t, dir, "delete", "bb", "-r", "gone")
+	if _, _, err := gtixErr(t, dir, "restore", "bb"); err == nil || !strings.Contains(err.Error(), "ambiguous") {
+		t.Fatalf("restore of a deleted id that a live one starts with: %v", err)
+	}
+	gtix(t, dir, "restore", "bb", "--force") // the exact id
+	gtix(t, dir, "delete", "bb", "-r", "again")
+	gtix(t, dir, "rename", "bb-live", "cc-live") // bb alone again
+	gtix(t, dir, "restore", "aa-d")
+	t.Setenv("GTIX_DEFER_COMMIT", "1")
+	gtix(t, dir, "rename", "aa-live", "aa-new")
+	if _, _, err := gtixErr(t, dir, "show", "aa-live"); err == nil || !strings.Contains(err.Error(), "renamed to aa-new") {
+		t.Fatalf("show of an id renamed, not committed: %v", err)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", "aa-live"); err == nil || !strings.Contains(err.Error(), "--force restores") {
+		t.Fatalf("restore of an id renamed, not committed: %v", err)
+	}
+	gtix(t, dir, "restore", "bb") // deleted in a commit, restored and renamed before the next
+	gtix(t, dir, "rename", "bb", "zz-new")
+	if _, _, err := gtixErr(t, dir, "restore", "bb"); err == nil {
+		t.Fatal("restore of an id deleted earlier, renamed since, made a copy")
+	}
+}
+
+// A rename after a deletion is seen whatever was committed when: onto an id freed by a
+// pending delete, and a committed rename of a ticket restored under deferral.
+func TestRestoreSeesRenamesAfterTheDelete(t *testing.T) {
+	dir := repoWithStore(t)
+	id := func(out, _ string) string { return strings.TrimSpace(out) }
+	a, b := id(gtix(t, dir, "create", "a")), id(gtix(t, dir, "create", "b"))
+	t.Setenv("GTIX_DEFER_COMMIT", "1")
+	gtix(t, dir, "delete", a, "-r", "x")
+	gtix(t, dir, "rename", b, a) // a.jsonl is tracked: no untracked file says so
+	if _, _, err := gtixErr(t, dir, "restore", b); err == nil {
+		t.Fatal("restore of an id renamed onto a deleted one made a copy")
+	}
+	t.Setenv("GTIX_DEFER_COMMIT", "")
+	c := id(gtix(t, dir, "create", "c")) // commits what was pending too
+	gtix(t, dir, "delete", c, "-r", "x")
+	t.Setenv("GTIX_DEFER_COMMIT", "1")
+	gtix(t, dir, "restore", c)
+	t.Setenv("GTIX_DEFER_COMMIT", "")
+	gtix(t, dir, "rename", c, "zz-c") // committed with the restore: c is in no commit now
+	if _, _, err := gtixErr(t, dir, "restore", c); err == nil {
+		t.Fatal("restore of an id restored, then renamed, made a copy")
+	}
+}
+
+// An id renamed away, reused and deleted later: restore asks for --force (a log line is no
+// proof of when), and then brings the deleted one back; show names the rename.
+func TestRestoreAReusedID(t *testing.T) {
+	dir := repoWithStore(t)
+	id := func(out, _ string) string { return strings.TrimSpace(out) }
+	gtix(t, dir, "rename", id(gtix(t, dir, "create", "first")), "xx-1")
+	gtix(t, dir, "rename", "xx-1", "yy-1")
+	gtix(t, dir, "rename", id(gtix(t, dir, "create", "second")), "xx-1")
+	gtix(t, dir, "delete", "xx-1", "-r", "done")
+	if _, _, err := gtixErr(t, dir, "show", "xx-1"); err == nil || !strings.Contains(err.Error(), "renamed to yy-1") {
+		t.Fatalf("show: %v", err)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", "xx-1"); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Fatalf("restore without --force: %v", err)
+	}
+	gtix(t, dir, "restore", "xx-1", "--force")
+	show, _ := gtix(t, dir, "show", "xx-1")
+	if !strings.Contains(show, "second") {
+		t.Fatalf("restored the wrong ticket:\n%s", show)
+	}
+}

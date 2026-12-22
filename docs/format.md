@@ -258,7 +258,7 @@ Kinds that gtix writes (`ticket.Kind*` and the commands in `internal/cli`):
 | `create` | create, import from other trackers | `msg` = title |
 | `status` | start, claim, stop, review, close, reopen | `from`, `to`, `msg` = reason; `commit`, `dirty` on open → in_progress |
 | `review` | approve (in_review → closed), reject (in_review → in_progress) | `from`, `to`, `msg` = reason (`self-review: …` when the implementer approved) |
-| `update` | update, edit, dep add/rm, rename, defer/undefer, delete --force (on the tickets that referred to a deleted one) | `msg`: `changed <fields>`, `edited`, `depends on <ids>`, `no longer depends on <ids>`, `renamed from <id>`, `changed labels`, `parent <id> deleted: <reason>`, `dependency <id> deleted: <reason>` |
+| `update` | update, edit, dep add/rm, rename, defer/undefer, delete --force (on the tickets that referred to a deleted one), restore | `msg`: `changed <fields>`, `edited`, `depends on <ids>`, `no longer depends on <ids>`, `renamed from <id>`, `changed labels`, `parent <id> deleted: <reason>`, `dependency <id> deleted: <reason>`, `restored: deleted in <commit> by <author> on <date>[: <reason>]` |
 | `handoff` | handoff | `handoff`, `commit`, `dirty` |
 | `link` | link | `msg` = a full commit sha, `#123`, `!123`, `owner/repo#123`, or an `http(s)://` URL |
 | `decision` | update --log, defer, undefer | `msg` |

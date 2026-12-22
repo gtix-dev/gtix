@@ -466,3 +466,29 @@ func TestIDCollisionWithATicketDeletedLocally(t *testing.T) {
 		t.Fatalf("all pushed and clean: %+v", st)
 	}
 }
+
+// blobAt refuses a deleted file larger than gtix reads before reading it, and gives "" for
+// one the revision does not have; restore reads the deleted ticket back.
+func TestRestoreRefusesAnOversizedFile(t *testing.T) {
+	a, _, dirA, _, _ := twoClones(t)
+	t.Chdir(dirA)
+	now := time.Now().UTC().Truncate(time.Second)
+	put(t, a, &ticket.Ticket{ID: "rp-9", Title: "big log", Status: ticket.Open, Type: "task", Created: now, Updated: now},
+		ticket.Entry{TS: now, Ticket: "rp-9", Actor: "a", Kind: ticket.KindCreate, Msg: strings.Repeat("x", 200)})
+	if err := a.Mutate("gtix: delete rp-9", func() error { return a.Delete("rp-9") }); err != nil {
+		t.Fatal(err)
+	}
+	d, ok := a.Deleted("rp-9")
+	if !ok || d.Pending {
+		t.Fatalf("deleted: %+v %v", d, ok)
+	}
+	if _, err := a.blobAt(d.source(), "rp-9.jsonl", 100); err == nil || !strings.Contains(err.Error(), "larger than gtix reads") {
+		t.Fatalf("an oversized log: %v", err)
+	}
+	if got, err := a.blobAt(d.source(), "rp-9.missing", 100); err != nil || got != "" {
+		t.Fatalf("a file the revision does not have: %q %v", got, err)
+	}
+	if _, err := a.Restore("rp-9"); err != nil || !a.Exists("rp-9") {
+		t.Fatalf("restore: %v", err)
+	}
+}

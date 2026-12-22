@@ -27,6 +27,13 @@ func showCmd() *cobra.Command {
 			}
 			id, err := s.Resolve(args[0])
 			if err != nil {
+				if to := s.RenamedTo(args[0]); len(to) > 0 {
+					return fmt.Errorf("ticket %s was renamed to %s", args[0], strings.Join(to, ", "))
+				}
+				if gone, rerr := s.ResolveDeleted(args[0]); rerr == nil {
+					d, _ := s.Deleted(gone)
+					return deletedError(gone, d)
+				}
 				return err
 			}
 			sn, a, err := loadView(s)

@@ -57,7 +57,7 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.PersistentFlags().StringVar(&scopeFlag, "scope", "", "work in this scope instead of the one bound to the branch (- for unscoped tickets)")
 	root.PersistentFlags().BoolVarP(&allScopes, "all", "A", false, "show every ticket: all scopes and unscoped ones")
 	root.AddCommand(initCmd(), syncCmd(), statusCmd(), importCmd(), exportCmd(), monCmd(), mcpCmd(), scopeCmd(), agentsCmd())
-	root.AddCommand(createCmd(), updateCmd(), editCmd(), renameCmd(), deleteCmd(), depCmd())
+	root.AddCommand(createCmd(), updateCmd(), editCmd(), renameCmd(), deleteCmd(), restoreCmd(), depCmd())
 	root.AddCommand(workflowCmds()...)
 	root.AddCommand(deferCmds()...)
 	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd())
