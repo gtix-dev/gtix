@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -93,17 +94,31 @@ func (m *model) selected() *ticket.Ticket {
 // actionKey starts the action of key on the selected ticket; it reports whether key is one.
 func (m *model) actionKey(key string) (tea.Cmd, bool) {
 	switch key {
-	case "y", "Y":
+	case "y", "Y", "M":
 		t := m.selected()
 		if t == nil {
 			return nil, true
 		}
-		text, what := t.ID, "id"
-		if key == "Y" {
-			text, what = ticketMarkdown(t), "ticket as markdown"
+		text, what := t.ID, "the id of "+t.ID
+		switch key {
+		case "y": // one id: a list Y adds to starts from it
+			m.act.picked = []string{t.ID}
+		case "Y": // the id added to the list, or taken out of it; the list copied
+			if i := slices.Index(m.act.picked, t.ID); i >= 0 {
+				m.act.picked = slices.Delete(m.act.picked, i, i+1)
+				if len(m.act.picked) == 0 { // nothing to copy: an empty one would wipe the clipboard
+					m.flash(sDim.Render(fmt.Sprintf("took %s out: the list is empty (the clipboard is unchanged)", t.ID)))
+					return nil, true
+				}
+			} else {
+				m.act.picked = append(m.act.picked, t.ID)
+			}
+			text, what = strings.Join(m.act.picked, " "), idList(m.act.picked)
+		case "M":
+			text, what = ticketMarkdown(t), "the ticket as markdown of "+t.ID
 		}
-		m.flash(sDim.Render(fmt.Sprintf("copying the %s of %s…", what, t.ID))) // copied once it ran (copyDoneMsg)
-		return copyCmd(text, what, t.ID), true
+		m.flash(sDim.Render(fmt.Sprintf("copying %s…", what))) // copied once it ran (copyDoneMsg)
+		return copyCmd(text, what), true
 	case "n":
 		if m.o.Act == nil {
 			m.flash(sBad.Render("this monitor cannot change tickets"))
@@ -297,20 +312,31 @@ func (m *model) actionButtons(t *ticket.Ticket) []footButton {
 	return append(bs, keyButton("y copy id", runeKey('y')))
 }
 
-// copyDoneMsg says how copying what (the id or the ticket) of ticket id went.
+// copyDoneMsg says how copying what ("the id of gt-1", "2 ids: gt-1 gt-2") went.
 type copyDoneMsg struct {
-	what, id string
-	err      error
+	what string
+	err  error
 }
 
 // copyCmd puts text on the clipboard of the terminal (OSC 52), which also works over ssh;
-// what and id name it in the note that says how it went.
-func copyCmd(text, what, id string) tea.Cmd {
+// what names it in the note that says how it went.
+func copyCmd(text, what string) tea.Cmd {
 	return func() tea.Msg {
 		seq := fmt.Sprintf("\x1b]52;c;%s\a", base64.StdEncoding.EncodeToString([]byte(text)))
-		return copyDoneMsg{what: what, id: id, err: writeTerminal(seq)}
+		return copyDoneMsg{what: what, err: writeTerm(seq)}
 	}
 }
+
+// idList names the ids Y collected, for the note: "2 ids: gt-1 gt-2".
+func idList(ids []string) string {
+	if len(ids) == 1 {
+		return "1 id: " + ids[0]
+	}
+	return fmt.Sprintf("%d ids: %s", len(ids), strings.Join(ids, " "))
+}
+
+// writeTerm writes to the terminal: writeTerminal, or a test's stand-in.
+var writeTerm = writeTerminal
 
 // writeTerminal writes seq to the terminal, even when stderr is redirected; to stderr when
 // there is none.
@@ -328,10 +354,10 @@ func writeTerminal(seq string) error {
 func (m *model) copied(msg copyDoneMsg) {
 	if msg.err != nil {
 		why := strings.ReplaceAll(msg.err.Error(), "\n", "; ") // a failed write and close: one line
-		m.flash(sBad.Render(fmt.Sprintf("copying the %s of %s failed: %s", msg.what, msg.id, why)))
+		m.flash(sBad.Render(fmt.Sprintf("copying %s failed: %s", msg.what, why)))
 		return
 	}
-	m.flash(sOK.Render(fmt.Sprintf("copied the %s of %s", msg.what, msg.id)))
+	m.flash(sOK.Render("copied " + msg.what))
 }
 
 func ticketMarkdown(t *ticket.Ticket) string {

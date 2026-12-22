@@ -240,8 +240,10 @@ Selected ticket
   a  approve        x  reject
   R  to review      C  close
   O  reopen         e  edit
-  n  new            y  copy id
-  Y  copy markdown
+  n  new            M  copy markdown
+  y  copy id (and start a list)
+  Y  add id to the list, copy it;
+     again: take the id out
 ### key esc (cmd=false settled=false)
 focus="epics" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 

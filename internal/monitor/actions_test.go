@@ -258,11 +258,11 @@ func TestCopyCmdWritesOSC52(t *testing.T) {
 	}
 	orig := os.Stderr
 	os.Stderr = w
-	msg := copyCmd("gt-1 ✓", "id", "gt-1")()
+	msg := copyCmd("gt-1 ✓", "the id of gt-1")()
 	os.Stderr = orig
 	w.Close()
 	got, _ := io.ReadAll(r)
-	if d, ok := msg.(copyDoneMsg); !ok || d.err != nil || d.id != "gt-1" {
+	if d, ok := msg.(copyDoneMsg); !ok || d.err != nil || d.what != "the id of gt-1" {
 		t.Fatalf("copy said %#v", msg)
 	}
 	want := "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte("gt-1 ✓")) + "\a"
@@ -271,25 +271,53 @@ func TestCopyCmdWritesOSC52(t *testing.T) {
 	}
 }
 
-// y copies the selected ticket's id and Y the ticket as markdown, in the board and in the
-// ticket view; each says what it is copying (copied once the command ran:
-// TestCopyReportsTheOutcome). (The commands are not run here: on a developer's terminal that
-// would overwrite the clipboard.)
+// y copies the selected ticket's id and starts a list over from it; Y adds the id to that
+// list, or takes it out, and copies the list; M copies the ticket as markdown. They work in
+// the board and in the ticket view; each says what it is copying (copied once the command
+// ran: TestCopyReportsTheOutcome). The terminal write is a stand-in here: a developer's
+// clipboard stays as it is.
 func TestCopyKeysFlashWhatTheyCopy(t *testing.T) {
+	var clip string
+	writeTerm = func(seq string) error {
+		b, err := base64.StdEncoding.DecodeString(strings.TrimSuffix(strings.TrimPrefix(seq, "\x1b]52;c;"), "\a"))
+		clip = string(b)
+		return err
+	}
+	t.Cleanup(func() { writeTerm = writeTerminal })
 	m := loaded(t, fixture(t), Options{}, 200, 50)
+	press := func(k rune, note, copied string) {
+		t.Helper()
+		clip = "(not copied)"
+		_, cmd := m.Update(runeKey(k))
+		if !strings.Contains(m.chrome.note, note) {
+			t.Fatalf("%c: note %q, want %q", k, m.chrome.note, note)
+		}
+		if cmd != nil {
+			m.Update(cmd())
+		}
+		if clip != copied {
+			t.Fatalf("%c: copied %q, want %q", k, clip, copied)
+		}
+	}
 	pressDigitOf(t, m, "review")
-	_, cmd := m.Update(runeKey('y'))
-	if cmd == nil || !strings.Contains(m.chrome.note, "copying the id of r…") {
-		t.Fatalf("y: cmd %v note %q", cmd, m.chrome.note)
-	}
+	press('Y', "copying 1 id: r…", "r")
+	press('y', "copying the id of r…", "r")
 	m.show("c")
-	_, cmd = m.Update(runeKey('Y'))
-	if cmd == nil || !strings.Contains(m.chrome.note, "copying the ticket as markdown of c…") {
-		t.Fatalf("Y: cmd %v note %q", cmd, m.chrome.note)
+	press('Y', "copying 2 ids: r c…", "r c")
+	if !strings.Contains(m.chrome.note, "copied 2 ids: r c") {
+		t.Fatalf("once copied: %q", m.chrome.note)
 	}
+	press('M', "copying the ticket as markdown of c…", ticketMarkdown(m.d.full.ByID["c"]))
 	if m.ticket.id != "c" {
-		t.Fatal("Y closed the ticket view")
+		t.Fatal("Y or M closed the ticket view")
 	}
+	press('Y', "copying 1 id: r…", "r") // again: taken out
+	m.Update(keyNamed("esc"))
+	press('Y', "took r out: the list is empty (the clipboard is unchanged)", "(not copied)")
+	press('Y', "copying 1 id: r…", "r")
+	m.show("c")
+	press('y', "copying the id of c…", "c") // starts the list over
+	press('Y', "took c out: the list is empty", "(not copied)")
 }
 
 // With nothing selected (an empty store), the keys that act on a ticket do nothing or say
@@ -302,7 +330,7 @@ func TestActionKeysWithNothingSelected(t *testing.T) {
 	ran := 0
 	m := loaded(t, s, Options{Act: func(...string) (ActResult, error) { ran++; return ActResult{}, nil },
 		Edit: func(string) *exec.Cmd { return exec.Command("true") }}, 160, 40)
-	for _, k := range "yYe" {
+	for _, k := range "yYMe" {
 		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.chrome.note != "" || m.act.running != "" {
 			t.Errorf("%c with nothing selected: cmd %v note %q acting %q", k, cmd, m.chrome.note, m.act.running)
 		}
@@ -427,15 +455,15 @@ func TestActionPastTense(t *testing.T) {
 // A copy says it was copied once it ran, and says when the terminal could not be written.
 func TestCopyReportsTheOutcome(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 120, 40)
-	m.Update(copyDoneMsg{what: "id", id: "a"})
+	m.Update(copyDoneMsg{what: "the id of a"})
 	if got := ansi.Strip(m.chrome.note); got != "copied the id of a" {
 		t.Fatalf("after a copy: %q", got)
 	}
-	m.Update(copyDoneMsg{what: "id", id: "a", err: errors.New("write /dev/tty: input/output error")})
+	m.Update(copyDoneMsg{what: "the id of a", err: errors.New("write /dev/tty: input/output error")})
 	if got := ansi.Strip(m.chrome.note); got != "copying the id of a failed: write /dev/tty: input/output error" {
 		t.Fatalf("after a failed copy: %q", got)
 	}
-	m.Update(copyDoneMsg{what: "id", id: "a", err: errors.Join(errors.New("write failed"), errors.New("close failed"))})
+	m.Update(copyDoneMsg{what: "the id of a", err: errors.Join(errors.New("write failed"), errors.New("close failed"))})
 	if got := ansi.Strip(m.chrome.note); got != "copying the id of a failed: write failed; close failed" {
 		t.Fatalf("two errors, not on one line: %q", got)
 	}

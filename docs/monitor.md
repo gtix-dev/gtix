@@ -34,7 +34,10 @@ i                            Insights page (charts and forecast), moved around w
                              its boxes are the panels, their items the rows; esc ⌫ q or i back
 c                            recently closed tickets
 a / x / R                    approve / reject (asks why) / submit for review the selected ticket
-C / O / e                    close (asks why) / reopen / edit it;  y / Y  copy its id / it as markdown
+C / O / e                    close (asks why) / reopen / edit it;  M  copy it as markdown
+y / Y                        copy its id / add its id to a list and copy the list, space-separated
+                             (`gt-1 gt-2`; Y on an id already there takes it out, and leaves the
+                             clipboard as it is when the list is left empty; y starts it over)
 n                            new ticket (under the selected epic), opened to edit with e
 A                            in a scope: scope / all scopes (phone: More ▾ → All scopes)
 S                            Scopes panel: enter (or a tap) views a scope for this session, b makes

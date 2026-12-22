@@ -33,8 +33,10 @@ Selected ticket
   a  approve        x  reject
   R  to review      C  close
   O  reopen         e  edit
-  n  new            y  copy id
-  Y  copy markdown`
+  n  new            M  copy markdown
+  y  copy id (and start a list)
+  Y  add id to the list, copy it;
+     again: take the id out`
 
 	helpInsights = `gtix monitor · Insights
 
@@ -74,7 +76,10 @@ This ticket
   R  to review      C  close
   O  reopen         e  edit
   n  new (under it, if an epic)
-  y  copy id        Y  copy markdown`
+  M  copy markdown
+  y  copy id (and start a list)
+  Y  add id to the list, copy it;
+     again: take the id out`
 )
 
 // helpPage is the help of the screen under it.

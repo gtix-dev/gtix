@@ -206,7 +206,10 @@ This ticket
   R  to review      C  close
   O  reopen         e  edit
   n  new (under it, if an epic)
-  y  copy id        Y  copy markdown
+  M  copy markdown
+  y  copy id (and start a list)
+  Y  add id to the list, copy it;
+     again: take the id out
 ### key j (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 

@@ -239,8 +239,9 @@ type syncState struct {
 
 // actState is an action on a ticket.
 type actState struct {
-	ask     *ask   // an action waiting for confirmation in the footer
-	running string // the action whose command runs, "" for none: no other starts meanwhile
+	ask     *ask     // an action waiting for confirmation in the footer
+	running string   // the action whose command runs, "" for none: no other starts meanwhile
+	picked  []string // the ids Y collected for the clipboard; y starts the list over
 }
 
 // chromeState is what is drawn around and over the screens, and where a tap lands.
