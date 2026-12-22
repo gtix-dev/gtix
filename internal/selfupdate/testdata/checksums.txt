@@ -1,0 +1,4 @@
+8756ffabf758a250fef210bb21c5b7f747657f95e895baff059f7885a5de71e4  gtix_0.2.0_darwin_amd64.tar.gz
+d48bab4d5feb8dab81b373b1eb8979fa6ded0aab7bc9695fc68c5a4f82497f36  gtix_0.2.0_darwin_arm64.tar.gz
+8bcfb6481d4bd233d2707ea759429ac7987a9ea0498723be868456d198b9f1e4  gtix_0.2.0_linux_amd64.tar.gz
+1c9280bf5056192ca825ffa1a24940dd1c5e4bc5771c75c5be2ccb955458c819  gtix_0.2.0_linux_arm64.tar.gz

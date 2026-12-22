@@ -43,7 +43,7 @@ var stderrTerminal = func() bool { return isatty.IsTerminal(os.Stderr.Fd()) }
 
 // noCheckCommands never check, nor do their subcommands: they serve agents, scripts and shell
 // startup files, or are the check itself.
-var noCheckCommands = []string{"mcp", "upgrade-check", "__complete", "__completeNoDesc", "completion", "help"}
+var noCheckCommands = []string{"mcp", "upgrade", "upgrade-check", "__complete", "__completeNoDesc", "completion", "help"}
 
 // updateCheckWanted says the update check may run after cmd: the cheap conditions only.
 func updateCheckWanted(cmd *cobra.Command) bool {

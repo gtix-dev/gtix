@@ -62,7 +62,7 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.AddCommand(deferCmds()...)
 	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd())
 	root.AddCommand(checkCmd(), linkCmd(), approvableCmd(), searchCmd(), contextCmd())
-	root.AddCommand(upgradeCheckCmd())
+	root.AddCommand(upgradeCmd(), upgradeCheckCmd())
 	return root
 }
 
