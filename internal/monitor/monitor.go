@@ -338,6 +338,22 @@ func (m *model) screenView() string {
 	if m.tabbed() {
 		return m.tabbedView()
 	}
+	f := m.settleDashboard()
+	return lipgloss.JoinVertical(lipgloss.Left, f.head, dashboardBody(f), m.footer(f.footY))
+}
+
+// dashFrame is the dashboard as settled: its header, the boxes of each column and those
+// across the bottom, and the line the footer goes on.
+type dashFrame struct {
+	head   string
+	cols   [][]boxFrame
+	bottom []boxFrame
+	footY  int
+}
+
+// settleDashboard lays the panels out and fits the board state to them: the focus, the
+// panels' digits, each list's cursor and offset, and the rects that taps find.
+func (m *model) settleDashboard() dashFrame {
 	ps := m.d.panels(m.board.filter, m.prefs)
 	lay := makeLayout(ps, m.w)
 	order := lay.order()
@@ -354,7 +370,7 @@ func (m *model) screenView() string {
 	colH := bodyH - bottomH
 	ws := colWidths(m.w, len(lay.cols))
 	colW := ws[0]
-	var cols []string
+	f := dashFrame{head: head}
 	tallest := 0
 	for ci, c := range lay.cols {
 		w := ws[ci]
@@ -363,29 +379,57 @@ func (m *model) screenView() string {
 			sub = append(sub, ps[i])
 		}
 		hs := share(sub, colH, 4)
-		var boxes []string
+		var boxes []boxFrame
 		y := headH
 		for j, p := range sub {
-			boxes = append(boxes, m.box(p, w, hs[j]))
+			boxes = append(boxes, m.settleBox(p, w, hs[j]))
 			m.chrome.rects = append(m.chrome.rects, rect{key: p.key, x: ci * colW, y: y, w: w, h: hs[j]})
 			y += hs[j]
 		}
 		tallest = max(tallest, y-headH)
-		cols = append(cols, lipgloss.JoinVertical(lipgloss.Left, boxes...))
+		f.cols = append(f.cols, boxes)
 	}
-	parts := []string{head, lipgloss.JoinHorizontal(lipgloss.Top, cols...)}
 	y := headH + tallest
 	for _, i := range lay.bottom {
-		parts = append(parts, m.box(ps[i], m.w, bottomH))
+		f.bottom = append(f.bottom, m.settleBox(ps[i], m.w, bottomH))
 		m.chrome.rects = append(m.chrome.rects, rect{key: ps[i].key, x: 0, y: y, w: m.w, h: bottomH})
 		y += bottomH
 	}
-	parts = append(parts, m.footer(y))
+	f.footY = y
+	return f
+}
+
+// dashboardBody draws the settled columns side by side and the bottom boxes under them.
+func dashboardBody(f dashFrame) string {
+	var cols []string
+	for _, c := range f.cols {
+		var boxes []string
+		for _, b := range c {
+			boxes = append(boxes, drawBox(b))
+		}
+		cols = append(cols, lipgloss.JoinVertical(lipgloss.Left, boxes...))
+	}
+	parts := []string{lipgloss.JoinHorizontal(lipgloss.Top, cols...)}
+	for _, b := range f.bottom {
+		parts = append(parts, drawBox(b))
+	}
 	return lipgloss.JoinVertical(lipgloss.Left, parts...)
 }
 
 // box renders a panel, keeping its cursor visible.
-func (m *model) box(p panel, w, h int) string {
+func (m *model) box(p panel, w, h int) string { return drawBox(m.settleBox(p, w, h)) }
+
+// boxFrame is a panel as settled in a box of w by h: its cursor (-1: none) and offset.
+type boxFrame struct {
+	p              panel
+	w, h, sel, off int
+	focused        bool
+	num            int // the digit that focuses it, 0 for none
+}
+
+// settleBox fits the panel's list to a box of w by h: the cursor on a row that is still
+// there (a reload), in sight when focused; the offset and the rows in sight noted for keys.
+func (m *model) settleBox(p panel, w, h int) boxFrame {
 	focused := p.key == m.board.focus
 	sel := min(m.list(p.key).sel, max(0, len(p.rows)-1))
 	m.list(p.key).sel = sel // fewer rows since (a reload): the cursor is on the last, for the keys too
@@ -403,7 +447,12 @@ func (m *model) box(p panel, w, h int) string {
 	if !focused {
 		sel = -1
 	}
-	return numbered(box(p, w, h, sel, off, focused), m.chrome.nums[p.key])
+	return boxFrame{p: p, w: w, h: h, sel: sel, off: off, focused: focused, num: m.chrome.nums[p.key]}
+}
+
+// drawBox draws a settled panel with its digit in the border.
+func drawBox(b boxFrame) string {
+	return numbered(box(b.p, b.w, b.h, b.sel, b.off, b.focused), b.num)
 }
 
 // numbers notes the digit that focuses each panel of the screen: 1..9 in the focus order.
