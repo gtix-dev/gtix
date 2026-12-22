@@ -68,7 +68,8 @@ names the tabs in full and shows the other panels (Epics, Blocked, …) as tabs 
 fit, More always last. A panel with a tab is part of the board: drawn as a box like Now,
 Review and Next, `tab` / `→` reach it in the bar's order, and back on it asks to quit, as on
 Now. **More ▾** lists only the panels without a tab and opens them one at a time at full
-height, in the same box; back there returns to the menu. A screen too short for three panels
+height, in the same box; back there returns to the menu, and back on the menu to the tab
+you left for it or for one of its panels (Next when that tab is gone). A screen too short for three panels
 shows the primary ones one at a time too. Rows use the width they get: on a wider screen the
 Scopes rows draw a longer bar and name the counts (`○ 6 open · ● 0 in progress …`), the Epics
 rows and a ticket's children a longer bar. Tap a tab, a ticket
@@ -88,8 +89,12 @@ a related ticket that has children of its own shows how many of them are closed 
 exactly one such screen.
 
 Every screen shows In progress (Now), In review and Ready (Next) first, in that order, so
-`1`, `2` and `3` jump to the same panels everywhere (a search's Found panel comes after them);
-each panel's frame, and each box on Insights, shows the digit that jumps to it, as in `╭─(1)───`.
+`1`, `2` and `3` jump to the same panels everywhere (a search's Found panel comes after them).
+The digits after them follow the dashboard's order on every screen and at every width, also
+where the tab bar orders the tabs otherwise: Found, Closed, Scopes, Boundary, Critical path,
+Blocked, Epics, Warnings, Activity, counting only the panels the screen has, up to 9; the
+More menu has none (`m` opens it). Each panel's frame, and
+each box on Insights, shows the digit that jumps to it, as in `╭─(1)───`.
 
 | Panel         | Shows |
 |---------------|-------|

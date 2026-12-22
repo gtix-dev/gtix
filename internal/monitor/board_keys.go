@@ -222,6 +222,9 @@ func (m *model) boardKey(key string) tea.Cmd {
 		case m.board.filter != "":
 		case m.board.focus == pMore:
 			m.board.focus = pReady
+			if m.board.moreFrom != "" && ps.has(m.board.moreFrom) && m.hasTab(m.board.moreFrom) { // where More was opened from
+				m.board.focus = m.board.moreFrom
+			}
 		case !m.hasTab(m.board.focus):
 			m.board.focus = pMore
 		}
@@ -287,8 +290,10 @@ func (m *model) boardKey(key string) tea.Cmd {
 		if m.listKey(p, key) {
 			return nil
 		}
-		if d, ok := digit(key); ok && d-1 < len(order) {
-			m.board.focus = ps[order[d-1]].key
+		if d, ok := digit(key); ok {
+			if ks := digitPanels(ps); d-1 < len(ks) {
+				m.board.focus = ks[d-1]
+			}
 		}
 	}
 	return nil

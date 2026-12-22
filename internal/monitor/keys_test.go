@@ -750,3 +750,150 @@ func TestCreatedTicketOpensOverTyping(t *testing.T) {
 		t.Fatalf("detail %q scopeTyping %v", m.ticket.id, m.board.scopeTyping)
 	}
 }
+
+// Back from the More menu returns to the tab left for it (or for a panel without a tab); a
+// panel without a tab goes back to the menu first. More has no digit; a panel's digit is the
+// same at every width.
+func TestBackFromMoreAndFixedDigits(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 60, 20)
+	m.View()
+	press := func(keys ...string) {
+		for _, k := range keys {
+			m.Update(keyNamed(k))
+			m.View()
+		}
+	}
+	press("2", "m")
+	if m.board.focus != pMore {
+		t.Fatalf("m: %q", m.board.focus)
+	}
+	press("esc")
+	if m.board.focus != pReview {
+		t.Fatalf("back from More opened on Review: %q", m.board.focus)
+	}
+	press("m", "j", "enter") // a panel from the menu
+	if m.board.focus == pMore || m.hasTab(m.board.focus) {
+		t.Fatalf("the menu did not open a panel without a tab: %q", m.board.focus)
+	}
+	press("esc")
+	if m.board.focus != pMore {
+		t.Fatalf("back from a menu panel: %q", m.board.focus)
+	}
+	press("esc")
+	if m.board.focus != pReview {
+		t.Fatalf("back from More, after a menu panel: %q", m.board.focus)
+	}
+	press("5", "esc") // Blocked has no tab: back goes to the menu, then to Review, the tab left
+	if m.board.focus != pMore {
+		t.Fatalf("back from Blocked: %q", m.board.focus)
+	}
+	press("esc")
+	if m.board.focus != pReview {
+		t.Fatalf("back from More after Blocked: %q", m.board.focus)
+	}
+	press("7", "m", "esc") // m on Activity (no tab): the tab left is still Review
+	if m.board.focus != pReview {
+		t.Fatalf("back from More opened on Activity: %q", m.board.focus)
+	}
+	press("6", "right") // Epics, the last tab: → goes to More
+	if m.board.focus != pMore {
+		t.Fatalf("right from Epics: %q", m.board.focus)
+	}
+	press("esc")
+	if m.board.focus != pEpics {
+		t.Fatalf("back from More opened on Epics: %q", m.board.focus)
+	}
+	for _, w := range []int{200, 100, 60, 40} {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 30})
+		m.View()
+		if m.chrome.nums[pMore] != 0 || m.chrome.nums[pCritical] != 4 && m.chrome.nums[pCritical] != 0 {
+			t.Errorf("width %d: digits %v", w, m.chrome.nums)
+		}
+		press("6")
+		if m.board.focus != pEpics {
+			t.Errorf("width %d: 6 focused %q", w, m.board.focus)
+		}
+	}
+}
+
+// The tab left for More has no tab any more (a narrower screen): back from More goes to Next,
+// also when the screen narrowed while that panel was focused.
+func TestBackFromMoreWhenTheTabIsGone(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 60, 20)
+	m.View()
+	for _, k := range []string{"6", "m"} { // Epics has a tab at 60 columns
+		m.Update(keyNamed(k))
+		m.View()
+	}
+	if m.board.focus != pMore || m.board.moreFrom != pEpics {
+		t.Fatalf("focus %q from %q", m.board.focus, m.board.moreFrom)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 14}) // the phone: Now, Review, Next and More
+	m.View()
+	m.Update(keyNamed("esc"))
+	if m.board.focus != pReady {
+		t.Fatalf("back from More: %q", m.board.focus)
+	}
+	m = loaded(t, fixture(t), Options{}, 60, 20) // narrowed while on Epics, then back twice
+	m.View()
+	for _, k := range []string{"2", "m", "esc", "6"} {
+		m.Update(keyNamed(k))
+		m.View()
+	}
+	m.Update(tea.WindowSizeMsg{Width: 40, Height: 14})
+	m.View()
+	for _, k := range []string{"esc", "esc"} {
+		m.Update(keyNamed(k))
+		m.View()
+	}
+	if m.board.focus != pReady {
+		t.Fatalf("back from More after the screen narrowed on Epics: %q", m.board.focus)
+	}
+}
+
+// Back from More also returns to a tab the focus reached without a key: the first panel at
+// the start, or after the dashboard layout.
+func TestBackFromMoreToAFocusSetByTheFrame(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 60, 20)
+	m.View()
+	press := func(keys ...string) {
+		for _, k := range keys {
+			m.Update(keyNamed(k))
+			m.View()
+		}
+	}
+	start := m.board.focus
+	press("m", "esc")
+	if m.board.focus != start {
+		t.Fatalf("back from More at the start: %q, came from %q", m.board.focus, start)
+	}
+	press("2", "m")
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 30}) // the dashboard resets the focus
+	m.View()
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+	m.View()
+	now := m.board.focus
+	press("m", "esc")
+	if m.board.focus != now {
+		t.Fatalf("back from More after the dashboard: %q, came from %q", m.board.focus, now)
+	}
+}
+
+// A panel focused on the dashboard layout counts as where you came from: back from More
+// returns to it if it has a tab on the small board, else to Next.
+func TestBackFromMoreAfterTheDashboard(t *testing.T) {
+	for _, c := range []struct {
+		digit string
+		want  panelID
+	}{{"4", pReady}, {"2", pReview}} { // Critical has no tab at 60 columns, Review has
+		m := loaded(t, fixture(t), Options{}, 60, 20)
+		m.View()
+		for _, k := range []string{"6", "v", "v", c.digit, "v", "m", "esc"} { // tabs, dashboard, back to auto
+			m.Update(keyNamed(k))
+			m.View()
+		}
+		if m.board.focus != c.want {
+			t.Errorf("%s on the dashboard, then More and back: %q, want %q", c.digit, m.board.focus, c.want)
+		}
+	}
+}

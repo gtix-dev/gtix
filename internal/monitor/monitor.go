@@ -190,6 +190,7 @@ type model struct {
 // boardState is the board of panels.
 type boardState struct {
 	focus       panelID                // the focused panel
+	moreFrom    panelID                // where back from More returns while it has a tab (Update)
 	lists       map[panelID]*listState // cursor, scroll and rows shown per panel: list(k)
 	filter      string
 	filtering   bool
@@ -357,7 +358,7 @@ func (m *model) settleDashboard() dashFrame {
 	lay := makeLayout(ps, m.w)
 	order := lay.order()
 	m.focusIndex(ps, order)
-	m.numbers(ps, order)
+	m.numbers(ps)
 
 	head := m.d.header(m.w, m.sync.shown)
 	headH := lipgloss.Height(head)
@@ -451,14 +452,25 @@ func drawBox(b boxFrame) string {
 	return numbered(box(b.p, b.w, b.h, b.sel, b.off, b.focused), b.num)
 }
 
-// numbers notes the digit that focuses each panel of the screen: 1..9 in the focus order.
-func (m *model) numbers(ps []panel, order []int) {
+// numbers notes the digit that focuses each panel of the screen, for its border.
+func (m *model) numbers(ps panelList) {
 	m.chrome.nums = map[panelID]int{}
-	for i, k := range order {
-		if i < 9 {
-			m.chrome.nums[ps[k].key] = i + 1
+	for i, k := range digitPanels(ps) {
+		m.chrome.nums[k] = i + 1
+	}
+}
+
+// digitPanels are the panels the digits 1..9 focus, in order: the panels of ps in the
+// dashboard's reading order (narrowOrder), so that a panel has the same digit on every
+// screen and at every width. The More menu has none (m opens it).
+func digitPanels(ps panelList) []panelID {
+	var out []panelID
+	for _, k := range narrowOrder {
+		if ps.has(k) && len(out) < 9 {
+			out = append(out, k)
 		}
 	}
+	return out
 }
 
 // numbered writes the digit n into a box's top border, after its corner: ╭─(1)───╮. Zero, or

@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -74,6 +75,27 @@ func (m *model) reload() {
 }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	from := m.board.focus
+	mm, cmd := m.update(msg)
+	// where back from the More menu returns: the last panel focused on a tab, if it still has
+	// one then (else Next). The panel left counts too: a frame may have set the focus (at the
+	// start, after the dashboard layout), not a message. On the dashboard, the panel focused.
+	if to := m.board.focus; to != from && m.d != nil {
+		if !m.tabbed() {
+			m.board.moreFrom = to
+		} else {
+			tabs := m.tabLayout(m.d.panels(m.board.filter, m.prefs)).keys
+			for _, k := range []panelID{from, to} {
+				if slices.Contains(tabs, k) {
+					m.board.moreFrom = k
+				}
+			}
+		}
+	}
+	return mm, cmd
+}
+
+func (m *model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height

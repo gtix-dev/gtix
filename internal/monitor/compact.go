@@ -138,7 +138,7 @@ func (m *model) hasTab(key panelID) bool {
 func (m *model) tabbedView() string {
 	ps, order := m.screen()
 	p := ps[order[m.focusIndex(ps, order)]]
-	m.numbers(ps, order)
+	m.numbers(ps)
 	w := m.w
 	head := m.d.compactHeader(w, m.sync.shown)
 
