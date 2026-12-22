@@ -4,7 +4,6 @@ package render
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -19,10 +18,9 @@ type DetailOpts struct {
 	// Since counts the commits on the current branch after a commit (-1: not on it); nil
 	// leaves the count out.
 	Since func(sha string) int
+	// Now is the time the log's ages count from; zero is time.Now.
+	Now time.Time
 }
-
-// clock is the time the log's ages count from: time.Now, pinned by the tests.
-var clock = time.Now
 
 // at describes the code commit an entry recorded: "at 1a2b3c4d5e6f, 2 uncommitted files".
 func at(e ticket.Entry, since func(string) int) string {
@@ -138,7 +136,7 @@ func detailText(w func(format string, v ...any), t *ticket.Ticket, log []ticket.
 
 // detailLinks writes the linked commits, PRs and URLs.
 func detailLinks(w func(format string, v ...any), log []ticket.Entry) {
-	if links := Links(log); len(links) > 0 {
+	if links := ticket.Links(log); len(links) > 0 {
 		w("\nLinks:\n")
 		for _, l := range links {
 			w("  %s\n", l)
@@ -148,7 +146,7 @@ func detailLinks(w func(format string, v ...any), log []ticket.Entry) {
 
 // detailHandoff writes the last handoff, every item whole.
 func detailHandoff(w func(format string, v ...any), log []ticket.Entry, o DetailOpts, width int) {
-	if h := LastHandoff(log); h != nil {
+	if h := ticket.LastHandoff(log); h != nil {
 		where := at(*h, o.Since)
 		if where != "" {
 			where = ", " + where
@@ -171,6 +169,10 @@ func detailHandoff(w func(format string, v ...any), log []ticket.Entry, o Detail
 
 // detailLog writes the log, the newest o.LogN entries, long ones cut unless o.Full.
 func detailLog(w func(format string, v ...any), t *ticket.Ticket, log []ticket.Entry, o DetailOpts, width int) {
+	now := o.Now
+	if now.IsZero() {
+		now = time.Now()
+	}
 	if len(log) > 0 {
 		shown := log
 		if o.LogN > 0 && len(shown) > o.LogN {
@@ -183,7 +185,7 @@ func detailLog(w func(format string, v ...any), t *ticket.Ticket, log []ticket.E
 		}
 		cut := false
 		for _, e := range shown {
-			head := entryHead(e, clock())
+			head := entryHead(e, now)
 			lines := wrap(EntryMsg(e), max(30, width-2-len([]rune(head))))
 			if !o.Full && len(lines) > entryLines {
 				lines = append(lines[:entryLines-1], fmt.Sprintf("… %d more lines", len(lines)-entryLines+1))
@@ -202,17 +204,6 @@ func detailLog(w func(format string, v ...any), t *ticket.Ticket, log []ticket.E
 			w("  (long entries are cut: show %s --full)\n", t.ID)
 		}
 	}
-}
-
-// Links are the commits, PRs and URLs linked to a ticket (gtix link), oldest first.
-func Links(log []ticket.Entry) []string {
-	var out []string
-	for _, e := range log {
-		if e.Kind == ticket.KindLink && e.Msg != "" && !slices.Contains(out, e.Msg) {
-			out = append(out, e.Msg)
-		}
-	}
-	return out
 }
 
 // wrap breaks text into lines of at most n runes, at spaces where it can.
@@ -246,16 +237,6 @@ func wrap(s string, n int) []string {
 	return out
 }
 
-// LastHandoff returns the newest handoff entry of a log, or nil.
-func LastHandoff(log []ticket.Entry) *ticket.Entry {
-	for i := len(log) - 1; i >= 0; i-- {
-		if log[i].Kind == ticket.KindHandoff && log[i].Handoff != nil {
-			return &log[i]
-		}
-	}
-	return nil
-}
-
 // EntryMsg is the one-line message of a log entry: status moves, handoff counts, or text.
 func EntryMsg(e ticket.Entry) string {
 	msg := e.Msg
@@ -276,23 +257,6 @@ func EntryMsg(e ticket.Entry) string {
 // the kind in eight.
 func entryHead(e ticket.Entry, now time.Time) string {
 	return fmt.Sprintf("%4s ago  %-10s %-8s ", ticket.Age(now.Sub(e.TS)), ticket.Shorten(e.Actor, 10), e.Kind)
-}
-
-// Bottlenecks lists up to n unresolved tickets that unblock the most others.
-func Bottlenecks(a *ticket.Analysis, n int) []string {
-	var ids []string
-	for id, u := range a.Unblocks {
-		if u > 0 && a.View.Shows(a.ByID[id]) {
-			ids = append(ids, id)
-		}
-	}
-	slices.SortFunc(ids, func(x, y string) int {
-		if d := a.Unblocks[y] - a.Unblocks[x]; d != 0 {
-			return d
-		}
-		return strings.Compare(x, y)
-	})
-	return ids[:min(n, len(ids))]
 }
 
 // ScopeTag marks a ticket's scope after its line: always for a ticket outside an active

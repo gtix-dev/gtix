@@ -277,7 +277,7 @@ func (m *model) ancestors(t *ticket.Ticket) []*ticket.Ticket {
 // detailHandoff is the last handoff of log.
 func (m *model) detailHandoff(l *detailBuf, log []ticket.Entry) {
 	w := l.w
-	if h := render.LastHandoff(log); h != nil {
+	if h := ticket.LastHandoff(log); h != nil {
 		l.blank()
 		l.heading(fmt.Sprintf("Handoff · %s · %s ago", h.Actor, ticket.Age(m.d.now.Sub(h.TS))))
 		marks := []string{sOK.Render("✓ "), sWarn.Render("○ "), sReview.Render("◆ "), sBad.Render("? ")} // in the order of Sections

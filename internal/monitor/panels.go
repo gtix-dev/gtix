@@ -242,7 +242,7 @@ func (d *data) panels(filter string, p prefs) panelList {
 		}
 		crit.rows = append(crit.rows, r)
 	}
-	if bs := render.Bottlenecks(a, 5); len(bs) > 0 {
+	if bs := ticket.Bottlenecks(a, 5); len(bs) > 0 {
 		crit.rows = append(crit.rows, row{lead: sDim.Render("most unblocking:")})
 		for _, id := range bs {
 			crit.rows = append(crit.rows, d.trow(a.ByID[id], "", sWarn.Render(fmt.Sprintf("unblocks %d", a.Unblocks[id]))))

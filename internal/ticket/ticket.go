@@ -359,3 +359,24 @@ func (t *Ticket) JSON() JSON {
 
 // MarshalJSON writes every field (see JSON). Embed JSON, not Ticket, to add fields.
 func (t *Ticket) MarshalJSON() ([]byte, error) { return json.Marshal(t.JSON()) }
+
+// Links are the commits, PRs and URLs linked to a ticket (gtix link), oldest first.
+func Links(log []Entry) []string {
+	var out []string
+	for _, e := range log {
+		if e.Kind == KindLink && e.Msg != "" && !slices.Contains(out, e.Msg) {
+			out = append(out, e.Msg)
+		}
+	}
+	return out
+}
+
+// LastHandoff returns the newest handoff entry of a log, or nil.
+func LastHandoff(log []Entry) *Entry {
+	for i := len(log) - 1; i >= 0; i-- {
+		if log[i].Kind == KindHandoff && log[i].Handoff != nil {
+			return &log[i]
+		}
+	}
+	return nil
+}

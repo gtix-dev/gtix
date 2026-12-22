@@ -97,7 +97,7 @@ func gatherContext() (*sessionContext, error) {
 		}
 		m := mine{JSON: t.JSON(), Commits: -1}
 		log := sn.Logs[t.ID]
-		m.LastHandoff = render.LastHandoff(log)
+		m.LastHandoff = ticket.LastHandoff(log)
 		if e := ticket.Started(log); e != nil && e.Commit != "" {
 			m.StartedAt, m.Commits = e.Commit, coderepo.CommitsSince(e.Commit)
 		}

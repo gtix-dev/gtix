@@ -76,7 +76,7 @@ func warnUnmerged(s *store.Store, id string) {
 	if err != nil {
 		return
 	}
-	for _, l := range render.Links(log) {
+	for _, l := range ticket.Links(log) {
 		if shaRef.MatchString(l) && !coderepo.OnCurrentBranch(l) {
 			fmt.Fprintf(os.Stderr, "gtix: note: %s: linked commit %s is not on the current branch (%s)\n", id, l[:12], coderepo.Branch())
 		}

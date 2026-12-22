@@ -275,7 +275,7 @@ func criticalCmd() *cobra.Command {
 			fmt.Printf("%2d. %s%s%s\n", i+1, render.Line(t), render.ScopeTag(t, a.View), note)
 		}
 		var top []string
-		for _, id := range render.Bottlenecks(a, 5) {
+		for _, id := range ticket.Bottlenecks(a, 5) {
 			top = append(top, fmt.Sprintf("%s (%d)", id, a.Unblocks[id]))
 		}
 		if len(top) > 0 {

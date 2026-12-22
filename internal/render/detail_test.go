@@ -52,8 +52,12 @@ func detailCase() (*ticket.Ticket, *ticket.Analysis, []ticket.Entry) {
 }
 
 func TestDetailGolden(t *testing.T) {
-	defer func(c func() time.Time, loc *time.Location) { clock, time.Local = c, loc }(clock, time.Local)
-	clock, time.Local = func() time.Time { return now }, time.UTC
+	defer func(loc *time.Location) { time.Local = loc }(time.Local)
+	time.Local = time.UTC
+	detail := func(tk *ticket.Ticket, a *ticket.Analysis, log []ticket.Entry, o DetailOpts) string {
+		o.Now = now // the ages count from it
+		return Detail(tk, a, log, o)
+	}
 	tk, a, log := detailCase()
 	since := func(sha string) int { return 3 }
 	cases := []struct {
@@ -70,16 +74,16 @@ func TestDetailGolden(t *testing.T) {
 	}
 	var b strings.Builder
 	for _, c := range cases {
-		b.WriteString("=== " + c.name + "\n" + Detail(tk, a, log, c.o) + "\n")
+		b.WriteString("=== " + c.name + "\n" + detail(tk, a, log, c.o) + "\n")
 	}
 	handoffOnly := append(log[:3:3], log[5]) // a handoff, no links
-	b.WriteString("=== handoff-no-links\n" + Detail(tk, a, handoffOnly, DetailOpts{}) + "\n")
+	b.WriteString("=== handoff-no-links\n" + detail(tk, a, handoffOnly, DetailOpts{}) + "\n")
 	linksOnly := append(log[:4:4], log[6]) // links, no handoff
-	b.WriteString("=== links-no-handoff\n" + Detail(tk, a, linksOnly, DetailOpts{}) + "\n")
+	b.WriteString("=== links-no-handoff\n" + detail(tk, a, linksOnly, DetailOpts{}) + "\n")
 	plain := log[:3:3] // a log with no handoff and no links
-	b.WriteString("=== no-handoff-no-links\n" + Detail(tk, a, plain, DetailOpts{}) + "\n")
+	b.WriteString("=== no-handoff-no-links\n" + detail(tk, a, plain, DetailOpts{}) + "\n")
 	bare := &ticket.Ticket{ID: "gt-b", Title: "Bare", Status: ticket.Open, Type: "bug", Priority: 0, Created: now, Updated: now}
-	b.WriteString("=== bare\n" + Detail(bare, ticket.Analyze([]*ticket.Ticket{bare}, nil, 0, now), nil, DetailOpts{}) + "\n")
+	b.WriteString("=== bare\n" + detail(bare, ticket.Analyze([]*ticket.Ticket{bare}, nil, 0, now), nil, DetailOpts{}) + "\n")
 	path := filepath.Join("testdata", "detail.golden")
 	if *update {
 		if err := os.MkdirAll("testdata", 0o755); err != nil {

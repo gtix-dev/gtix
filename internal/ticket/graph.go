@@ -522,3 +522,20 @@ func Age(d time.Duration) string {
 		return fmt.Sprintf("%dd", int(d.Hours()/24))
 	}
 }
+
+// Bottlenecks lists up to n unresolved tickets that unblock the most others.
+func Bottlenecks(a *Analysis, n int) []string {
+	var ids []string
+	for id, u := range a.Unblocks {
+		if u > 0 && a.View.Shows(a.ByID[id]) {
+			ids = append(ids, id)
+		}
+	}
+	slices.SortFunc(ids, func(x, y string) int {
+		if d := a.Unblocks[y] - a.Unblocks[x]; d != 0 {
+			return d
+		}
+		return strings.Compare(x, y)
+	})
+	return ids[:min(n, len(ids))]
+}
