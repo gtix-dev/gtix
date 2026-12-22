@@ -62,12 +62,15 @@ GTIX_SCOPE (scope, overrides the branch binding).`,
 	root.AddCommand(deferCmds()...)
 	root.AddCommand(showCmd(), listCmd(), readyCmd(), nextCmd(), blockedCmd(), criticalCmd(), queryCmd())
 	root.AddCommand(checkCmd(), linkCmd(), approvableCmd(), searchCmd(), contextCmd())
+	root.AddCommand(upgradeCheckCmd())
 	return root
 }
 
 // Main runs the CLI and returns the process exit code.
 func Main() int {
-	if err := Root().Execute(); err != nil {
+	cmd, err := Root().ExecuteC()
+	afterCommand(cmd) // the update check, in the background (the notice: gt-e15af4b9f9)
+	if err != nil {
 		if errors.Is(err, errFound) {
 			return 1
 		}
