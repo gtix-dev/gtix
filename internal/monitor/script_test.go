@@ -271,6 +271,8 @@ func TestKeyScripts(t *testing.T) {
 		{"fold-tabbed", fix, false, 60, 30, cat(keys("3", "+", "j", "-", "*", "*"))},
 		{"fold-filtered", fix, false, 140, 40, cat(keys("/"), []event{typed("STEP")}, keys("enter", "4", "*", "j", "*", "6", "*"))},
 		{"ticket", fix, false, 100, 20, cat(keys("3", "enter", "tab", "tab", "shift+tab", "2", "1", "j", "j", "j", "enter", "k", "enter", "esc", "esc", "esc"))},
+		{"ticket-resize", fix, false, 100, 20, cat(keys("3", "enter", "j", "j"), []event{resize(60, 20)}, keys("j", "tab"), []event{resize(140, 40)}, keys("j", "tab", "k"), []event{resize(40, 14)}, keys("tab", "j", "esc"))},
+		{"ticket-reload", fix, false, 100, 20, cat(keys("3", "enter", "tab", "j", "C"), []event{typed("why"), settled("enter")}, keys("j", "tab", "k", "enter", "esc", "esc"))},
 		{"ticket-scroll", fix, false, 60, 10, cat(keys("3", "enter", "pgdown", "tab", "space", "j"), []event{wheel("", true), wheel("", true), wheel("", false)}, keys("y", "esc"))},
 		{"insights", fix, false, 140, 40, cat(keys("i", "tab", "tab", "shift+tab", "j", "enter", "esc", "esc", "i", "i"))},
 		{"quit", fix, false, 140, 40, cat(keys("q", "x"), keys("q", "q"))},

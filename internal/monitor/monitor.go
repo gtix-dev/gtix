@@ -200,12 +200,14 @@ type boardState struct {
 
 // ticketState is the ticket shown full screen.
 type ticketState struct {
-	id      string   // the ticket shown, "" for none
-	off     int      // its scroll offset
-	sel     int      // the related ticket selected in the open one (-1: none)
-	sec     int      // the section of the open ticket tab moved to
-	head    bool     // tab moved to the section: its heading is highlighted
-	secOff  int      // where sectionJump left the page: scrolled since when it differs
+	id      string     // the ticket shown, "" for none
+	off     int        // its scroll offset
+	sel     int        // the related ticket selected in the open one (-1: none)
+	sec     int        // the section of the open ticket tab moved to
+	head    bool       // tab moved to the section: its heading is highlighted
+	secOff  int        // where sectionJump left the page: scrolled since when it differs
+	doc     *detailBuf // the open ticket's page, for docKey (ticketPage)
+	docKey  docKey
 	secLine int      // where that section began then: a reload that moved it means scrolled
 	back    bool     // back just restored the selection: scroll it into sight once
 	at      string   // the id of the selected related ticket, found again after a reload

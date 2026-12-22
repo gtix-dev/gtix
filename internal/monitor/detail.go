@@ -115,23 +115,39 @@ type link struct {
 	id   string
 }
 
-// detailLines renders a ticket: identity and state, relations (tappable), the last handoff,
-// acceptance criteria, description, and the log newest first.
-func (m *model) detailLines(t *ticket.Ticket) ([]string, []link) {
-	l := m.detailDoc(t)
-	return l.out, l.links
+// ticketDoc renders ticket id of d at width w: identity and state, relations (tappable), the
+// last handoff, acceptance criteria, description, and the log newest first; with its related
+// tickets (links) and where its sections start. Nil when d has no such ticket. It depends on
+// nothing else: the model keeps it while d, id and w stay (ticketPage).
+func ticketDoc(d *data, id string, w int) *detailBuf {
+	t := d.a.ByID[id]
+	if t == nil {
+		return nil
+	}
+	l := &detailBuf{w: w}
+	log := d.sn.Logs[t.ID]
+	detailIdentity(d, l, t)
+	detailRelations(d, l, t)
+	detailHandoff(d, l, log) // the current working state: before the long texts
+	detailTexts(l, t)
+	detailLog(d, l, log)
+	return l
 }
 
-// detailDoc renders a ticket with its related tickets (links) and where its sections start.
-func (m *model) detailDoc(t *ticket.Ticket) *detailBuf {
-	l := &detailBuf{w: m.w}
-	log := m.d.sn.Logs[t.ID]
-	m.detailIdentity(l, t)
-	m.detailRelations(l, t)
-	m.detailHandoff(l, log) // the current working state: before the long texts
-	detailTexts(l, t)
-	m.detailLog(l, log)
-	return l
+// docKey is what a ticket's page is drawn from.
+type docKey struct {
+	d  *data
+	id string
+	w  int
+}
+
+// ticketPage is the open ticket's page, nil when it is gone; drawn again only when the store was
+// reloaded, another ticket opened or the width changed. Read only: copy before marking.
+func (m *model) ticketPage() *detailBuf {
+	if k := (docKey{m.d, m.ticket.id, m.w}); k != m.ticket.docKey {
+		m.ticket.doc, m.ticket.docKey = ticketDoc(m.d, m.ticket.id, m.w), k
+	}
+	return m.ticket.doc
 }
 
 // detailBuf collects the lines of the detail view and the ticket each tappable line opens.
@@ -158,9 +174,9 @@ func (l *detailBuf) blank() {
 }
 
 // detailIdentity is the id, status, priority, type and scope, the title, labels, people and dates.
-func (m *model) detailIdentity(l *detailBuf, t *ticket.Ticket) {
+func detailIdentity(d *data, l *detailBuf, t *ticket.Ticket) {
 	w := l.w
-	if path := m.ancestors(t); len(path) > 0 { // where it is in the tree: a tap goes up one level
+	if path := ancestors(d, t); len(path) > 0 { // where it is in the tree: a tap goes up one level
 		var parts []string
 		for _, a := range path {
 			parts = append(parts, sDim.Render(a.ID+" "+a.Title))
@@ -194,7 +210,7 @@ func (m *model) detailIdentity(l *detailBuf, t *ticket.Ticket) {
 	if len(who) > 0 {
 		l.add(wrapIndent(strings.Join(who, sDim.Render(" · ")), w, "", "")...)
 	}
-	when := fmt.Sprintf("created %s · updated %s ago", t.Created.Local().Format(time.DateOnly), ticket.Age(m.d.now.Sub(m.d.last[t.ID])))
+	when := fmt.Sprintf("created %s · updated %s ago", t.Created.Local().Format(time.DateOnly), ticket.Age(d.now.Sub(d.last[t.ID])))
 	if !t.ClosedAt.IsZero() {
 		when += " · closed " + t.ClosedAt.Local().Format(time.DateOnly)
 	}
@@ -203,8 +219,8 @@ func (m *model) detailIdentity(l *detailBuf, t *ticket.Ticket) {
 
 // detailRelations lists parent, dependencies both ways and children; each line opens the
 // ticket it names.
-func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
-	w, a := l.w, m.d.a
+func detailRelations(d *data, l *detailBuf, t *ticket.Ticket) {
+	w, a := l.w, d.a
 	rel := func(label string, id string) {
 		r := a.ByID[id]
 		text := sDim.Render(label) + " "
@@ -214,10 +230,10 @@ func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
 		}
 		l.links = append(l.links, link{len(l.out), id})
 		title := r.Title
-		if m.d.foreign(r) {
-			title = m.d.tag(r) + " " + sDim.Render(r.Title)
+		if d.foreign(r) {
+			title = d.tag(r) + " " + sDim.Render(r.Title)
 		}
-		if ks := m.d.children(id); len(ks) > 0 { // a parent itself: how far its children are, before the title cut
+		if ks := d.children(id); len(ks) > 0 { // a parent itself: how far its children are, before the title cut
 			closed := closedOf(ks)
 			title = sDim.Render(fmt.Sprintf("▸%d/%d ", closed, len(ks))) + title
 		}
@@ -231,11 +247,11 @@ func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
 		if t.Parent != "" {
 			rel("parent  ", t.Parent)
 		}
-		for _, d := range t.Deps {
-			rel("waits on", d)
+		for _, dep := range t.Deps {
+			rel("waits on", dep)
 		}
-		for _, d := range dependents {
-			rel("blocks  ", d.ID)
+		for _, dep := range dependents {
+			rel("blocks  ", dep.ID)
 		}
 		if len(children) > 0 {
 			closed := closedOf(children)
@@ -249,10 +265,10 @@ func (m *model) detailRelations(l *detailBuf, t *ticket.Ticket) {
 }
 
 // ancestors are the parents of t up to the root, root first; a cycle stops it.
-func (m *model) ancestors(t *ticket.Ticket) []*ticket.Ticket {
+func ancestors(d *data, t *ticket.Ticket) []*ticket.Ticket {
 	var path []*ticket.Ticket
 	seen := map[string]bool{t.ID: true}
-	for p := m.d.full.ByID[t.Parent]; p != nil && !seen[p.ID]; p = m.d.full.ByID[p.Parent] {
+	for p := d.full.ByID[t.Parent]; p != nil && !seen[p.ID]; p = d.full.ByID[p.Parent] {
 		seen[p.ID] = true
 		path = append([]*ticket.Ticket{p}, path...)
 	}
@@ -260,11 +276,11 @@ func (m *model) ancestors(t *ticket.Ticket) []*ticket.Ticket {
 }
 
 // detailHandoff is the last handoff of log.
-func (m *model) detailHandoff(l *detailBuf, log []ticket.Entry) {
+func detailHandoff(d *data, l *detailBuf, log []ticket.Entry) {
 	w := l.w
 	if h := ticket.LastHandoff(log); h != nil {
 		l.blank()
-		l.heading(fmt.Sprintf("Handoff · %s · %s ago", h.Actor, ticket.Age(m.d.now.Sub(h.TS))))
+		l.heading(fmt.Sprintf("Handoff · %s · %s ago", h.Actor, ticket.Age(d.now.Sub(h.TS))))
 		marks := []string{sOK.Render("✓ "), sWarn.Render("○ "), sReview.Render("◆ "), sBad.Render("? ")} // in the order of Sections
 		for i, sec := range h.Handoff.Sections() {
 			for _, it := range sec.Items {
@@ -290,7 +306,7 @@ func detailTexts(l *detailBuf, t *ticket.Ticket) {
 }
 
 // detailLog is the log, newest first, at most 30 entries.
-func (m *model) detailLog(l *detailBuf, log []ticket.Entry) {
+func detailLog(d *data, l *detailBuf, log []ticket.Entry) {
 	w := l.w
 	if len(log) > 0 {
 		l.blank()
@@ -298,8 +314,8 @@ func (m *model) detailLog(l *detailBuf, log []ticket.Entry) {
 		l.heading(fmt.Sprintf("Log · newest first · %d of %d", shown, len(log)))
 		for i := len(log) - 1; i >= len(log)-shown; i-- {
 			e := log[i]
-			r := m.d.activityRow(e)
-			head := sDim.Render(fmt.Sprintf("%s ago", ticket.Age(m.d.now.Sub(e.TS)))) + " " + r.suffix
+			r := d.activityRow(e)
+			head := sDim.Render(fmt.Sprintf("%s ago", ticket.Age(d.now.Sub(e.TS)))) + " " + r.suffix
 			l.add(trunc(head, w))
 			switch {
 			case e.To != "":
@@ -336,13 +352,12 @@ func abs(x int) int { return max(x, -x) }
 
 // detailView shows the open ticket with a footer of buttons.
 func (m *model) detailView() string {
-	t := m.d.a.ByID[m.ticket.id]
-	if t == nil {
+	t, doc := m.d.a.ByID[m.ticket.id], m.ticketPage()
+	if doc == nil {
 		m.ticket.id, m.ticket.stack, m.ticket.sel = "", nil, -1 // nothing to go back through: the board
 		return "ticket disappeared"
 	}
-	doc := m.detailDoc(t)
-	lines, links := doc.out, doc.links
+	lines, links := slices.Clone(doc.out), doc.links // the cursor is marked on a copy: the page is kept
 	view := m.pageView()
 	moved := m.ticket.sel >= 0 && m.ticket.sel < len(links) && (m.ticket.back || m.ticket.line >= 0 && links[m.ticket.sel].line != m.ticket.line)
 	m.ticket.back = false
@@ -408,12 +423,10 @@ func closedOf(ts []*ticket.Ticket) int {
 
 // related are the tickets the open one links to, by line: what tab walks and enter opens.
 func (m *model) related() []link {
-	t := m.d.a.ByID[m.ticket.id]
-	if t == nil {
-		return nil
+	if doc := m.ticketPage(); doc != nil {
+		return doc.links
 	}
-	_, links := m.detailLines(t)
-	return links
+	return nil
 }
 
 // relatedStep is j and k in a ticket, as on Insights: the next (previous) related ticket,
@@ -444,26 +457,20 @@ func (m *model) relatedStep(dir int) {
 	}
 }
 
-// sections are where the open ticket's sections start: its top, then each heading.
-func (m *model) sections() ([]int, []link) {
-	secs, links, _ := m.sectionsOf()
-	return secs, links
-}
-
-// sectionsOf is sections with how many lines the ticket has.
+// sectionsOf is where the open ticket's sections start (its top, then each heading), its
+// related tickets and how many lines it has.
 func (m *model) sectionsOf() ([]int, []link, int) {
-	t := m.d.a.ByID[m.ticket.id]
-	if t == nil {
+	l := m.ticketPage()
+	if l == nil {
 		return []int{0}, nil, 0
 	}
-	l := m.detailDoc(t)
 	return append([]int{0}, l.heads...), l.links, len(l.out)
 }
 
 // sectionStep is tab in a ticket, as between the boxes of Insights: the next (previous)
 // section at the top of the screen, around; its first related ticket is selected.
 func (m *model) sectionStep(dir int) {
-	secs, _ := m.sections()
+	secs, _, _ := m.sectionsOf()
 	cur := m.ticket.sec
 	if cur >= len(secs) || m.ticket.off != m.ticket.secOff || secs[cur] != m.ticket.secLine {
 		cur = 0 // scrolled since: the section at the top of the screen

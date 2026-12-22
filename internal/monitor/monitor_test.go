@@ -415,7 +415,7 @@ func TestDetailOrderIsStableAcrossRefreshes(t *testing.T) {
 		}
 		m.Update(tea.WindowSizeMsg{Width: 60, Height: 80})
 		m.show("ep")
-		lines, _ := m.detailLines(m.d.a.ByID["ep"])
+		lines := ticketDoc(m.d, "ep", m.w).out
 		view := ansi.Strip(strings.Join(lines, "\n"))
 		view = view[strings.Index(view, "Relations"):]
 		if i == 0 {
@@ -1870,7 +1870,7 @@ func TestTicketViewWalksTheTree(t *testing.T) {
 	}
 	// tab: the sections, the first related ticket of one selected; 1 the top
 	m.ticket.off, m.ticket.sel = 0, -1
-	secs, _ := m.sections()
+	secs, _, _ := m.sectionsOf()
 	key(tea.KeyTab)
 	_, _, total := m.sectionsOf()
 	if m.ticket.sec != 1 || m.ticket.off != min(secs[1], total-(m.h-1)) || m.related()[m.ticket.sel].id != "r" {
@@ -2130,8 +2130,8 @@ func TestTicketSectionsFollowTheScroll(t *testing.T) {
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "ep ▸1/6 Big epic") {
 		t.Fatalf("the parent's progress is not shown:\n%s", v)
 	}
-	secs, _ := m.sections()
-	all, _ := m.detailLines(m.d.a.ByID["d"])
+	secs, _, _ := m.sectionsOf()
+	all := ticketDoc(m.d, "d", m.w).out
 	var heads []string
 	for _, l := range secs[1:] {
 		heads = append(heads, strings.Fields(ansi.Strip(all[l]))[1])
@@ -2551,7 +2551,7 @@ func TestReviewRoundTwo(t *testing.T) {
 	if m.ticket.id != "ep" || m.ticket.secOff != -1 {
 		t.Fatalf("back: %q, the child's section place %d kept", m.ticket.id, m.ticket.secOff)
 	}
-	secs, _ := m.sections()
+	secs, _, _ := m.sectionsOf()
 	top := 0
 	for i, l := range secs {
 		if l <= m.ticket.off {
@@ -2969,9 +2969,9 @@ func TestReviewRoundSeven(t *testing.T) {
 	// tab to Acceptance; a reload adds a dependency above it, so the page now starts in Relations
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 8})
 	m.show("d")
-	secs, _ := m.sections()
+	secs, _, _ := m.sectionsOf()
 	acc := 0
-	all, _ := m.detailLines(m.d.a.ByID["d"])
+	all := ticketDoc(m.d, "d", m.w).out
 	for i, l := range secs {
 		if strings.Contains(ansi.Strip(all[l]), "Acceptance") {
 			acc = i
@@ -3369,7 +3369,7 @@ func TestReviewRoundSixteen(t *testing.T) {
 
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 12})
 	m.show("d")
-	secs, _ := m.sections()
+	secs, _, _ := m.sectionsOf()
 	m.sectionJump(len(secs) - 1) // the last, clamped at the bottom: the top is an earlier section
 	m.View()
 	if m.ticket.off >= secs[len(secs)-1] {

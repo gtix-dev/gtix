@@ -1,0 +1,504 @@
+### start 100x20
+focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                                                         12:33
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██░░░░░░░░░░░░░ 16%
+[In progress 1] [In review 1] [Ready · next 1] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                                                   │
+│P2 ● c Third step 3h                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│In review (1)                                                                                     │
+│P0 ◎ r Awaiting review 3h                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                                                │
+│▶ P1 ○ a First step long title long title long title long title long title long title long title …│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─(4)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│Epics (1)                                                                                         │
+│▸ ██░░░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+### key 3 (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="" off=0 sel=-1 at="" line=0 sec=0 head=false secOff=0 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store                                                                         12:33
+○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██░░░░░░░░░░░░░ 16%
+[In progress 1] [In review 1] [Ready · next 1] [Epics 1] [Blocked 2] [Critical 3] [More ▾]
+╭─(1)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│In progress (1)                                                                                   │
+│P2 ● c Third step 3h                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─(2)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│In review (1)                                                                                     │
+│P0 ◎ r Awaiting review 3h                                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─(3)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│Ready (1) · ▶ next                                                                                │
+│▶ P1 ○ a First step long title long title long title long title long title long title long title …│
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭─(4)──────────────────────────────────────────────────────────────────────────────────────────────╮
+│Epics (1)                                                                                         │
+│▸ ██░░░░░░░░░░  20% 1/5 ●1 ◎1 ep Big epic                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q] tap: open · swipe: scroll
+### key enter (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=-1 at="" line=-1 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title
+long title long title long title long title long title long title long title long title long title
+long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
+### key j (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=0 at="ep" line=0 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic                                                                                       
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title
+long title long title long title long title long title long title long title long title long title
+long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
+### key j (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=1 at="ep" line=8 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title
+long title long title long title long title long title long title long title long title long title
+long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic                                                                         
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-10/10 · ↑↓: related · tab: section · enter: open
+### resize 60x20 (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=1 at="ep" line=9 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long
+title long title long title long title long title long title
+long title long title long title long title long title long
+title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────
+parent   ○ ep ▸1/5 Big epic                                 
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-11/11 · ↑↓: relate…
+### key j (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=2 at="b" line=10 sec=0 head=false secOff=-1 secLine=0 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long
+title long title long title long title long title long title
+long title long title long title long title long title long
+title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step                                    
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-11/11 · ↑↓: relate…
+### key tab (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=1 at="ep" line=9 sec=1 head=true secOff=0 secLine=8 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long
+title long title long title long title long title long title
+long title long title long title long title long title long
+title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────
+parent   ○ ep ▸1/5 Big epic                                 
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-11/11 · ↑↓: relate…
+### resize 140x40 (cmd=false settled=false)
+focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=1 at="ep" line=7 sec=1 head=false secOff=0 secLine=8 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title long title long title long title long
+title long title long title long title long title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic                                                                                                                 
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
+### key j (cmd=false settled=false)
+focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=2 at="b" line=8 sec=1 head=false secOff=0 secLine=8 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title long title long title long title long
+title long title long title long title long title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step                                                                                                                    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
+### key tab (cmd=false settled=false)
+focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=1 at="ep" line=7 sec=1 head=true secOff=0 secLine=6 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title long title long title long title long
+title long title long title long title long title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic                                                                                                                 
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
+### key k (cmd=false settled=false)
+focus="ready" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=0 at="ep" line=0 sec=1 head=false secOff=0 secLine=6 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic                                                                                                                               
+ a    OPEN   P1 · task
+First step long title long title long title long title long title long title long title long title long title long title long title long
+title long title long title long title long title long title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap opens ───────────────────────────────────────────────────────────────────────────────────────────────
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+[◀ back] [▲] [▼] [C close] [y copy id] 1-9/9 · ↑↓: related · tab: section · enter: open
+### resize 40x14 (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=0 at="ep" line=0 sec=1 head=false secOff=0 secLine=6 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic                           
+ a    OPEN   P1 · task
+First step long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step
+[◀ back] [▲] [▼] [C close] [y copy id] …
+### key tab (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=1 at="ep" line=11 sec=1 head=true secOff=0 secLine=10 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+parent   ○ ep ▸1/5 Big epic             
+blocks   ○ b Second step
+[◀ back] [▲] [▼] [C close] [y copy id] …
+### key j (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=1 review=1
+detail="a" off=0 sel=2 at="b" line=12 sec=1 head=false secOff=0 secLine=10 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+↑ ep Big epic
+ a    OPEN   P1 · task
+First step long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title
+long title long title long title long
+title long title long title long title 
+created 2026-03-14 · updated 3h ago
+
+── Relations · ↑↓ select, enter or tap …
+parent   ○ ep ▸1/5 Big epic
+blocks   ○ b Second step                
+[◀ back] [▲] [▼] [C close] [y copy id] …
+### key esc (cmd=false settled=false)
+focus="ready" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
+sel: 
+off: 
+span: active=1 epics=1 ready=7 review=1
+detail="" off=0 sel=-1 at="b" line=12 sec=0 head=false secOff=-1 secLine=10 back=false stack=[]
+insSel=-1 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
+note="" acting="" err=<nil> acts=[]
+gtix plain store store             12:33
+○ 3 ● 1 ◎ 1 ✓ 1 ▶ 1 ⟵ 2 █░░░░░░░░░░ 16%
+[Now 1] [Review 1] [Next 1] [More ▾]
+╭─(3)──────────────────────────────────╮
+│Ready (1) · ▶ next                    │
+│▶ P1 ○ a First step long title long t…│
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+╰──────────────────────────────────────╯
+[/ find] [s sync] [i stats] [? help] [q]
