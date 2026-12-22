@@ -28,6 +28,10 @@ esc ⌫ q twice on the board   quit: on every other screen they go back, step by
                              ticket, Insights, Settings, More panel, More menu, search); on the
                              board the first says "again to quit" (and warns about uncommitted
                              changes), any other key cancels it. ctrl+c quits at once
+U, then U again              a newer gtix (the ⬆ button first in the footer): the first U asks,
+                             the second runs gtix upgrade in the background (any other key:
+                             not now; q waits for it); restart the monitor to use it. A gtix that upgrade cannot
+                             replace (Homebrew, a development build) says what to run instead
 + - *                        a row whose ticket has children (▸): show them under it (▾), hide
                              them (on a child without open children: its parent's), every level
                              of the panel; tap ▸/▾ too. While searching, only matching children

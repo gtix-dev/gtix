@@ -103,7 +103,7 @@ release key (`ssh-keygen -Y sign`, namespace `gtix-release`), checks the signatu
 
 The key never leaves that machine, and what it signs was built here from the maintainer's own
 tag: a compromised GitHub account or release workflow can publish a release, but not one that
-gets signed, so not one that `gtix update` installs (it checks this signature against the
+gets signed, so not one that `gtix upgrade` installs (it checks this signature against the
 public key built into gtix). What the key cannot catch is a malicious commit under the tag
 itself. Anyone can check a release by hand:
 

@@ -18,6 +18,7 @@ and the agent integration have pages of their own (see the [README](../README.md
 | Upkeep    | `check`: what wants fixing, with the commands that fix it; exit 1 when it found something |
 | Scopes    | `scope` (show and list), `scope <name>` (bind the branch), `scope -` (bind it to the unscoped tickets), `scope --clear`, `update <id> --set-scope <name>`; `--scope <name>` and `-A/--all` on every command |
 | Monitor   | `mon` (TUI), `mon --once --width 120` (plain snapshot), `mon --sync 1m` (also pull and push) |
+| gtix      | `upgrade`: the latest release, the way gtix was installed (below) |
 
 More: [Scopes](scopes.md), [Monitor](monitor.md), [Sync and status](sync.md),
 [Importing and exporting](import-export.md), [Agents](agents.md).
@@ -79,6 +80,29 @@ Lifecycle: `open → in_progress → in_review → closed`, with `reject` back t
 `stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`. The implementer
 cannot approve their own work unless they say `--self-review` and give a reason.
 
+## Upgrading
+
+`gtix upgrade` asks the Go module proxy for the latest release and installs it the way this
+gtix was installed. It never installs an older release than the one running.
+
+- A binary from a GitHub release (built with trimmed paths from the release's tag) is
+  replaced. The new release's `checksums.txt` must carry the maintainer's SSH signature
+  (checked against the public key built into gtix), the archive for this system must match its
+  line there, and only the file `gtix` is taken from it. It is written next to the old binary
+  and renamed over it, so the old one stays whole until the new one is complete. A release
+  that is not signed yet is not installed: try again later.
+- A gtix built with `go install` is built again: `go install gtix.dev/gtix@<version>` into the
+  same folder (the Go checksum database vouches for the source).
+- Homebrew and other builds are told what to run.
+
+gtix running elsewhere, such as an open monitor, keeps its version until restarted. The daily
+check that tells of a new release ([README](../README.md#staying-up-to-date)) runs in the
+background after a command run in a terminal, at most once a day; it is off for `--json`,
+without a terminal, with `CI` set, for development builds, and with
+`git config gtix.updateCheck false` or `GTIX_NO_UPDATE_CHECK=1`. Its cache is
+`~/.cache/gtix/update.json` (macOS: `~/Library/Caches/gtix`). A change to `gtix.updateCheck`
+takes effect at the next day's check.
+
 ## Environment
 
 `GTIX_ACTOR` (who acts; default `git config user.name`), `GTIX_DIR`,
@@ -86,7 +110,8 @@ cannot approve their own work unless they say `--self-review` and give a reason.
 `GTIX_DEFER_COMMIT=1` (write changes without committing them; the next commit or sync takes
 them all in one commit, as the monitor does),
 `GTIX_PREFIX` (id prefix; default: the prefix and length of the store's ids, else `gt-` + 10 hex), `GTIX_SCOPE` (scope; overrides the branch binding),
-`GTIX_INVERT_SCROLL=1` (the monitor's `--invert-scroll`). The monitor's settings are in git config
+`GTIX_INVERT_SCROLL=1` (the monitor's `--invert-scroll`), `GTIX_NO_UPDATE_CHECK=1` (no daily
+update check; also git config `gtix.updateCheck false`). The monitor's settings are in git config
 `gtix.monitor.*` ([monitor.md](monitor.md#settings)).
 
 Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents

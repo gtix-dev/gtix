@@ -46,6 +46,16 @@ gtix mon                          # the live dashboard
 Ids can be abbreviated to any unique prefix or suffix. `gtix sync` shares the tickets with
 your team; `gtix --help` lists everything.
 
+### Staying up to date
+
+Once a day, in the background, a release build of gtix asks the Go module proxy for the latest
+release, and says so after a command (and in the monitor's footer) when there is a newer one.
+`gtix upgrade` installs it the way gtix was installed: `go install` again, or, for a binary
+from a [release](https://github.com/gtix-dev/gtix/releases), the new release's binary, used
+only when the maintainer's signature over its checksums verifies against the key built into
+gtix. The check never runs for `--json`, without a terminal or in CI; to switch it off:
+`git config --global gtix.updateCheck false` (read once a day), or `GTIX_NO_UPDATE_CHECK=1`.
+
 ## Agents
 
 Agents work with gtix through its CLI, an MCP server (`gtix mcp`) or a skill;
