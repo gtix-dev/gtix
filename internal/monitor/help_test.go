@@ -50,3 +50,19 @@ func TestHelpIsTheCurrentScreens(t *testing.T) {
 		m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	}
 }
+
+// Every help page fits the usual 140x40 screen, to its last line.
+func TestHelpPagesFit(t *testing.T) {
+	for _, page := range []string{helpBoard, helpTicket, helpInsights, helpSettings} {
+		lines := strings.Split(page, "\n")
+		if len(lines) > 40 { // drawn alone, from the top
+			t.Errorf("%d lines: %s", len(lines), lines[0])
+		}
+	}
+	m := loaded(t, fixture(t), Options{}, 140, 40)
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	lines := strings.Split(strings.TrimRight(helpBoard, "\n"), "\n")
+	if last := strings.TrimSpace(lines[len(lines)-1]); !strings.Contains(ansi.Strip(m.View()), last) {
+		t.Fatalf("the board's help is cut before %q", last)
+	}
+}

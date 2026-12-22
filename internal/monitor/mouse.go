@@ -70,6 +70,8 @@ func (m *model) mouse(e tea.MouseMsg) tea.Cmd {
 		}
 	}
 	switch {
+	case m.mode() == modeSettings:
+		return m.settingsMouse(e, wheel)
 	case m.mode() == modeInsights:
 		m.insightsMouse(e, wheel)
 	case m.mode() == modeTicket:

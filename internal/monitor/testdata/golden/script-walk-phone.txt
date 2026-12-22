@@ -84,7 +84,7 @@ Critical  3
   longest dependency chain, and what …
 Activity
   newest log entries from every clone
-… +2 more · swipe or j/k
+… +3 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] ta…
 ### key tab (cmd=false settled=false)
 focus="epics" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""

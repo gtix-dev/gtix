@@ -23,15 +23,16 @@ enter                        open                 esc ⌫ q         one step bac
                              (a Found panel lists every match, any status or scope, and every
                              panel is filtered; words all match: text, @person, #label, type:bug, p1)
 esc ⌫ q twice on the board   quit: on every other screen they go back, step by step (help,
-                             ticket, Insights, More panel, More menu, search); on the board the
-                             first says "again to quit" (and warns about uncommitted changes),
-                             any other key cancels it. ctrl+c quits at once
+                             ticket, Insights, Settings, More panel, More menu, search); on the
+                             board the first says "again to quit" (and warns about uncommitted
+                             changes), any other key cancels it. ctrl+c quits at once
 + - *                        a row whose ticket has children (▸): show them under it (▾), hide
                              them (on a child without open children: its parent's), every level
                              of the panel; tap ▸/▾ too. While searching, only matching children
                              are shown (those in other scopes tagged)
 i                            Insights page (charts and forecast), moved around with the same keys:
                              its boxes are the panels, their items the rows; esc ⌫ q or i back
+,                            Settings (also More ▾ → Settings), see below
 a / x / R                    approve / reject (asks why) / submit for review the selected ticket
 C / O / e                    close (asks why) / reopen / edit it;  M  copy it as markdown
 y / Y                        copy its id / add its id to a list and copy the list, space-separated
@@ -118,7 +119,27 @@ each box on Insights, shows the digit that jumps to it, as in `╭─(1)──�
 | Activity      | the newest log entries across all tickets and clones |
 
 The header shows the scope: `◇ feature1 · 42 of 635` (`◇ all scopes` while the Scopes panel's All tickets is the view), or a hint when the branch
-is not bound.
+is not bound. A scope whose tickets are all closed leaves the Scopes panel a day after its
+last activity (the Settings below change how long, or never); the panel's title says how many
+it hides, `/` there still finds them, and the scope in view or the branch's always stays.
+
+## Settings
+
+`,` (or **More ▾ → Settings**) lists the monitor's settings with their choices, the current one
+marked: `j` / `k` select one, `enter` or `→` takes its next value, `←` the previous, a tap that
+value; `esc` goes back. A change applies at once and is saved for every repository in the global
+git config, as `gtix.monitor.<key>`; a repository's own git config comes before it (the
+screen says so when it does), and a flag given to `gtix mon` before both.
+
+| Setting (key)                            | Choices                    | Default |
+|------------------------------------------|----------------------------|---------|
+| Hide finished scopes after (`hideFinishedScopes`) | never, 1h, 1d, 7d, 30d | 1d |
+| Stale after (`stale`, `--stale`)          | 1d, 3d, 7d, 14d            | 3d |
+| Sync every (`sync`, `--sync`)             | off, 1m, 5m, 15m           | off |
+| Layout at start (`layout`)               | auto, tabs, dashboard      | auto |
+| Invert scroll (`invertScroll`, `--invert-scroll`) | off, on           | off |
+
+`git config --global gtix.monitor.stale 2d` sets one by hand: durations take `d`, `h` and `m`.
 
 ## Insights
 

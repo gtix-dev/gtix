@@ -1,0 +1,358 @@
+package monitor
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+)
+
+// DefaultHideFinishedScopes is how long a finished scope stays in the Scopes panel after its
+// last activity, unless a setting says otherwise.
+const DefaultHideFinishedScopes = 24 * time.Hour
+
+// setting is one option of the Settings screen: it applies at once, and Options.Save keeps
+// it for the next start (git config gtix.monitor.<key>).
+type setting struct {
+	key, label, hint string
+	values           []string // the choices, in order: enter or → takes the next one
+	get              func(o *Options) string
+	set              func(o *Options, v string) error // also a value read from git config
+}
+
+var settings = []setting{
+	{key: "hideFinishedScopes", label: "Hide finished scopes after",
+		hint:   "a scope whose tickets are all closed leaves the Scopes panel this long after its last activity; / there still finds it",
+		values: []string{"never", "1h", "1d", "7d", "30d"},
+		get:    func(o *Options) string { return formatSpan(o.HideFinishedScopes, "never") },
+		set:    func(o *Options, v string) error { return setSpan(&o.HideFinishedScopes, v, true) }},
+	{key: "stale", label: "Stale after",
+		hint:   "in-progress tickets without activity for longer are warned (--stale)",
+		values: []string{"1d", "3d", "7d", "14d"},
+		get:    func(o *Options) string { return formatSpan(o.Stale, "never") },
+		set:    func(o *Options, v string) error { return setSpan(&o.Stale, v, false) }},
+	{key: "sync", label: "Sync every",
+		hint:   "also sync with origin this often; s syncs at once (--sync)",
+		values: []string{"off", "1m", "5m", "15m"},
+		get:    func(o *Options) string { return formatSpan(o.SyncEvery, "off") },
+		set:    func(o *Options, v string) error { return setSpan(&o.SyncEvery, v, true) }},
+	{key: "layout", label: "Layout at start",
+		hint:   "auto: tabs on a small screen, the dashboard on a big one; v switches",
+		values: []string{"auto", "tabs", "dashboard"},
+		get: func(o *Options) string {
+			if o.Layout == "" {
+				return "auto"
+			}
+			return o.Layout
+		},
+		set: func(o *Options, v string) error {
+			if !slices.Contains([]string{"auto", "tabs", "dashboard"}, v) {
+				return fmt.Errorf("layout %q: auto, tabs or dashboard", v)
+			}
+			o.Layout = v
+			return nil
+		}},
+	{key: "invertScroll", label: "Invert scroll",
+		hint:   "flip the wheel and swipe direction (--invert-scroll)",
+		values: []string{"off", "on"},
+		get: func(o *Options) string {
+			if o.InvertScroll {
+				return "on"
+			}
+			return "off"
+		},
+		set: func(o *Options, v string) error {
+			switch strings.ToLower(v) {
+			case "on", "true", "yes", "1":
+				o.InvertScroll = true
+			case "off", "false", "no", "0":
+				o.InvertScroll = false
+			default:
+				return fmt.Errorf("invertScroll %q: on or off", v)
+			}
+			return nil
+		}},
+}
+
+// ApplySettings sets o from saved settings: get returns the value of a key (without
+// gtix.monitor.) if one is set; keys keep reports the ones that keep o's value (a flag was
+// given). A bad value is skipped and named in the error, the others still apply.
+func ApplySettings(o *Options, get func(key string) (string, bool), keep func(key string) bool) error {
+	var bad []string
+	for _, s := range settings {
+		v, ok := get(s.key)
+		if !ok || keep(s.key) {
+			continue
+		}
+		if err := s.set(o, strings.TrimSpace(v)); err != nil {
+			bad = append(bad, "gtix.monitor."+s.key+": "+err.Error())
+		}
+	}
+	if len(bad) > 0 {
+		return fmt.Errorf("%s", strings.Join(bad, "; "))
+	}
+	return nil
+}
+
+// SettingKeys are the names of the settings, as git config keys under gtix.monitor.
+func SettingKeys() []string {
+	keys := make([]string, len(settings))
+	for i, s := range settings {
+		keys[i] = s.key
+	}
+	return keys
+}
+
+// setSpan parses a duration with days (1d), or never/off/0 where zero is allowed.
+func setSpan(to *time.Duration, v string, zero bool) error {
+	switch strings.ToLower(v) {
+	case "never", "off", "0":
+		if !zero {
+			return fmt.Errorf("%q: a duration is needed (e.g. 3d)", v)
+		}
+		*to = 0
+		return nil
+	}
+	if n, ok := strings.CutSuffix(v, "d"); ok {
+		if i, err := strconv.Atoi(n); err == nil && i > 0 {
+			*to = time.Duration(i) * 24 * time.Hour
+			return nil
+		}
+	}
+	d, err := time.ParseDuration(v)
+	if err != nil || d <= 0 {
+		return fmt.Errorf("%q is no duration (e.g. 1d, 12h, 5m)", v)
+	}
+	*to = d
+	return nil
+}
+
+// formatSpan writes a duration as setSpan reads it, in its largest whole unit.
+func formatSpan(d time.Duration, zero string) string {
+	switch {
+	case d <= 0:
+		return zero
+	case d%(24*time.Hour) == 0:
+		return fmt.Sprintf("%dd", d/(24*time.Hour))
+	case d%time.Hour == 0:
+		return fmt.Sprintf("%dh", d/time.Hour)
+	case d%time.Minute == 0:
+		return fmt.Sprintf("%dm", d/time.Minute)
+	}
+	return d.String()
+}
+
+// settingsState is the Settings screen (",", or More ▾ → Settings).
+type settingsState struct {
+	on     bool
+	sel    int
+	off    int           // the first line of the list shown, when it is longer than the screen
+	firsts []int         // the line each setting starts on
+	zones  []settingZone // where the choices were drawn, for taps
+}
+
+// settingZone is a choice of a setting on screen; value "" is the label: the next value.
+type settingZone struct {
+	x0, x1, y, i int
+	value        string
+}
+
+// choices are the setting's values, with the current one in its place among them by
+// duration when it is none of them (a flag's, or git config's).
+func (s setting) choices(o *Options) []string {
+	cur := s.get(o)
+	if slices.Contains(s.values, cur) {
+		return s.values
+	}
+	var at time.Duration
+	if setSpan(&at, cur, true) != nil {
+		return append([]string{cur}, s.values...)
+	}
+	i := 0
+	for i < len(s.values) {
+		var d time.Duration
+		if setSpan(&d, s.values[i], true) == nil && d > at {
+			break
+		}
+		i++
+	}
+	return slices.Insert(slices.Clone(s.values), i, cur)
+}
+
+// layoutOf is the board's layout for a Layout setting.
+func layoutOf(l string) int {
+	switch l {
+	case "tabs":
+		return 1
+	case "dashboard":
+		return 2
+	}
+	return 0
+}
+
+// openSettings shows the Settings screen.
+func (m *model) openSettings() {
+	m.set.on = true
+	m.ins.on, m.board.filtering, m.board.scopeTyping = false, false, false
+	m.act.ask = nil // a question left unanswered (a tap on More): dropped, as esc would
+}
+
+// settingsKey handles a key on the Settings screen.
+func (m *model) settingsKey(key string) tea.Cmd {
+	switch key {
+	case "j", "down", "tab":
+		m.set.sel = min(len(settings)-1, m.set.sel+1)
+	case "k", "up", "shift+tab":
+		m.set.sel = max(0, m.set.sel-1)
+	case "enter", " ", "l", "right":
+		return m.choose(m.set.sel, 1, "")
+	case "h", "left":
+		return m.choose(m.set.sel, -1, "")
+	case "?":
+		m.chrome.help = true
+	case ",":
+		m.set.on = false
+	default:
+		if isBack(key) {
+			m.set.on = false
+		}
+	}
+	return nil
+}
+
+// settingsMouse: a tap on a choice takes it, on a label the next value.
+func (m *model) settingsMouse(e tea.MouseMsg, wheel int) tea.Cmd {
+	if wheel != 0 {
+		m.set.sel = min(len(settings)-1, max(0, m.set.sel+wheel))
+		return nil
+	}
+	for _, z := range m.set.zones {
+		if e.Y == z.y && e.X >= z.x0 && e.X < z.x1 {
+			m.set.sel = z.i
+			return m.choose(z.i, 1, z.value)
+		}
+	}
+	return nil
+}
+
+// choose sets setting i to value, or to the value step choices from the current one; it
+// applies it now and saves it.
+func (m *model) choose(i, step int, value string) tea.Cmd {
+	s := settings[i]
+	if value == s.get(&m.o) {
+		return nil // the value it has: a tap on it changes nothing
+	}
+	if value == "" {
+		values := s.choices(&m.o) // with a value of a flag in its place
+		j := slices.Index(values, s.get(&m.o))
+		value = values[(j+step+len(values))%len(values)]
+	}
+	if err := s.set(&m.o, value); err != nil {
+		m.flash(sBad.Render(err.Error()))
+		return nil
+	}
+	cmd := m.applied(s.key)
+	switch {
+	case m.o.Save == nil:
+		m.flash(sOK.Render(s.label + ": " + value + " (this session)"))
+	default:
+		if err := m.o.Save(s.key, value); err != nil {
+			m.flash(sWarn.Render(s.label + ": " + value + ", " + firstLine(err.Error())))
+		} else {
+			m.flash(sOK.Render(s.label + ": " + value + " · saved (git config --global gtix.monitor." + s.key + ")"))
+		}
+	}
+	return cmd
+}
+
+// applied makes a setting just changed take effect.
+func (m *model) applied(key string) tea.Cmd {
+	switch key {
+	case "hideFinishedScopes", "stale":
+		m.reload()
+	case "layout":
+		m.board.layout = layoutOf(m.o.Layout)
+	case "sync": // a new timer; the one running is stale now
+		m.sync.gen++
+		if m.o.SyncEvery > 0 && !m.sync.running {
+			gen := m.sync.gen
+			return tea.Tick(m.o.SyncEvery, func(time.Time) tea.Msg { return syncTickMsg(gen) })
+		}
+	}
+	return nil
+}
+
+// settingsView is the Settings screen: each setting with its choices, the current one marked.
+func (m *model) settingsView() string {
+	head := m.d.header(m.w, m.sync.shown)
+	lines := []string{trunc(sTitle.Render("Settings")+sDim.Render(" · j k - move · enter → - next value · ← - previous · tap - choose · esc - back"), m.w)}
+	y := lipgloss.Height(head) // the line the next one goes on
+	m.set.zones, m.set.firsts = nil, make([]int, len(settings))
+	labelW := 0
+	for _, s := range settings {
+		labelW = max(labelW, lipgloss.Width(s.label))
+	}
+	for i, s := range settings {
+		mark := "  "
+		if i == m.set.sel {
+			mark = sTitle.Render("▶ ")
+		}
+		cur, values := s.get(&m.o), s.choices(&m.o)
+		width := 0
+		for _, v := range values {
+			width += lipgloss.Width(v) + 3
+		}
+		lines = append(lines, "")
+		y += 2
+		m.set.firsts[i] = len(lines)
+		label := fmt.Sprintf("%-*s", labelW, s.label)
+		line, x := mark+sBold.Render(label)+"  ", 2+labelW+2
+		m.set.zones = append(m.set.zones, settingZone{x0: 0, x1: x, y: y, i: i})
+		if x+width > m.w { // narrow: the choices on a line of their own
+			lines = append(lines, trunc(line, m.w))
+			y++
+			line, x = "    ", 4
+		}
+		for _, v := range values {
+			st := sDim
+			if v == cur {
+				st = sCursor.Bold(true)
+			}
+			w := lipgloss.Width(v) + 2
+			m.set.zones = append(m.set.zones, settingZone{x0: x, x1: x + w, y: y, i: i, value: v})
+			line += st.Render(" "+v+" ") + " "
+			x += w + 1
+		}
+		lines = append(lines, trunc(line, m.w), trunc("    "+sDim.Render(s.hint), m.w))
+		y++
+	}
+	view := max(0, m.h-lipgloss.Height(head)-1)
+	// the selected setting in view: from its blank line to its hint, the page scrolled to it
+	top, bottom := m.set.firsts[m.set.sel]-1, len(lines)
+	if m.set.sel+1 < len(settings) {
+		bottom = m.set.firsts[m.set.sel+1] - 1
+	}
+	off := max(0, min(m.set.off, len(lines)-view))
+	off = max(min(off, top), bottom-view)
+	m.set.off = min(max(0, off), len(lines))
+	lines = lines[m.set.off:min(len(lines), m.set.off+view)]
+	for len(lines) < view {
+		lines = append(lines, "")
+	}
+	hy := lipgloss.Height(head)
+	m.set.zones = slices.DeleteFunc(m.set.zones, func(z settingZone) bool { return z.y < hy+m.set.off || z.y >= hy+m.set.off+view })
+	for i := range m.set.zones {
+		m.set.zones[i].y -= m.set.off
+	}
+	body := strings.Join(lines, "\n")
+	where := "changes apply now and are saved for every repository (git config --global gtix.monitor.*); flags win"
+	if m.o.Save == nil {
+		where = "changes apply to this session"
+	}
+	foot := m.buttonBar(lipgloss.Height(head)+view, []footButton{keyButton("◀ back", tea.KeyMsg{Type: tea.KeyEsc}), keyButton("? help", runeKey('?'))}, m.tail(where))
+	return head + "\n" + body + "\n" + foot
+}

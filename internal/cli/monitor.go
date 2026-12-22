@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -14,6 +15,56 @@ import (
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
+
+// monitorSettings applies the saved settings (git config gtix.monitor.*: a repository's own
+// before the global ones) to o where no flag was given, and has the Settings screen save a
+// change to the global git config.
+func monitorSettings(c *cobra.Command, o *monitor.Options) {
+	o.HideFinishedScopes = monitor.DefaultHideFinishedScopes
+	var unread error // git config that cannot be read: named, not taken for "not set"
+	get := func(key string) (string, bool) {
+		var stderr strings.Builder
+		cmd := exec.Command("git", "config", "--get", "gtix.monitor."+key)
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		var exit *exec.ExitError
+		if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) && unread == nil { // 1: not set
+			why := strings.TrimSpace(stderr.String())
+			if why == "" {
+				why = err.Error()
+			}
+			unread = errors.New(why)
+		}
+		return strings.TrimSpace(string(out)), err == nil
+	}
+	flags := map[string]string{"stale": "stale", "sync": "sync", "invertScroll": "invert-scroll"}
+	keep := func(key string) bool {
+		if key == "invertScroll" && os.Getenv("GTIX_INVERT_SCROLL") != "" {
+			return true
+		}
+		f, ok := flags[key]
+		return ok && c.Flags().Changed(f)
+	}
+	if err := monitor.ApplySettings(o, get, keep); err != nil {
+		fmt.Fprintln(os.Stderr, "gtix mon: skipped "+err.Error())
+	}
+	if unread != nil {
+		fmt.Fprintln(os.Stderr, "gtix mon: settings not read (git config gtix.monitor.*): "+unread.Error())
+	}
+	o.Save = func(key, value string) error {
+		if out, err := exec.Command("git", "config", "--global", "gtix.monitor."+key, value).CombinedOutput(); err != nil {
+			why := strings.TrimSpace(string(out))
+			if why == "" {
+				why = err.Error()
+			}
+			return fmt.Errorf("not saved: %s", why)
+		}
+		if v, ok := get(key); ok && v != value {
+			return fmt.Errorf("saved, but this repository's git config sets gtix.monitor.%s = %s, which comes first", key, v)
+		}
+		return nil
+	}
+}
 
 func monCmd() *cobra.Command {
 	var o monitor.Options
@@ -31,6 +82,7 @@ func monCmd() *cobra.Command {
 				return err
 			}
 			o.Version = Version
+			monitorSettings(c, &o)
 			store.Detached() // sync from the monitor must not ask on the terminal it draws on
 			o.Act = func(args ...string) (monitor.ActResult, error) {
 				cmd := monitor.SelfCommand(args...)

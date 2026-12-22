@@ -106,6 +106,8 @@ type data struct {
 	ins         *ticket.Insights            // computed on first use
 	recent      []ticket.Entry              // the newest log entries, sorted on first use: every redraw needs them
 	kids        map[string][]*ticket.Ticket // children by parent, open first: built on first use
+	// hideFinished is Options.HideFinishedScopes: finished scopes idle longer leave the Scopes panel
+	hideFinished time.Duration
 }
 
 func statusMark(st ticket.Status) string {
@@ -481,11 +483,25 @@ func (d *data) scopes(find string) (panel, bool) {
 	if len(stats) == 0 || (len(stats) == 1 && stats[0].Name == "" && d.branchScope == "" && v.Scope == "") {
 		return panel{}, false
 	}
+	hidden := 0
+	if find == "" && d.hideFinished > 0 { // finished a while ago: out of the way (/ finds them)
+		stats = slices.DeleteFunc(stats, func(s ticket.ScopeStat) bool {
+			keep := s.Name == "" || s.Name == cur || s.Name == d.branchScope || s.Total == 0 || s.Counts[ticket.Closed] < s.Total || s.Last.IsZero() || d.now.Sub(s.Last) < d.hideFinished
+			if !keep {
+				hidden++
+			}
+			return !keep
+		})
+	}
 	on := "this branch"
 	if d.branch != "" {
 		on = "⎇" + d.branch
 	}
-	p := panel{key: pScopes, short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%d) · enter - view · b - set default for %s · / - find", len(stats), on)}
+	count := fmt.Sprint(len(stats))
+	if hidden > 0 { // first: a narrow screen cuts the end of the title
+		count += fmt.Sprintf(", %d finished hidden", hidden)
+	}
+	p := panel{key: pScopes, short: "Scopes", n: len(stats), title: fmt.Sprintf("Scopes (%s) · enter - view · b - set default for %s · / - find", count, on)}
 	if f := strings.ToLower(find); f != "" { // only the matching scopes, nothing above them
 		var hit []ticket.ScopeStat
 		for _, s := range stats {

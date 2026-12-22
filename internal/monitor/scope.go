@@ -98,15 +98,29 @@ func (m *model) pickScope(name *string) {
 	m.cursorOnScope(m.d.viewKey())
 }
 
-// cursorOnScope keeps the scopes panel's cursor on a scope when rows come and go above it.
-func (m *model) cursorOnScope(key string) {
-	if sc, ok := m.d.scopes(m.prefs.scopeFind); ok {
+// cursorOnScope keeps the scopes panel's cursor on a scope when rows come and go above it;
+// it reports whether the scope has a row.
+func (m *model) cursorOnScope(key string) bool {
+	if sc, ok := m.d.scopes(m.prefs.scopeFind); ok && key != "" {
 		for i, r := range sc.rows {
-			if r.scope == key && key != "" {
+			if r.scope == key {
 				m.list(pScopes).sel = i
+				return true
 			}
 		}
 	}
+	return false
+}
+
+// scopeOn is the scope key of the row under the Scopes panel's cursor, "" when there is none.
+func (m *model) scopeOn() string {
+	if m.d == nil {
+		return ""
+	}
+	if sc, ok := m.d.scopes(m.prefs.scopeFind); ok && m.list(pScopes).sel < len(sc.rows) {
+		return sc.rows[m.list(pScopes).sel].scope
+	}
+	return ""
 }
 
 // bindScope binds the current code branch to a scope ("" for none), like a checkout.
@@ -141,14 +155,11 @@ func (m *model) findScope(text string) {
 	if text == m.prefs.scopeFind {
 		return // nothing changes: the cursor stays
 	}
-	on := ""
-	if sc, ok := m.d.scopes(m.prefs.scopeFind); ok && m.list(pScopes).sel < len(sc.rows) {
-		on = sc.rows[m.list(pScopes).sel].scope
-	}
+	on := m.scopeOn()
 	m.prefs.scopeFind = text
 	m.list(pScopes).sel, m.list(pScopes).off = 0, 0
-	if text == "" {
-		m.cursorOnScope(on)
+	if text == "" && !m.cursorOnScope(on) { // a finished scope found, hidden again: the view
+		m.cursorOnScope(m.d.viewKey())
 	}
 }
 

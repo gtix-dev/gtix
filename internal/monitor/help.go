@@ -12,8 +12,7 @@ Views
   3  Ready · next   8  Warnings
   4  Epics          9  Activity
   5  Blocked        i  Insights
-  m  More: the panels without a tab
-     (Closed, ...), Insights
+  m  More (Closed…) ,  Settings
 
 Move
   tab ⇧tab ← → [ ]  panel
@@ -86,6 +85,24 @@ This ticket
   y  copy id (and start a list)
   Y  add id to the list, copy it;
      again: take the id out`
+
+	helpSettings = `gtix monitor · Settings
+
+Each change applies at once and is saved for every
+repository (git config --global gtix.monitor.<key>);
+a repository's own git config and the command's flags
+come before it.
+
+  j k ↑ ↓ tab       setting
+  enter → l space   its next value
+  ← h               its previous value
+  tap               that value
+  esc ⌫ q ,         back
+
+Hide finished scopes after: a scope whose tickets are all
+closed leaves the Scopes panel this long after its last
+activity (the scope in view and the branch's stay; / in
+Scopes still finds it).`
 )
 
 // helpPage is the help of the screen under it.
@@ -96,6 +113,8 @@ func (m *model) helpPage() string {
 		page = helpTicket
 	case modeInsights:
 		page = helpInsights
+	case modeSettings:
+		page = helpSettings
 	}
 	return strings.Replace(page, "gtix monitor", strings.TrimSpace("gtix monitor "+m.o.Version), 1)
 }

@@ -86,7 +86,8 @@ cannot approve their own work unless they say `--self-review` and give a reason.
 `GTIX_DEFER_COMMIT=1` (write changes without committing them; the next commit or sync takes
 them all in one commit, as the monitor does),
 `GTIX_PREFIX` (id prefix; default: the prefix and length of the store's ids, else `gt-` + 10 hex), `GTIX_SCOPE` (scope; overrides the branch binding),
-`GTIX_INVERT_SCROLL=1` (the monitor's `--invert-scroll`).
+`GTIX_INVERT_SCROLL=1` (the monitor's `--invert-scroll`). The monitor's settings are in git config
+`gtix.monitor.*` ([monitor.md](monitor.md#settings)).
 
 Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents
 under one name still cannot both win a `claim`: every start draws its own claim token.)

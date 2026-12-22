@@ -8,12 +8,15 @@ const (
 	modeBoard mode = iota
 	modeTicket
 	modeInsights
+	modeSettings
 )
 
 func (m *model) mode() mode {
 	switch {
 	case m.ticket.id != "":
 		return modeTicket
+	case m.set.on:
+		return modeSettings
 	case m.ins.on:
 		return modeInsights
 	}

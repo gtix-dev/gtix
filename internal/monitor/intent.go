@@ -16,6 +16,7 @@ const (
 	doTicket                       // open the ticket
 	doPanel                        // focus the panel (the More menu)
 	doInsights                     // the Insights screen (the More menu)
+	doSettings                     // the Settings screen (the More menu)
 	doFilter                       // the board, searched (Insights)
 	doPickScope                    // the Scopes panel: show the scope text
 	doAllTickets                   // the Scopes panel: every ticket
@@ -34,6 +35,8 @@ func (m *model) perform(it intent) {
 		m.show(it.id)
 	case doPanel:
 		m.board.focus = it.panel
+	case doSettings:
+		m.openSettings()
 	case doInsights:
 		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
 		m.board.filtering, m.board.scopeTyping = false, false // keys go to Insights

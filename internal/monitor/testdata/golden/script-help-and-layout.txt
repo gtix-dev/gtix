@@ -56,8 +56,7 @@ Views
   3  Ready · next   8  Warnings
   4  Epics          9  Activity
   5  Blocked        i  Insights
-  m  More: the panels without a tab
-     (Closed, ...), Insights
+  m  More (Closed…) ,  Settings
 
 Move
   tab ⇧tab ← → [ ]  panel
@@ -146,8 +145,7 @@ Views
   3  Ready · next   8  Warnings
   4  Epics          9  Activity
   5  Blocked        i  Insights
-  m  More: the panels without a tab
-     (Closed, ...), Insights
+  m  More (Closed…) ,  Settings
 
 Move
   tab ⇧tab ← → [ ]  panel

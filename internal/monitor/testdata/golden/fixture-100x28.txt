@@ -241,8 +241,8 @@ Closed  1
   recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
-
+Settings
+  hide finished scopes, stale, sync, layout, scroll (,)
 
 
 

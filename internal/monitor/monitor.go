@@ -23,6 +23,14 @@ type Options struct {
 	Stale     time.Duration // in_progress without activity for longer is warned
 	// InvertScroll flips the wheel direction, for terminals whose swipe sends the opposite.
 	InvertScroll bool
+	// HideFinishedScopes takes a scope whose tickets are all closed out of the Scopes panel
+	// this long after its last activity (0: never); a search there still finds it.
+	HideFinishedScopes time.Duration
+	// Layout is the board's layout at the start: auto (or ""), tabs or dashboard.
+	Layout string
+	// Save keeps a setting changed on the Settings screen (git config gtix.monitor.<key>);
+	// nil: for the session only.
+	Save func(key, value string) error
 	// Scope returns the scope worked in and how it was chosen, on every reload, so switching
 	// branches switches the scope; nil means no scope. All shows every ticket (the Scopes panel's All tickets).
 	Scope func() Origin
@@ -76,7 +84,7 @@ func load(b backend, o Options, p prefs) (*data, error) {
 		v.Scope, how = *p.pick, Origin{Name: *p.pick, How: howPicked, Text: string(howPicked)}
 	}
 	full := ticket.Analyze(sn.Tickets, last, o.Stale, now)
-	d := &data{at: b.Place(), sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
+	d := &data{hideFinished: o.HideFinishedScopes, at: b.Place(), sn: sn, full: full, a: full.In(v), how: how, branchScope: branchScope, bound: bound, branch: branch,
 		last: last, sync: b.Status(), now: now}
 	return d, nil
 }
@@ -145,7 +153,7 @@ func colWidths(total, n int) []int {
 }
 
 func newModel(s *store.Store, o Options) *model {
-	return &model{b: newBackend(s), o: o, ins: insightState{sel: -1}, ticket: ticketState{sel: -1}, board: boardState{lists: map[panelID]*listState{}}}
+	return &model{b: newBackend(s), o: o, ins: insightState{sel: -1}, ticket: ticketState{sel: -1}, board: boardState{lists: map[panelID]*listState{}, layout: layoutOf(o.Layout)}}
 }
 
 // Run starts the interactive monitor.
@@ -181,9 +189,10 @@ type model struct {
 	board  boardState   // the panels: focus, lists, search, layout
 	ticket ticketState  // the open ticket
 	ins    insightState // the Insights page
-	sync   syncState    // the background sync and what it brought
-	act    actState     // an action asked for or running
-	chrome chromeState  // what is around and over the screens: notes, popup, help, tap areas
+	set    settingsState
+	sync   syncState   // the background sync and what it brought
+	act    actState    // an action asked for or running
+	chrome chromeState // what is around and over the screens: notes, popup, help, tap areas
 }
 
 // boardState is the board of panels.
@@ -288,7 +297,8 @@ func (m *model) screen() (panelList, []int) {
 		}
 		menu.rows = append(menu.rows, row{lead: sBold.Render(p.short), suffix: sDim.Render(count), title: sDim.Render(panelSpecs[p.key].hint), act: focusOn(p.key)})
 	}
-	menu.rows = append(menu.rows, row{lead: sBold.Render("Insights"), title: sDim.Render("burn-down, throughput, forecast, flow, cycle time"), act: intent{kind: doInsights}})
+	menu.rows = append(menu.rows, row{lead: sBold.Render("Insights"), title: sDim.Render("burn-down, throughput, forecast, flow, cycle time"), act: intent{kind: doInsights}},
+		row{lead: sBold.Render("Settings"), title: sDim.Render("hide finished scopes, stale, sync, layout, scroll (,)"), act: intent{kind: doSettings}})
 	ps = append(ps, menu)
 	var order []int // as the tab bar: the panels with a tab, More, then those only in the menu
 	keys := append(slices.Clone(bar.keys), pMore)
@@ -329,6 +339,8 @@ func (m *model) screenView() string {
 		return m.detailView()
 	case modeInsights:
 		return m.insightsView()
+	case modeSettings:
+		return m.settingsView()
 	}
 	if m.tabbed() {
 		return m.tabbedView()

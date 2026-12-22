@@ -241,8 +241,8 @@
   [90mrecently closed tickets, newest first[0m
 [1mInsights[0m
   [90mburn-down, throughput, forecast, flow, cycle time[0m
-
-
+[1mSettings[0m
+  [90mhide finished scopes, stale, sync, layout, scroll (,)[0m
 
 
 

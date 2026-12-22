@@ -227,7 +227,7 @@ Closed  1
   recently closed tickets, newest first
 Insights
   burn-down, throughput, forecast, flow, cycle time
-
+… +1 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] tap: open · s…
 === insights 60x20
 gtix ◇ f1 · 5 of 8 · viewing, branch ◇f1               12:33

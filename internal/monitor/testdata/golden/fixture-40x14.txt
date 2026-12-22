@@ -131,7 +131,7 @@ Critical  3
   longest dependency chain, and what …
 Activity
   newest log entries from every clone
-… +2 more · swipe or j/k
+… +3 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] ta…
 === insights 40x14
 gtix plain store fixture           12:33

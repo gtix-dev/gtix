@@ -67,10 +67,14 @@ func (m *model) reload() {
 	if ns := m.notes.take(); len(ns) > 0 {
 		m.flash(sWarn.Render(strings.Join(ns, " · ")))
 	}
+	on := m.scopeOn() // the Scopes cursor stays on its scope as rows come and go
 	d, err := load(m.b, m.o, m.prefs)
 	m.err = err
 	if err == nil {
 		m.d = d
+		if on != "" && !m.cursorOnScope(on) {
+			m.cursorOnScope(m.d.viewKey())
+		}
 	}
 }
 
@@ -200,6 +204,8 @@ func (m *model) key(k tea.KeyMsg) tea.Cmd {
 		return m.detailModeKey(key)
 	case modeInsights:
 		return m.insightsKey(key)
+	case modeSettings:
+		return m.settingsKey(key)
 	}
 	switch {
 	case isBack(key) && m.board.focus == pScopes && m.prefs.scopeFind != "": // back: the scope search first

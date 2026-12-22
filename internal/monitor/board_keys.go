@@ -235,6 +235,8 @@ func (m *model) boardKey(key string) tea.Cmd {
 	switch key {
 	case "i":
 		m.ins.on, m.ins.off, m.ins.sel = true, 0, -1
+	case ",":
+		m.openSettings()
 	case "S":
 		m.board.focus = pScopes
 	case "+":

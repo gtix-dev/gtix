@@ -56,7 +56,7 @@ Blocked  2
   tickets waiting on unresolved dependencies
 Critical  3
   longest dependency chain, and what unblocks …
-… +3 more · swipe or j/k
+… +4 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### tap +N more (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
@@ -76,7 +76,7 @@ Activity
   newest log entries from every clone           
 Closed  1
   recently closed tickets, newest first
-… +1 more · swipe or j/k
+… +2 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### wheel  down=false (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
@@ -96,7 +96,7 @@ Critical  3
   longest dependency chain, and what unblocks … 
 Activity
   newest log entries from every clone
-… +2 more · swipe or j/k
+… +3 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### wheel  down=false (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
@@ -116,7 +116,7 @@ Blocked  2
   tickets waiting on unresolved dependencies    
 Critical  3
   longest dependency chain, and what unblocks …
-… +3 more · swipe or j/k
+… +4 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### wheel  down=true (cmd=false settled=false)
 focus="more" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
@@ -136,7 +136,7 @@ Critical  3
   longest dependency chain, and what unblocks … 
 Activity
   newest log entries from every clone
-… +2 more · swipe or j/k
+… +3 more · swipe or j/k
 [/ find] [s sync] [i stats] [? help] [◀ back] t…
 ### tap button Now (cmd=false settled=false)
 focus="active" layout=0 tabbed=true help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
