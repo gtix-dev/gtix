@@ -96,6 +96,50 @@ version reads the tickets but refuses to change them, so an old binary on one ma
 damage a store a newer one has upgraded; a store without the marker gets it with its next
 change.
 
+## Removing tickets for good
+
+`gtix delete` removes tickets from the store, not from history: the ticket branch keeps
+every version, which is what `gtix restore` reads. To remove a ticket for good (a secret
+pasted into it, say), the ticket branch has to be rewritten; gtix does not do that itself.
+`gtix status` gives what the steps need: the branch (`<branch>`, `gtix` unless chosen at
+`init`), the store directory (`<store>`, usually `.git/gtix`) and, with a central
+repository, its URL; otherwise the URL is the code repository's (`git remote get-url origin`).
+
+1. Everyone syncs (`gtix sync`) and then stops changing tickets until step 3.
+2. In a fresh clone of the ticket branch, rewrite it and force-push it, for example with
+   [git filter-repo](https://github.com/newren/git-filter-repo):
+
+   ```sh
+   git clone --single-branch --branch <branch> <url> purge && cd purge
+   git filter-repo --invert-paths --path tickets/<id>.md --path tickets/<id>.jsonl
+   git push --force <url> <branch>
+   ```
+
+3. Every clone, once `gtix status` says `changes  all committed` and nothing is ahead (a
+   change made after step 1 would be lost: note it first), takes the new branch:
+
+   ```sh
+   git -C <store> fetch origin "+refs/heads/<branch>:refs/remotes/origin/<branch>"
+   git -C <store> reset --hard origin/<branch>
+   ```
+
+   A clone that syncs before that rebases its old commits onto the new branch and pushes the
+   ticket back.
+
+The old commits stay in each clone's reflogs and objects until they expire. To drop them now,
+expire only the ticket branch's reflogs (`--all` would also expire the code branches' in the
+default layout, where the store shares the code repository) and prune:
+
+```sh
+git -C <store> reflog expire --expire=now HEAD "refs/heads/<branch>" "refs/remotes/origin/<branch>"
+git -C <store> gc --prune=now
+```
+
+In the default layout `gc` prunes the code repository's shared object store: whatever is
+unreachable there goes too. Copies elsewhere (forks, CI caches, the hosting service's own
+caches) keep the old commits until purged: a secret that was pushed should be changed, not
+only removed.
+
 ## Recovery
 
 gtix repairs what a crash or a hand edit leaves behind, says so on stderr (in the monitor:

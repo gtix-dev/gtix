@@ -111,3 +111,7 @@ Give each agent its own `GTIX_ACTOR`, so that claims, logs and reviews say who a
 
 Tool calls run without a terminal: a git that needs a passphrase fails with a message instead
 of waiting. `--timeout` (default 2m) bounds one call; `--scope`/`-A` apply to every call.
+
+Agents do not delete tickets: `delete` and `restore` are not among the tools, and the monitor
+offers neither. Work is finished by closing it; removing tickets (`gtix delete`, also in bulk
+with `--closed-before`) is a person's decision, as is bringing one back (`gtix restore`).

@@ -4,7 +4,12 @@
 
 `gtix sync` exchanges ticket commits through `origin` and then tells you what changed for
 you; `gtix status` shows where the tickets live and how this clone stands. How concurrent
-edits merge is described in [storage.md](storage.md#why-git).
+edits merge is described in [storage.md](storage.md#why-git). A ticket deleted in one clone
+and changed in another is kept, so nobody's change is lost, and the sync says so: `<id> was
+deleted here but changed in another clone: kept` in the clone that deleted it, `<id> was deleted
+in another clone but changed here: kept` in the one that changed it; delete it again if it
+should go. A delete
+that meets no change reaches every clone with their next sync.
 
 ## What came in for you
 

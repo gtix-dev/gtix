@@ -281,6 +281,15 @@ in the store (`git add -A`, ticket files with `-f`), with git hooks disabled
 (`core.hooksPath=/dev/null`). Commit messages are `gtix: <verb> <id> by <actor>`; they carry
 no meaning for readers.
 
+`gtix delete` removes the ticket files (`<id>.md` and `<id>.jsonl`) in one commit,
+`gtix: delete <ids> by <actor>: <reason>`; a bulk delete (`--closed-before`) says
+`delete <n> ticket(s) closed before <time> [labeled ...]` and names the ids in the body. The
+history of the ticket branch is the archive: `gtix restore <id>` finds the last commit that
+deleted `tickets/<id>.md` (`git log --diff-filter=D`; a rename, as `diff-tree -M` sees it, is
+no deletion) and writes both files back from its parent, or from `HEAD` when the delete is
+still pending. Restore goes by the files a commit deleted, not by its message, which `show`
+of a deleted id quotes for people.
+
 With `GTIX_DEFER_COMMIT=1` (the monitor sets it for the commands it runs) the change is
 written but not committed; its message is appended as one line to `gtix-pending` in the
 store's git directory. The next commit of any kind (a change without the variable, `gtix
