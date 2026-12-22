@@ -358,7 +358,7 @@ off:
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="c" off=0 sel=1 at="ep" line=6 sec=1 head=true secOff=0 secLine=5 back=false stack=[]
 insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
-note="copied the id of c" acting="" err=<nil> acts=[]
+note="copying the id of c…" acting="" err=<nil> acts=[]
 ↑ ep Big epic
  c    IN PROGRESS   P2 · task
 Third step
@@ -398,7 +398,7 @@ waits on ○ b Second step
 
 
 
-[◀ back] [▲] [▼] [R review] [C close] [y copy id] copied the id of c
+[◀ back] [▲] [▼] [R review] [C close] [y copy id] copying the id of c…
 ### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
@@ -406,7 +406,7 @@ off:
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
 insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
-note="copied the id of c" acting="" err=<nil> acts=[]
+note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
@@ -446,7 +446,7 @@ gtix plain store store                                                          
 │  01-08                                                        today││lead time of closed tickets · cycle starts at the first in_progress │
 │■ done in window  ■ review  ■ in progress  ■ open                   ││                                                                    │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-[◀ board] [/ filter] [s sync] [r reload] [? help] copied the id of c
+[◀ board] [/ filter] [s sync] [r reload] [? help] copying the id of c…
 ### key ? (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=true insights=true filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
@@ -454,7 +454,7 @@ off:
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
 insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
-note="copied the id of c" acting="" err=<nil> acts=[]
+note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix monitor · Insights
 
 Move
@@ -481,7 +481,7 @@ off:
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
 insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
-note="copied the id of c" acting="" err=<nil> acts=[]
+note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%
 7d 1 closed 6 created · 30d 1 closed 6 created · reopened 0 · rejected 0 (30d) · WIP 2
@@ -521,7 +521,7 @@ gtix plain store store                                                          
 │  01-08                                                        today││lead time of closed tickets · cycle starts at the first in_progress │
 │■ done in window  ■ review  ■ in progress  ■ open                   ││                                                                    │
 ╰────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────────────────────╯
-[◀ board] [/ filter] [s sync] [r reload] [? help] copied the id of c
+[◀ board] [/ filter] [s sync] [r reload] [? help] copying the id of c…
 ### key esc (cmd=false settled=false)
 focus="active" layout=0 tabbed=false help=false insights=false filter="" filtering=false scopeTyping=false scopeFind=""
 sel: 
@@ -529,7 +529,7 @@ off:
 span: active=1 activity=6 blocked=2 critical=6 epics=1 ready=1 review=1
 detail="" off=0 sel=-1 at="ep" line=6 sec=0 head=false secOff=-1 secLine=5 back=false stack=[]
 insSel=2 insOff=0 expanded=[] quitting=false pick=false all=false closed=false
-note="copied the id of c" acting="" err=<nil> acts=[]
+note="copying the id of c…" acting="" err=<nil> acts=[]
 gtix plain store store                                                                                                              12:33:53
 ○ open 3  ● in progress 1  ◎ in review 1  ✓ closed 1   ▶ ready 1  ⟵ blocked 2   ██████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░ 16%                
 ╭─(1)────────────────────────────────────────────────────────────────╮╭─(4)────────────────────────────────────────────────────────────────╮
@@ -559,4 +559,4 @@ gtix plain store store                                                          
 │                                                                                                                                          │
 │                                                                                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] copied the id of c                                                            
+[i insights] [/ filter] [s sync] [r reload] [? help] [q quit] copying the id of c…                                                          

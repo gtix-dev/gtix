@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"encoding/base64"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -97,12 +98,12 @@ func TestCopyCmdWritesOSC52(t *testing.T) {
 	}
 	orig := os.Stderr
 	os.Stderr = w
-	msg := copyCmd("gt-1 ✓")()
+	msg := copyCmd("gt-1 ✓", "id", "gt-1")()
 	os.Stderr = orig
 	w.Close()
 	got, _ := io.ReadAll(r)
-	if msg != nil {
-		t.Fatalf("copy returned a message: %v", msg)
+	if d, ok := msg.(copyDoneMsg); !ok || d.err != nil || d.id != "gt-1" {
+		t.Fatalf("copy said %#v", msg)
 	}
 	want := "\x1b]52;c;" + base64.StdEncoding.EncodeToString([]byte("gt-1 ✓")) + "\a"
 	if string(got) != want {
@@ -111,18 +112,19 @@ func TestCopyCmdWritesOSC52(t *testing.T) {
 }
 
 // y copies the selected ticket's id and Y the ticket as markdown, in the board and in the
-// ticket view; each says what it copied. (The commands are not run here: on a developer's
-// terminal that would overwrite the clipboard.)
+// ticket view; each says what it is copying (copied once the command ran:
+// TestCopyReportsTheOutcome). (The commands are not run here: on a developer's terminal that
+// would overwrite the clipboard.)
 func TestCopyKeysFlashWhatTheyCopy(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 200, 50)
 	m.board.focus = "review"
 	_, cmd := m.Update(runeKey('y'))
-	if cmd == nil || !strings.Contains(m.chrome.note, "copied the id of r") {
+	if cmd == nil || !strings.Contains(m.chrome.note, "copying the id of r…") {
 		t.Fatalf("y: cmd %v note %q", cmd, m.chrome.note)
 	}
 	m.show("c")
 	_, cmd = m.Update(runeKey('Y'))
-	if cmd == nil || !strings.Contains(m.chrome.note, "copied the ticket as markdown of c") {
+	if cmd == nil || !strings.Contains(m.chrome.note, "copying the ticket as markdown of c…") {
 		t.Fatalf("Y: cmd %v note %q", cmd, m.chrome.note)
 	}
 	if m.ticket.id != "c" {
@@ -686,5 +688,22 @@ func TestPromptOrderPerCaller(t *testing.T) {
 	m.Update(runeKey('z'))
 	if m.board.filter != "z" || m.act.ask.input != "" {
 		t.Fatalf("the key went to %q / %q", m.board.filter, m.act.ask.input)
+	}
+}
+
+// A copy says it was copied once it ran, and says when the terminal could not be written.
+func TestCopyReportsTheOutcome(t *testing.T) {
+	m := loaded(t, fixture(t), Options{}, 120, 40)
+	m.Update(copyDoneMsg{what: "id", id: "a"})
+	if got := ansi.Strip(m.chrome.note); got != "copied the id of a" {
+		t.Fatalf("after a copy: %q", got)
+	}
+	m.Update(copyDoneMsg{what: "id", id: "a", err: errors.New("write /dev/tty: input/output error")})
+	if got := ansi.Strip(m.chrome.note); got != "copying the id of a failed: write /dev/tty: input/output error" {
+		t.Fatalf("after a failed copy: %q", got)
+	}
+	m.Update(copyDoneMsg{what: "id", id: "a", err: errors.Join(errors.New("write failed"), errors.New("close failed"))})
+	if got := ansi.Strip(m.chrome.note); got != "copying the id of a failed: write failed; close failed" {
+		t.Fatalf("two errors, not on one line: %q", got)
 	}
 }

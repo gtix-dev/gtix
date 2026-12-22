@@ -130,6 +130,8 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case actDoneMsg:
 		m.done(msg)
+	case copyDoneMsg:
+		m.copied(msg)
 	case tea.KeyMsg:
 		return m, m.key(msg)
 	case tea.MouseMsg:

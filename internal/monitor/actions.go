@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -101,8 +102,8 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 		if key == "Y" {
 			text, what = ticketMarkdown(t), "ticket as markdown"
 		}
-		m.flash(sOK.Render(fmt.Sprintf("copied the %s of %s", what, t.ID)))
-		return copyCmd(text), true
+		m.flash(sDim.Render(fmt.Sprintf("copying the %s of %s…", what, t.ID))) // copied once it ran (copyDoneMsg)
+		return copyCmd(text, what, t.ID), true
 	case "n":
 		if m.o.Act == nil {
 			m.flash(sBad.Render("this monitor cannot change tickets"))
@@ -296,18 +297,41 @@ func (m *model) actionButtons(t *ticket.Ticket) []footButton {
 	return append(bs, keyButton("y copy id", runeKey('y')))
 }
 
-// copyCmd puts text on the clipboard of the terminal (OSC 52), which also works over ssh.
-func copyCmd(text string) tea.Cmd {
+// copyDoneMsg says how copying what (the id or the ticket) of ticket id went.
+type copyDoneMsg struct {
+	what, id string
+	err      error
+}
+
+// copyCmd puts text on the clipboard of the terminal (OSC 52), which also works over ssh;
+// what and id name it in the note that says how it went.
+func copyCmd(text, what, id string) tea.Cmd {
 	return func() tea.Msg {
 		seq := fmt.Sprintf("\x1b]52;c;%s\a", base64.StdEncoding.EncodeToString([]byte(text)))
-		if tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0); err == nil { // the terminal, even when stderr is redirected
-			defer tty.Close()
-			tty.WriteString(seq)
-			return nil
-		}
-		os.Stderr.WriteString(seq)
-		return nil
+		return copyDoneMsg{what: what, id: id, err: writeTerminal(seq)}
 	}
+}
+
+// writeTerminal writes seq to the terminal, even when stderr is redirected; to stderr when
+// there is none.
+func writeTerminal(seq string) error {
+	if tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0); err == nil {
+		_, werr := tty.WriteString(seq)
+		return errors.Join(werr, tty.Close())
+	}
+	_, err := os.Stderr.WriteString(seq)
+	return err
+}
+
+// copied says how a copy went. The terminal cannot say whether it took the text: what the
+// note can say is that it was sent.
+func (m *model) copied(msg copyDoneMsg) {
+	if msg.err != nil {
+		why := strings.ReplaceAll(msg.err.Error(), "\n", "; ") // a failed write and close: one line
+		m.flash(sBad.Render(fmt.Sprintf("copying the %s of %s failed: %s", msg.what, msg.id, why)))
+		return
+	}
+	m.flash(sOK.Render(fmt.Sprintf("copied the %s of %s", msg.what, msg.id)))
 }
 
 func ticketMarkdown(t *ticket.Ticket) string {
