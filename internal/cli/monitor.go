@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/x/term"
@@ -31,12 +32,12 @@ func monCmd() *cobra.Command {
 			}
 			o.Version = Version
 			store.Detached() // sync from the monitor must not ask on the terminal it draws on
-			o.Act = func(args ...string) (string, error) {
+			o.Act = func(args ...string) (monitor.ActResult, error) {
 				cmd := monitor.SelfCommand(args...)
 				cmd.Env = append(os.Environ(), store.DeferEnv+"=1") // s commits them all at once
 				store.Detach(cmd)                                   // nor may the commands it runs: they would take its keyboard
 				out, err := cmd.CombinedOutput()
-				return string(out), err
+				return actResult(args, string(out), err), err
 			}
 			o.Edit = func(id string) *exec.Cmd {
 				cmd := monitor.SelfCommand("edit", id)
@@ -90,4 +91,29 @@ func monCmd() *cobra.Command {
 	c.Flags().StringVar(&focus, "focus", "",
 		"with --height: panel (active, review, ready, more, boundary, blocked, critical, epics, activity, warnings), insights, or a ticket id")
 	return c
+}
+
+// actResult reads what a gtix command the monitor ran printed (stdout and stderr): the notes
+// it wrote ("gtix: note: ..."), whether a failure came after the change was saved (the error
+// says so when nothing was printed), and for create the new id, its last line that is not a
+// note.
+func actResult(args []string, out string, err error) monitor.ActResult {
+	r := monitor.ActResult{Out: out}
+	if err != nil {
+		text := strings.TrimSpace(out)
+		if text == "" {
+			text = err.Error()
+		}
+		r.Saved = strings.Contains(text, store.Saved)
+	}
+	for l := range strings.SplitSeq(out, "\n") {
+		l = strings.TrimSpace(l)
+		if n, ok := strings.CutPrefix(l, "gtix: note: "); ok {
+			r.Notes = append(r.Notes, n)
+		}
+		if len(args) > 0 && args[0] == "create" && l != "" && !strings.HasPrefix(l, "gtix:") {
+			r.CreatedID = l
+		}
+	}
+	return r
 }

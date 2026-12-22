@@ -1172,9 +1172,9 @@ func TestInsightsKeyboardSelection(t *testing.T) {
 func TestMonitorActions(t *testing.T) {
 	s := fixture(t)
 	var ran [][]string
-	o := Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+	o := Options{Interval: time.Hour, Act: func(args ...string) (ActResult, error) {
 		ran = append(ran, args)
-		return "", nil
+		return ActResult{}, nil
 	}}
 	m := newModel(s, o)
 	var err error
@@ -1226,9 +1226,10 @@ func TestMonitorActions(t *testing.T) {
 	if m.act.ask != nil || !strings.Contains(m.chrome.note, "cannot approve") {
 		t.Fatalf("approved work in progress: %q", m.chrome.note)
 	}
-	m.o.Act = func(args ...string) (string, error) {
+	m.o.Act = func(args ...string) (ActResult, error) { // what the CLI reads from review's output (cli: TestActResult)
 		ran = append(ran, args)
-		return "P2 c [in_review] Third step\ngtix: note: c: linked commit 0123456789ab is not on the current branch (main)\n", nil
+		return ActResult{Out: "P2 c [in_review] Third step\ngtix: note: c: linked commit 0123456789ab is not on the current branch (main)\n",
+			Notes: []string{"c: linked commit 0123456789ab is not on the current branch (main)"}}, nil
 	}
 	press('R')
 	if !strings.Contains(m.chrome.note, "is not on the current branch") {
@@ -1275,9 +1276,9 @@ func TestMonitorActions(t *testing.T) {
 func TestMonitorCreatesTickets(t *testing.T) {
 	s := fixture(t)
 	var ran [][]string
-	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (ActResult, error) {
 		ran = append(ran, args)
-		return "gtix: a joins scope x\na\n", nil // an id the fixture has
+		return ActResult{Out: "gtix: a joins scope x\na\n", CreatedID: "a"}, nil // an id the fixture has
 	}})
 	var err error
 	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
@@ -1310,8 +1311,8 @@ func TestMonitorActionFailurePopup(t *testing.T) {
 	s := fixture(t)
 	out := "gtix: saved, not committed yet (the next change or `gtix sync` commits it): git commit: exit status 128\n" +
 		"git signs commits with /k: load it into your ssh-agent (ssh-add /k), then run `gtix sync`\n"
-	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
-		return out, errors.New("exit status 1")
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (ActResult, error) {
+		return ActResult{Out: out, Saved: true}, errors.New("exit status 1")
 	}})
 	var err error
 	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
@@ -1339,7 +1340,9 @@ func TestMonitorActionFailurePopup(t *testing.T) {
 		t.Fatalf("enter after the popup did not open the ticket: %q", m.ticket.id)
 	}
 
-	m.o.Act = func(args ...string) (string, error) { return "gtix: r is closed\n", errors.New("exit status 1") }
+	m.o.Act = func(args ...string) (ActResult, error) {
+		return ActResult{Out: "gtix: r is closed\n"}, errors.New("exit status 1")
+	}
 	m.back()
 	m.board.focus = "review"
 	m.View()
@@ -1369,9 +1372,9 @@ func TestMonitorActionFailurePopup(t *testing.T) {
 func TestMonitorOneActionAtATime(t *testing.T) {
 	s := fixture(t)
 	var ran [][]string
-	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (ActResult, error) {
 		ran = append(ran, args)
-		return "", nil
+		return ActResult{}, nil
 	}})
 	var err error
 	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
@@ -2609,9 +2612,9 @@ func TestReviewRoundTwo(t *testing.T) {
 func TestAskOnTheSmallBoardAndADashTitle(t *testing.T) {
 	s := fixture(t)
 	var ran [][]string
-	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (string, error) {
+	m := newModel(s, Options{Interval: time.Hour, Act: func(args ...string) (ActResult, error) {
 		ran = append(ran, args)
-		return "a\n", nil
+		return ActResult{Out: "a\n", CreatedID: "a"}, nil
 	}})
 	var err error
 	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
@@ -2874,7 +2877,7 @@ func TestReviewRoundSix(t *testing.T) {
 		}
 	}
 	put(&ticket.Ticket{ID: "c2", Title: "Also working", Status: ticket.InProgress, Priority: 2})
-	m := loaded(t, s, Options{Act: func(...string) (string, error) { return "", nil }}, 100, 16)
+	m := loaded(t, s, Options{Act: func(...string) (ActResult, error) { return ActResult{}, nil }}, 100, 16)
 	m.focusPanel("active")
 	v := ansi.Strip(m.View())
 	if len(m.chrome.rects) != 3 || m.chrome.rects[0].h != 4 {
@@ -3330,7 +3333,7 @@ func TestReviewRoundSixteen(t *testing.T) {
 	if err := s.Mutate("put", func() error { return s.Put(d) }); err != nil {
 		t.Fatal(err)
 	}
-	m := loaded(t, s, Options{Act: func(...string) (string, error) { return "", nil }}, 40, 24)
+	m := loaded(t, s, Options{Act: func(...string) (ActResult, error) { return ActResult{}, nil }}, 40, 24)
 	for w := 30; w <= 130; w++ {
 		m.Update(tea.WindowSizeMsg{Width: w, Height: 24})
 		v := ansi.Strip(m.View())

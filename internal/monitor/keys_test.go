@@ -138,7 +138,7 @@ func TestActionKeysWithNothingSelected(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := 0
-	m := loaded(t, s, Options{Act: func(...string) (string, error) { ran++; return "", nil },
+	m := loaded(t, s, Options{Act: func(...string) (ActResult, error) { ran++; return ActResult{}, nil },
 		Edit: func(string) *exec.Cmd { return exec.Command("true") }}, 160, 40)
 	for _, k := range "yYe" {
 		if _, cmd := m.Update(runeKey(k)); cmd != nil || m.chrome.note != "" || m.act.running != "" {
@@ -177,7 +177,7 @@ func TestReadOnlyMonitorRefusesNewAndEdit(t *testing.T) {
 // a closed epic the new ticket has no parent.
 func TestNewTicketParent(t *testing.T) {
 	s := fixture(t)
-	m := loaded(t, s, Options{Act: func(...string) (string, error) { return "", nil }}, 200, 50)
+	m := loaded(t, s, Options{Act: func(...string) (ActResult, error) { return ActResult{}, nil }}, 200, 50)
 	m.show("a") // a task
 	m.Update(runeKey('n'))
 	if m.act.ask == nil || !m.act.ask.create || m.act.ask.id != "" || !strings.Contains(ansi.Strip(m.View()), "new ticket · title:") {
@@ -198,7 +198,7 @@ func TestEditRunsOneAtATime(t *testing.T) {
 	s := fixture(t)
 	var edited []string
 	ran := 0
-	m := loaded(t, s, Options{Act: func(...string) (string, error) { ran++; return "", nil },
+	m := loaded(t, s, Options{Act: func(...string) (ActResult, error) { ran++; return ActResult{}, nil },
 		Edit: func(id string) *exec.Cmd { edited = append(edited, id); return exec.Command("true") }}, 200, 50)
 	m.board.focus = "review"
 	_, cmd := m.Update(runeKey('e'))
@@ -222,7 +222,7 @@ func TestEditRunsOneAtATime(t *testing.T) {
 func TestNewTicketWhileAnActionRuns(t *testing.T) {
 	s := fixture(t)
 	var ran [][]string
-	m := loaded(t, s, Options{Act: func(args ...string) (string, error) { ran = append(ran, args); return "", nil }}, 200, 50)
+	m := loaded(t, s, Options{Act: func(args ...string) (ActResult, error) { ran = append(ran, args); return ActResult{}, nil }}, 200, 50)
 	m.board.focus = "review"
 	_, approve := m.Update(runeKey('a')) // runs in the background, not finished yet
 	if approve == nil {
@@ -612,7 +612,7 @@ func TestTextInputsEditByCharacter(t *testing.T) {
 		}, func(m *model) string { return m.prefs.scopeFind }},
 		{"reason", func(m *model) { m.Update(runeKey('C')) }, func(m *model) string { return m.act.ask.input }},
 	} {
-		m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
+		m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (ActResult, error) { return ActResult{}, nil }})
 		var err error
 		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
 			t.Fatal(err)
@@ -668,7 +668,7 @@ func TestZoneEdges(t *testing.T) {
 // dashboard's footer go to the search, the small board's footer shows the action's prompt.
 func TestPromptOrderPerCaller(t *testing.T) {
 	s := fixture(t)
-	m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (string, error) { return "", nil }})
+	m := newModel(s, Options{Interval: time.Hour, Act: func(...string) (ActResult, error) { return ActResult{}, nil }})
 	var err error
 	if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
 		t.Fatal(err)

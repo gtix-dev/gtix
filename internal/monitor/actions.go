@@ -9,7 +9,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
 
@@ -60,9 +59,18 @@ type ask struct {
 }
 
 type actDoneMsg struct {
-	verb    verb
-	id, out string
-	err     error
+	verb verb
+	id   string
+	res  ActResult
+	err  error
+}
+
+// ActResult is what the gtix command an action ran said (Options.Act reads it from its output).
+type ActResult struct {
+	Out       string   // all it printed: a failure's popup shows it
+	Notes     []string // what it noted for the user (an unmerged commit), for the footer
+	Saved     bool     // it failed after saving the change: only the commit is missing
+	CreatedID string   // create: the new ticket's id
 }
 
 // selected is the ticket an action applies to: the open one, else the focused row's.
@@ -198,8 +206,8 @@ func (m *model) run(v verb, id string, args []string) tea.Cmd {
 	act := m.o.Act
 	m.flash(sDim.Render(string(v) + " " + id + "…"))
 	return func() tea.Msg {
-		out, err := act(args...)
-		return actDoneMsg{verb: v, id: id, out: out, err: err}
+		res, err := act(args...)
+		return actDoneMsg{verb: v, id: id, res: res, err: err}
 	}
 }
 
@@ -216,7 +224,7 @@ func (m *model) done(msg actDoneMsg) {
 		return
 	}
 	if msg.err != nil {
-		text := strings.TrimSpace(msg.out)
+		text := strings.TrimSpace(msg.res.Out)
 		if text == "" {
 			text = msg.err.Error()
 		}
@@ -225,7 +233,7 @@ func (m *model) done(msg actDoneMsg) {
 			lines = append(lines, strings.TrimPrefix(l, "gtix: "))
 		}
 		what := strings.TrimSpace(string(msg.verb) + " " + msg.id)
-		if strings.Contains(text, store.Saved) {
+		if msg.res.Saved {
 			lines = append(lines, "", "The monitor cannot ask for a passphrase. Unlock the key as above, or run the command in a terminal.")
 			m.popup(sWarn, what+": saved, not committed yet", lines)
 			m.flash(sWarn.Render(what + ": saved, not committed yet"))
@@ -239,12 +247,7 @@ func (m *model) done(msg actDoneMsg) {
 	case msg.verb == verbEdit:
 		m.flash(sOK.Render("edited " + msg.id))
 	case msg.verb == verbCreate:
-		id := ""
-		for l := range strings.SplitSeq(msg.out, "\n") { // the id; notes start with gtix:
-			if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "gtix:") {
-				id = l
-			}
-		}
+		id := msg.res.CreatedID
 		if m.d.full.ByID[id] != nil {
 			m.show(id) // the new ticket, to check it or edit it (e)
 		}
@@ -256,10 +259,8 @@ func (m *model) done(msg actDoneMsg) {
 		}
 		var note strings.Builder
 		note.WriteString(sOK.Render(fmt.Sprintf("%s %s%s · s commits and syncs", msg.verb.past(), msg.id, st)))
-		for l := range strings.SplitSeq(msg.out, "\n") { // what the command noted, e.g. an unmerged commit
-			if n, ok := strings.CutPrefix(strings.TrimSpace(l), "gtix: note: "); ok {
-				note.WriteString(" · " + sWarn.Render(n))
-			}
+		for _, n := range msg.res.Notes { // what the command noted, e.g. an unmerged commit
+			note.WriteString(" · " + sWarn.Render(n))
 		}
 		m.flash(note.String())
 	}

@@ -30,7 +30,7 @@ type Options struct {
 	// Act runs a gtix command (approve, reject, review, close, reopen, with its arguments)
 	// and returns its output; Edit gives the command that edits a ticket in $EDITOR. Without
 	// them the monitor only shows.
-	Act func(args ...string) (string, error)
+	Act func(args ...string) (ActResult, error)
 	// Version is the program's version, shown on the help page: a monitor left running
 	// across an upgrade says which build it is.
 	Version string

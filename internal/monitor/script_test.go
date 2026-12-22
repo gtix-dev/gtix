@@ -202,7 +202,7 @@ func (sc script) run(t *testing.T) string {
 	var acts []string
 	o := goldenOptions()
 	st := sc.store(t)
-	o.Act = func(args ...string) (string, error) { // what gtix would do to the store, in short
+	o.Act = func(args ...string) (ActResult, error) { // what gtix would do to the store, in short
 		acts = append(acts, strings.Join(args, " "))
 		to := map[string]ticket.Status{"close": ticket.Closed, "approve": ticket.Closed, "reopen": ticket.Open,
 			"reject": ticket.InProgress, "review": ticket.InReview, "start": ticket.InProgress}
@@ -298,18 +298,18 @@ func TestKeyScripts(t *testing.T) {
 func keyNamed2(k string) event { return keys(k)[0] }
 
 // fakeAct changes the store as the gtix command would: a status, or a new ticket "new1".
-func fakeAct(t *testing.T, s *store.Store, args []string, to map[string]ticket.Status) (string, error) {
+func fakeAct(t *testing.T, s *store.Store, args []string, to map[string]ticket.Status) (ActResult, error) {
 	t.Helper()
 	if args[0] == "create" {
 		title := args[len(args)-1]
 		err := s.Mutate("create", func() error {
 			return s.Put(&ticket.Ticket{ID: "new1", Title: title, Status: ticket.Open, Type: "task", Priority: 2, Created: goldenNow, Updated: goldenNow})
 		})
-		return "new1\n", err
+		return ActResult{Out: "new1\n", CreatedID: "new1"}, err
 	}
 	st, ok := to[args[0]]
 	if !ok || len(args) < 2 {
-		return "", nil
+		return ActResult{}, nil
 	}
 	err := s.Mutate(args[0], func() error {
 		x, err := s.Get(args[1])
@@ -319,7 +319,7 @@ func fakeAct(t *testing.T, s *store.Store, args []string, to map[string]ticket.S
 		x.Status, x.Updated = st, goldenNow
 		return s.Put(x)
 	})
-	return "", err
+	return ActResult{}, err
 }
 
 // settled is the key k, the action it starts run to its end.
