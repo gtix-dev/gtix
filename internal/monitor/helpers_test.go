@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -169,4 +171,31 @@ func gitIn(t *testing.T, dir string, args ...string) string {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// pressDigitOf focuses panel k on the board the way the user does: by its digit.
+func pressDigitOf(t *testing.T, m *model, k panelID) {
+	t.Helper()
+	ps, _ := m.screen()
+	i := slices.Index(digitPanels(ps), k)
+	if i < 0 {
+		t.Fatalf("panel %q has no digit on this screen", k)
+	}
+	m.Update(keyNamed(strconv.Itoa(i + 1)))
+	if m.board.focus != k {
+		t.Fatalf("digit %d focused %q, not %q", i+1, m.board.focus, k)
+	}
+}
+
+// search searches the board for words the way the user does: /, the words, enter.
+func search(t *testing.T, m *model, words string) {
+	t.Helper()
+	m.Update(keyNamed("/"))
+	for _, r := range words {
+		m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	m.Update(keyNamed("enter"))
+	if m.board.filter != words || m.board.filtering {
+		t.Fatalf("searching %q: filter %q, typing %v", words, m.board.filter, m.board.filtering)
+	}
 }

@@ -38,7 +38,7 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 	m := loaded(t, s, Options{}, 120, 40)
 
 	// * on every level, and back
-	m.board.focus = "blocked"
+	pressDigitOf(t, m, "blocked")
 	bl := func() panel {
 		ps, _ := m.screen()
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })]
@@ -52,7 +52,7 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 		t.Fatalf("* left levels open: %v", m.prefs.expanded)
 	}
 	// no children in Ready (its rows are leaves here): * does nothing, the cursor stays
-	m.board.focus = "ready"
+	pressDigitOf(t, m, "ready")
 	ps, _ := m.screen()
 	rp := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "ready" })]
 	if len(rp.rows) < 2 || slices.ContainsFunc(rp.rows, func(r row) bool { return r.kids }) {
@@ -65,8 +65,8 @@ func TestReviewFindingsTreeSectionsAndBar(t *testing.T) {
 	}
 	// a search filters the children
 	m.prefs.expanded["ep"] = true
-	m.board.filter = "Big" // the epic matches, its children do not
-	m.board.focus = "epics"
+	search(t, m, "Big") // the epic matches, its children do not
+	pressDigitOf(t, m, "epics")
 	var ids []string
 	ps, _ = m.screen()
 	for _, p := range ps {
@@ -245,7 +245,7 @@ func TestReviewRoundThree(t *testing.T) {
 
 	// * keeps the cursor on its ticket: e2 below ep, whose children open above it
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	m.board.focus = "epics"
+	pressDigitOf(t, m, "epics")
 	ep := func() panel {
 		ps, _ := m.screen()
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "epics" })]
@@ -269,7 +269,7 @@ func TestReviewRoundThree(t *testing.T) {
 	// a box stores the cursor it clamped: one row less after a reload
 	put(&ticket.Ticket{ID: "zz", Title: "Last of Ready", Status: ticket.Open, Priority: 4})
 	m.reload()
-	m.board.focus = "ready"
+	pressDigitOf(t, m, "ready")
 	ps, _ := m.screen()
 	rows := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "ready" })].rows
 	if len(rows) < 2 || rows[len(rows)-1].id != "zz" {
@@ -350,7 +350,7 @@ func TestReviewRoundFour(t *testing.T) {
 	}
 
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
-	m.board.focus = "critical"
+	pressDigitOf(t, m, "critical")
 	crit := func() panel {
 		ps, _ := m.screen()
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "critical" })]
@@ -384,7 +384,7 @@ func TestReviewRoundFour(t *testing.T) {
 	}
 	// bk in Blocked on its own, and under b once b opens above it: the cursor stays on its own row
 	m.prefs.expanded = map[string]bool{}
-	m.board.focus = "blocked"
+	pressDigitOf(t, m, "blocked")
 	bl := func() panel {
 		ps, _ := m.screen()
 		return ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "blocked" })]
@@ -425,7 +425,7 @@ func TestReviewRoundFive(t *testing.T) {
 	m.back()
 
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 60})
-	m.board.focus = "epics"
+	pressDigitOf(t, m, "epics")
 	m.prefs.expanded = map[string]bool{"X": true}
 	ep := func() panel {
 		ps, _ := m.screen()
@@ -639,7 +639,7 @@ func TestReviewRoundNine(t *testing.T) {
 
 	m.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	m.prefs.expanded = map[string]bool{"c": true} // as if c had children open elsewhere
-	m.board.focus = "activity"
+	pressDigitOf(t, m, "activity")
 	ps, _ := m.screen()
 	act := ps[slices.IndexFunc(ps, func(q panel) bool { return q.key == "activity" })]
 	i := slices.IndexFunc(act.rows, func(r row) bool { return r.id == "c" })

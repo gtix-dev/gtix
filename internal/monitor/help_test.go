@@ -11,9 +11,10 @@ import (
 
 // The help page names the build, so a monitor left running across an upgrade says so.
 func TestMonitorHelpShowsVersion(t *testing.T) {
-	m := newModel(fixture(t), Options{Interval: time.Hour, Version: "v9.9.9"})
-	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	m.chrome.help = true
+	m := loaded(t, fixture(t), Options{Interval: time.Hour, Version: "v9.9.9"}, 120, 40)
+	if m.Update(keyNamed("?")); !m.chrome.help {
+		t.Fatal("? did not open the help")
+	}
 	if v := m.View(); !strings.HasPrefix(v, "gtix monitor v9.9.9 · board\n") {
 		t.Fatalf("help page: %q", firstLine(v))
 	}

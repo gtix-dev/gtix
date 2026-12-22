@@ -107,7 +107,7 @@ func TestKeyboardNavigationConventions(t *testing.T) {
 			t.Fatal(err)
 		}
 		m.Update(size)
-		m.board.focus = "ready"
+		pressDigitOf(t, m, "ready")
 		m.View()
 		press := func(keys ...tea.KeyMsg) {
 			for _, k := range keys {
@@ -327,7 +327,7 @@ func TestHeaderFitsTheWidth(t *testing.T) {
 // tap on the marker folds, a tap on the row opens the ticket.
 func TestBoardExpandsChildren(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 202, 54)
-	m.board.focus = "epics"
+	pressDigitOf(t, m, "epics")
 	key := func(k string) { m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}) }
 	epics := func() panel {
 		for _, p := range m.d.panels(m.board.filter, m.prefs) {
@@ -366,12 +366,12 @@ func TestBoardExpandsChildren(t *testing.T) {
 		t.Fatalf("- on a child: %d rows, sel %d", len(epics().rows), m.list("epics").sel)
 	}
 	key("-") // nothing to fold
-	m.board.focus = "ready"
+	pressDigitOf(t, m, "ready")
 	key("+") // a row without children: says so
 	if !strings.Contains(m.chrome.note, "has no children") {
 		t.Fatalf("+ on a row without children: note %q", m.chrome.note)
 	}
-	m.board.focus = "epics"
+	pressDigitOf(t, m, "epics")
 	key("*")
 	if len(epics().rows) != 6 {
 		t.Fatal("* did not expand")
@@ -620,7 +620,9 @@ func TestSameNumbersOnEveryScreen(t *testing.T) {
 		if m.board.focus != "active" {
 			t.Fatalf("%v: the focus starts on %q", sz, m.board.focus)
 		}
-		m.board.filter = c.filter // searching: the results come after Now, Review and Next
+		if c.filter != "" { // searching: the results come after Now, Review and Next
+			search(t, m, c.filter)
+		}
 		for d, want := range []panelID{pActive, pReview, pReady} {
 			m.Update(keyNamed(string(rune('1' + d))))
 			if m.board.focus != want {

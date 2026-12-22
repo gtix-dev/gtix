@@ -73,7 +73,7 @@ func TestSwipeScrollsContentAndCanBeInverted(t *testing.T) {
 			t.Fatal(err)
 		}
 		m.Update(tea.WindowSizeMsg{Width: 48, Height: tc.height})
-		m.board.focus = "ready"
+		pressDigitOf(t, m, "ready")
 		view := ansi.Strip(m.View())
 		if stacked := len(m.chrome.rects) > 1; stacked != (tc.height == 20) {
 			t.Fatalf("height %d: stacked %v", tc.height, stacked)
@@ -132,7 +132,9 @@ func TestMouseLeftovers(t *testing.T) {
 	if m.board.focus != focus || m.ticket.id != "" {
 		t.Fatalf("a release or the right button did something: focus %q detail %q", m.board.focus, m.ticket.id)
 	}
-	m.chrome.help = true
+	if m.Update(keyNamed("?")); !m.chrome.help {
+		t.Fatal("? did not open the help")
+	}
 	mouse(tea.MouseActionPress, tea.MouseButtonLeft)
 	if m.chrome.help {
 		t.Fatal("a tap did not close the help")

@@ -119,7 +119,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	// tab walks the panels with a tab, then the More menu, which shows one panel
-	m.board.focus = "active"
+	pressDigitOf(t, m, "active")
 	for _, want := range append(m.tabLayout(m.d.panels("", m.prefs)).keys[1:], "more") {
 		m.Update(tea.KeyMsg{Type: tea.KeyTab})
 		m.View()
@@ -132,7 +132,8 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	}
 	// searching adds the Found panel after Now, Review and Next (1, 2, 3 stay); the footer
 	// shows the search, while typing too, and an error in its place
-	m.board.focus, m.board.filter = "active", "step"
+	search(t, m, "step")
+	pressDigitOf(t, m, "active")
 	view = ansi.Strip(m.View())
 	if len(m.chrome.rects) < 4 || m.chrome.rects[3].key != "found" || !strings.Contains(view, "✕ step") {
 		t.Fatalf("search: %v\n%s", m.chrome.rects, view)
@@ -147,7 +148,7 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	}
 	m.err = nil
 	// too short for three panels: one at a time, as before
-	m.board.focus = "active"
+	pressDigitOf(t, m, "active")
 	m.Update(tea.WindowSizeMsg{Width: 50, Height: 14})
 	view = ansi.Strip(m.View())
 	if len(m.chrome.rects) != 1 || strings.Contains(view, "In review (") {
@@ -155,7 +156,8 @@ func TestSmallScreenStacksThePrimaryPanels(t *testing.T) {
 	}
 	// there the panel's title names the search, and moving down keeps the selected row in sight
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 10}) // wide enough for the title, too short to stack
-	m.board.focus, m.board.filter = "found", "step"
+	search(t, m, "step")
+	pressDigitOf(t, m, "found")
 	if view = ansi.Strip(m.View()); !strings.Contains(view, `filter "step"`) {
 		t.Fatalf("the title does not name the search:\n%s", view)
 	}

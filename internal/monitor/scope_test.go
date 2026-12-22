@@ -314,16 +314,16 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 	if m.board.scopeTyping || m.prefs.scopeFind != "f" {
 		t.Fatalf("a tap while typing: typing %v find %q", m.board.scopeTyping, m.prefs.scopeFind)
 	}
-	m.board.filter = "zz"
-	m.board.focus = "scopes"
+	search(t, m, "zz")
+	pressDigitOf(t, m, "scopes")
 	x, y = at(t, m.View(), "✕ zz")
 	m.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 	if m.board.filter != "" || m.prefs.scopeFind != "f" {
 		t.Fatalf("the filter chip: filter %q scope find %q", m.board.filter, m.prefs.scopeFind)
 	}
-	m.board.focus = "scopes"
+	pressDigitOf(t, m, "scopes")
 	special(tea.KeyEsc)
-	m.board.focus = "ready"
+	pressDigitOf(t, m, "ready")
 	// esc while typing clears it; esc after enter clears it before anything else
 	key("S")
 	key("/")
@@ -345,7 +345,7 @@ func TestScopesPanelFindsAScopeByName(t *testing.T) {
 		t.Fatalf("no search line on a phone:\n%s", ansi.Strip(m.View()))
 	}
 	special(tea.KeyEsc)
-	m.board.focus = "ready"
+	pressDigitOf(t, m, "ready")
 	key("/")
 	if !m.board.filtering || m.board.scopeTyping {
 		t.Fatalf("/ on the board: filtering %v scope typing %v", m.board.filtering, m.board.scopeTyping)

@@ -53,7 +53,7 @@ func TestMonitorActions(t *testing.T) {
 		}
 	}
 
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	press('a')
 	if len(ran) != 1 || strings.Join(ran[0], " ") != "approve r" {
 		t.Fatalf("a did not approve r at once: ran %v, ask %+v", ran, m.act.ask)
@@ -72,7 +72,7 @@ func TestMonitorActions(t *testing.T) {
 		t.Fatal("esc did not cancel")
 	}
 
-	m.board.focus = "active" // c is in progress: approve does not fit, review does
+	pressDigitOf(t, m, "active") // c is in progress: approve does not fit, review does
 	keys("a")
 	if m.act.ask != nil || !strings.Contains(m.chrome.note, "cannot approve") {
 		t.Fatalf("approved work in progress: %q", m.chrome.note)
@@ -115,7 +115,7 @@ func TestMonitorActions(t *testing.T) {
 	ro := newModel(s, Options{Interval: time.Hour}) // without Act it only shows
 	ro.d = m.d
 	ro.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
-	ro.board.focus = "review"
+	pressDigitOf(t, ro, "review")
 	ro.View()
 	ro.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
 	if ro.act.ask != nil {
@@ -171,7 +171,7 @@ func TestMonitorActionFailurePopup(t *testing.T) {
 	}
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	m.View()
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
 	m.Update(cmd())
 	v := m.View()
@@ -195,7 +195,7 @@ func TestMonitorActionFailurePopup(t *testing.T) {
 		return ActResult{Out: "gtix: r is closed\n"}, errors.New("exit status 1")
 	}
 	m.back()
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	m.View()
 	_, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
 	m.Update(cmd())
@@ -233,7 +233,7 @@ func TestMonitorOneActionAtATime(t *testing.T) {
 	}
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: 50})
 	m.View()
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	_, first := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
 	_, second := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
 	if first == nil || second != nil || !strings.Contains(m.chrome.note, "approve r still runs") {
@@ -277,7 +277,7 @@ func TestCopyCmdWritesOSC52(t *testing.T) {
 // would overwrite the clipboard.)
 func TestCopyKeysFlashWhatTheyCopy(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 200, 50)
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	_, cmd := m.Update(runeKey('y'))
 	if cmd == nil || !strings.Contains(m.chrome.note, "copying the id of r…") {
 		t.Fatalf("y: cmd %v note %q", cmd, m.chrome.note)
@@ -321,7 +321,7 @@ func TestActionKeysWithNothingSelected(t *testing.T) {
 // A monitor without Act or Edit only shows: n says it cannot change tickets, e does nothing.
 func TestReadOnlyMonitorRefusesNewAndEdit(t *testing.T) {
 	m := loaded(t, fixture(t), Options{}, 200, 50)
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	if _, cmd := m.Update(runeKey('n')); cmd != nil || m.act.ask != nil || !strings.Contains(m.chrome.note, "this monitor cannot change tickets") {
 		t.Fatalf("n read-only: cmd %v ask %v note %q", cmd, m.act.ask, m.chrome.note)
 	}
@@ -362,7 +362,7 @@ func TestEditRunsOneAtATime(t *testing.T) {
 	ran := 0
 	m := loaded(t, s, Options{Act: func(...string) (ActResult, error) { ran++; return ActResult{}, nil },
 		Edit: func(id string) *exec.Cmd { edited = append(edited, id); return exec.Command("true") }}, 200, 50)
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	_, cmd := m.Update(runeKey('e'))
 	if cmd == nil || m.act.running != "edit r" || len(edited) != 1 || edited[0] != "r" {
 		t.Fatalf("e: cmd %v acting %q edited %v", cmd, m.act.running, edited)
@@ -385,7 +385,7 @@ func TestNewTicketWhileAnActionRuns(t *testing.T) {
 	s := fixture(t)
 	var ran [][]string
 	m := loaded(t, s, Options{Act: func(args ...string) (ActResult, error) { ran = append(ran, args); return ActResult{}, nil }}, 200, 50)
-	m.board.focus = "review"
+	pressDigitOf(t, m, "review")
 	_, approve := m.Update(runeKey('a')) // runs in the background, not finished yet
 	if approve == nil {
 		t.Fatal("a did not start the approve")
