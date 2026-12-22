@@ -40,21 +40,6 @@ func section(title string, width int) string {
 	return sHead.Render(t) + sDim.Render(strings.Repeat("─", max(0, width-lipgloss.Width(t))))
 }
 
-// wrapIndent word-wraps styled text, prefixing the first line with first and the others
-// with rest.
-func wrapIndent(s string, width int, first, rest string) []string {
-	w := max(width-max(lipgloss.Width(first), lipgloss.Width(rest)), 8)
-	lines := strings.Split(ansi.Wrap(s, w, ""), "\n")
-	for i := range lines {
-		if i == 0 {
-			lines[i] = first + lines[i]
-		} else {
-			lines[i] = rest + lines[i]
-		}
-	}
-	return lines
-}
-
 var (
 	reCode   = regexp.MustCompile("`([^`]+)`")
 	reBold   = regexp.MustCompile(`\*\*([^*]+)\*\*`)

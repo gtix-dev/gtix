@@ -1,9 +1,6 @@
 package monitor
 
 import (
-	"strings"
-
-	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -12,7 +9,7 @@ import (
 // cursorPad draws the line as the cursor, padded to w columns (a card's line, a ticket's).
 func cursorPad(l string, w int) string {
 	plain := ansi.Strip(l)
-	return sCursor.Render(plain + strings.Repeat(" ", max(0, w-lipgloss.Width(plain))))
+	return sCursor.Render(padRight(plain, w))
 }
 
 // cursorTrunc draws the line as the cursor, cut to w columns (a panel's row).

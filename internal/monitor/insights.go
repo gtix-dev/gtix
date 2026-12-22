@@ -437,7 +437,7 @@ func (d *data) insightsLines(w int) ([]string, []itarget) {
 	times := p{"Lead & cycle time", plain(d.timesPanel)}
 	aging := p{"Aging work in progress · tap a ticket", d.agingPanel}
 	mix := p{"Workload & open mix · tap to filter", d.mixPanel}
-	out := strings.Split(ansi.Wrap(d.flowLine(), w, " "), "\n")
+	out := wrapLines(d.flowLine(), w, " ")
 	var targets []itarget
 	box := 0
 	// Every box is a stop for the keyboard, as every panel of the board is: its items, or,

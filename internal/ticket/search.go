@@ -97,9 +97,8 @@ func Search(ts []*Ticket, logs map[string][]Entry, q string) []Hit {
 			hits = append(hits, h)
 		}
 	}
-	rank := map[Status]int{InProgress: 0, InReview: 1, Open: 2, Closed: 3}
 	slices.SortFunc(hits, func(x, y Hit) int {
-		return cmp.Or(cmp.Compare(y.Score, x.Score), cmp.Compare(rank[x.T.Status], rank[y.T.Status]),
+		return cmp.Or(cmp.Compare(y.Score, x.Score), cmp.Compare(x.T.Status.WorkRank(), y.T.Status.WorkRank()),
 			cmp.Compare(x.T.Priority, y.T.Priority), cmp.Compare(x.T.ID, y.T.ID))
 	})
 	return hits

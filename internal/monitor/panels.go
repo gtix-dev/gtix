@@ -412,7 +412,7 @@ func (d *data) closedPanel(f string) panel {
 			ts = append(ts, t)
 		}
 	}
-	slices.SortFunc(ts, func(x, y *ticket.Ticket) int { return cmp.Or(y.ClosedAt.Compare(x.ClosedAt), cmp.Compare(x.ID, y.ID)) })
+	slices.SortFunc(ts, ticket.ByNewestClosed)
 	p := panel{key: pClosed, short: "Closed", n: len(ts), title: fmt.Sprintf("Recently closed (%d) · c hides · O reopens", len(ts)), empty: "nothing closed"}
 	for _, t := range ts[:min(len(ts), 100)] {
 		when := ""
@@ -436,9 +436,8 @@ func (d *data) found(f string) panel {
 			hits = append(hits, t)
 		}
 	}
-	rank := map[ticket.Status]int{ticket.InProgress: 0, ticket.InReview: 1, ticket.Open: 2, ticket.Closed: 3}
 	slices.SortFunc(hits, func(x, y *ticket.Ticket) int {
-		return cmp.Or(cmp.Compare(rank[x.Status], rank[y.Status]), cmp.Compare(x.Priority, y.Priority), cmp.Compare(x.ID, y.ID))
+		return cmp.Or(cmp.Compare(x.Status.WorkRank(), y.Status.WorkRank()), cmp.Compare(x.Priority, y.Priority), cmp.Compare(x.ID, y.ID))
 	})
 	blocked := map[string]bool{}
 	for _, b := range d.full.Blocked {
@@ -647,11 +646,6 @@ func (d *data) who(t *ticket.Ticket) string {
 	return strings.Join(parts, " ")
 }
 
-func progressBar(pct, width int) string {
-	full := pct * width / 100
-	return sOK.Render(strings.Repeat("█", full)) + sDim.Render(strings.Repeat("░", width-full))
-}
-
 // scopeLabel shows the scope worked in: "◇ feature1 · 42 of 635", "◇ all scopes", or a hint
 // when the branch has none.
 func (d *data) scopeLabel(short bool) string {
@@ -717,16 +711,6 @@ func (d *data) fullTitle(sy synced) string {
 	return sTitle.Render("gtix") + " " + sDim.Render(where) + "  " + d.scopeLabel(false) + "  " + d.syncState(false, sy)
 }
 
-// firstFit returns the first of lines, from the most detailed, that fits width; else the last.
-func firstFit(width int, lines ...string) string {
-	for _, l := range lines {
-		if lipgloss.Width(l) <= width {
-			return l
-		}
-	}
-	return lines[len(lines)-1]
-}
-
 // syncState is how far the store is from its remote, what waits to be committed and the
 // last sync's message; compact is the short form of the tabbed layout.
 func (d *data) syncState(compact bool, sy synced) string {
@@ -776,34 +760,37 @@ func aheadBehind(ahead, behind int, short bool) string {
 	return sWarn.Render(strings.Join(parts, " · "))
 }
 
-// withClock puts clock at the right end of line, when it fits.
-func withClock(line, clock string, width int) string {
-	if gap := width - lipgloss.Width(line) - lipgloss.Width(clock); gap > 0 {
-		line += strings.Repeat(" ", gap) + clock
-	}
-	return line
-}
-
 // countsLine counts the tickets by status, ready and blocked, with the share closed: with
 // the names and the widest bar that fit width, down to marks only on a phone.
 func (d *data) countsLine(width int) string {
 	a := d.a
 	closed := a.Counts[ticket.Closed]
 	pct := ticket.Percent(closed, a.Total)
-	line := func(format string, bar int) string {
-		return fmt.Sprintf(format,
-			statusMark(ticket.Open), a.Counts[ticket.Open], statusMark(ticket.InProgress), a.Counts[ticket.InProgress],
-			statusMark(ticket.InReview), a.Counts[ticket.InReview], statusMark(ticket.Closed), closed,
+	// each status with its count, then ready, blocked and the progress bar: named in full
+	// ("◌ open 3  ● in progress 1 ...") or short ("◌ 3 ● 1 ...", a mark drawn wide leaves
+	// the digit clear)
+	line := func(named bool, bar int) string {
+		var parts []string
+		for _, st := range ticket.Statuses {
+			if named {
+				parts = append(parts, fmt.Sprintf("%s %s %d", statusMark(st), st.Label(), a.Counts[st]))
+			} else {
+				parts = append(parts, fmt.Sprintf("%s %d", statusMark(st), a.Counts[st]))
+			}
+		}
+		if named {
+			return strings.Join(parts, "  ") + fmt.Sprintf("   %s ready %d  %s blocked %d   %s %d%%",
+				sTitle.Render("▶"), len(a.Ready), sBad.Render("⟵"), len(a.Blocked), progressBar(pct, bar), pct)
+		}
+		return strings.Join(parts, " ") + fmt.Sprintf(" %s %d %s %d %s %d%%",
 			sTitle.Render("▶"), len(a.Ready), sBad.Render("⟵"), len(a.Blocked), progressBar(pct, bar), pct)
 	}
-	const full = "%s open %d  %s in progress %d  %s in review %d  %s closed %d   %s ready %d  %s blocked %d   %s %d%%"
 	// the bar takes the room left, up to 40 columns
-	bar := min(40, width-lipgloss.Width(line(full, 0))-1)
+	bar := min(40, width-lipgloss.Width(line(true, 0))-1)
 	if bar >= 10 {
-		return line(full, bar)
+		return line(true, bar)
 	}
-	// a mark drawn wide leaves the digit clear
-	return line("%s %d %s %d %s %d %s %d %s %d %s %d %s %d%%", max(6, min(20, width-lipgloss.Width(line("%s %d %s %d %s %d %s %d %s %d %s %d %s %d%%", 0))-1)))
+	return line(false, max(6, min(20, width-lipgloss.Width(line(false, 0))-1)))
 }
 
 // box renders a panel into exactly w columns and h lines. sel < 0 means no cursor.
@@ -900,13 +887,10 @@ func (l layout) order() []int {
 // wider than its column would cover the digit.
 func statusCounts(n map[ticket.Status]int, named bool) string {
 	var parts []string
-	for _, st := range []struct {
-		s    ticket.Status
-		name string
-	}{{ticket.Open, "open"}, {ticket.InProgress, "in progress"}, {ticket.InReview, "in review"}, {ticket.Closed, "closed"}} {
-		part := fmt.Sprintf("%s %d", statusMark(st.s), n[st.s])
+	for _, st := range ticket.Statuses {
+		part := fmt.Sprintf("%s %d", statusMark(st), n[st])
 		if named {
-			part += " " + st.name
+			part += " " + st.Label()
 		}
 		parts = append(parts, part)
 	}

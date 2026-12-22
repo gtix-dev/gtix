@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // The tabbed layout is for phones and small terminals: a two-line summary, a tab bar with the
@@ -45,7 +44,7 @@ func card(r row, width, titleLines int, selected bool) []string {
 	if r.title != "" { // under its lead, deeper for an expanded child
 		indent := strings.Repeat("  ", r.depth+1)
 		tw := max(width-len(indent), 1)
-		wrapped := strings.Split(ansi.Wrap(r.title, tw, ""), "\n")
+		wrapped := wrapLines(r.title, tw, "")
 		if len(wrapped) > titleLines {
 			wrapped = wrapped[:titleLines]
 			wrapped[titleLines-1] = trunc(wrapped[titleLines-1]+" …", tw)
@@ -134,15 +133,6 @@ func (m *model) hasTab(key panelID) bool {
 		return true
 	}
 	return slices.Contains(m.tabLayout(m.d.panels(m.board.filter, m.prefs)).keys, key)
-}
-
-// barWidth is the width of labels drawn as buttons: "[label] " each.
-func barWidth(labels []string) int {
-	w := 0
-	for _, l := range labels {
-		w += lipgloss.Width(l) + 3
-	}
-	return w - 1
 }
 
 func (m *model) tabbedView() string {

@@ -149,9 +149,7 @@ func groups(d *Data) []group {
 				return ticket.ByPriority(x, y)
 			})
 		case "closed": // the newest first
-			slices.SortStableFunc(ts, func(x, y *ticket.Ticket) int {
-				return cmp.Or(y.ClosedAt.Compare(x.ClosedAt), cmp.Compare(x.ID, y.ID))
-			})
+			slices.SortStableFunc(ts, ticket.ByNewestClosed)
 		default:
 			slices.SortStableFunc(ts, ticket.ByPriority)
 		}

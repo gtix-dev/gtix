@@ -6,7 +6,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // tail is the footer's right part: a fresh note, else the given hint.
@@ -78,9 +77,6 @@ func keyButton(label string, k tea.KeyMsg) footButton { return footButton{label:
 func (m *model) filterChip() footButton {
 	return footButton{label: "✕ " + m.board.filter, do: func(m *model) { m.board.filter = ""; m.followFilter() }}
 }
-
-// trunc cuts s to w columns, ending in "…" when it cut; styles are kept.
-func trunc(s string, w int) string { return ansi.Truncate(s, w, "…") }
 
 func runeKey(r rune) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}} }
 

@@ -7,6 +7,7 @@ package ticket
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,6 +35,25 @@ func (s Status) Label() string { return strings.ReplaceAll(string(s), "_", " ") 
 
 // Statuses lists every status in lifecycle order.
 var Statuses = []Status{Open, InProgress, InReview, Closed}
+
+// WorkRank orders statuses by how much they want attention: in progress, in review, open,
+// closed (an unknown status ranks with in progress).
+func (s Status) WorkRank() int {
+	switch s {
+	case InReview:
+		return 1
+	case Open:
+		return 2
+	case Closed:
+		return 3
+	}
+	return 0
+}
+
+// ByNewestClosed orders tickets by when they were closed, the newest first, then by id.
+func ByNewestClosed(x, y *Ticket) int {
+	return cmp.Or(y.ClosedAt.Compare(x.ClosedAt), cmp.Compare(x.ID, y.ID))
+}
 
 // ParseStatus validates a status name.
 func ParseStatus(s string) (Status, error) {

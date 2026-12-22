@@ -149,21 +149,6 @@ func xaxis(width, indent int, labels ...label) string {
 	return sDim.Render(string(line))
 }
 
-// hbar is a horizontal bar of value against top in width cells, with eighth precision.
-func hbar(value, top float64, width int, st lipgloss.Style) string {
-	if top <= 0 || width <= 0 {
-		return strings.Repeat(" ", max(width, 0))
-	}
-	units := int(math.Round(value / top * float64(width*8)))
-	if value > 0 && units == 0 {
-		units = 1
-	}
-	full, part := units/8, units%8
-	partial := []string{"", "▏", "▎", "▍", "▌", "▋", "▊", "▉"}[part]
-	bar := strings.Repeat("█", full) + partial
-	return st.Render(bar) + strings.Repeat(" ", max(0, width-lipgloss.Width(bar)))
-}
-
 // legend renders "■ name" items in their colours.
 func legend(items ...any) string {
 	var parts []string
