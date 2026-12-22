@@ -96,6 +96,10 @@ func (a *Analysis) Children(id string) []*Ticket {
 	return out
 }
 
+// DefaultStale is how long in-progress work may go without activity before it is called
+// stale, unless --stale says otherwise.
+const DefaultStale = 72 * time.Hour
+
 // Analyze derives queue, graph and progress views. lastActivity may be nil; when given, an
 // in_progress ticket whose last activity is older than stale is reported as a warning.
 func Analyze(ts []*Ticket, lastActivity map[string]time.Time, stale time.Duration, now time.Time) *Analysis {

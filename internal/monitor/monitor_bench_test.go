@@ -105,6 +105,21 @@ func BenchmarkFrame(b *testing.B) {
 			_ = m.View()
 		}
 	})
+	b.Run("key-tabbed", func(b *testing.B) { // j on the small board, and the frame after it
+		m := newModel(s, Options{})
+		m.w, m.h = 60, 20
+		var err error
+		if m.d, err = load(s, m.l, m.o, m.prefs); err != nil {
+			b.Fatal(err)
+		}
+		_ = m.View()
+		b.ReportAllocs()
+		b.ResetTimer()
+		for range b.N {
+			m.Update(runeKey('j'))
+			_ = m.View()
+		}
+	})
 	b.Run("view", func(b *testing.B) {
 		m := newModel(s, Options{})
 		m.w, m.h = w, h

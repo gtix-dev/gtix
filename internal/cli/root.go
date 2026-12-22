@@ -87,6 +87,11 @@ func atHead(e ticket.Entry) ticket.Entry {
 	return e
 }
 
+// commitMsg is the message of the commit a change makes: "gtix: close gt-1 by alice".
+func commitMsg(verb, what string) string {
+	return fmt.Sprintf("gtix: %s %s by %s", verb, what, coderepo.Actor())
+}
+
 func entry(id string, kind ticket.Kind, msg string) ticket.Entry {
 	return ticket.Entry{TS: now(), Ticket: id, Actor: coderepo.Actor(), Branch: coderepo.Branch(), Kind: kind, Msg: msg}
 }
@@ -119,7 +124,7 @@ func changeMany(s *store.Store, partials []string, verb string, fn func(t *ticke
 		what = fmt.Sprintf("%d tickets", len(ids))
 	}
 	var ts []*ticket.Ticket
-	err := s.Mutate(fmt.Sprintf("gtix: %s %s by %s", verb, what, coderepo.Actor()), func() error {
+	err := s.Mutate(commitMsg(verb, what), func() error {
 		var entries []ticket.Entry
 		for _, id := range ids {
 			t, err := s.Get(id)
@@ -151,15 +156,23 @@ func changeMany(s *store.Store, partials []string, verb string, fn func(t *ticke
 	return ts, err
 }
 
+// resolveScope says which scope is in effect and why: --scope, else the branch's
+// (coderepo.CurrentScope, which binds a branch that inherits one).
+func resolveScope() (coderepo.ScopeInfo, error) {
+	if scopeFlag != "" {
+		return coderepo.ScopeInfo{Name: scopeFlag, How: coderepo.HowFlag}, nil
+	}
+	return coderepo.CurrentScope()
+}
+
 // currentView is the scope the command works in: --scope, else GTIX_SCOPE or the branch
 // binding (inheriting it from the parent branch, which is reported once); -A shows all.
 func currentView() (ticket.View, coderepo.ScopeInfo, error) {
-	info := coderepo.ScopeInfo{Name: scopeFlag, How: coderepo.HowFlag}
+	info, err := resolveScope()
+	if err != nil {
+		return ticket.View{}, info, err
+	}
 	if scopeFlag == "" {
-		var err error
-		if info, err = coderepo.CurrentScope(); err != nil {
-			return ticket.View{}, info, err
-		}
 		if info.How == coderepo.HowInherited {
 			fmt.Fprintf(os.Stderr, "gtix: branch %s joins scope %s (inherited from %s)\n", info.Branch, info.Name, info.From)
 		}

@@ -174,7 +174,7 @@ func logCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return s.Mutate(fmt.Sprintf("gtix: log %s by %s", id, coderepo.Actor()), func() error {
+			return s.Mutate(commitMsg("log", id), func() error {
 				return s.Append(entry(id, ticket.Kind(kind), args[1]))
 			})
 		},
@@ -203,7 +203,7 @@ func handoffCmd() *cobra.Command {
 			}
 			e := atHead(entry(id, ticket.KindHandoff, ""))
 			e.Handoff = &h
-			return s.Mutate(fmt.Sprintf("gtix: handoff %s by %s", id, coderepo.Actor()), func() error { return s.Append(e) })
+			return s.Mutate(commitMsg("handoff", id), func() error { return s.Append(e) })
 		},
 	}
 	c.Flags().StringArrayVar(&h.Done, "done", nil, "what is done (repeatable)")

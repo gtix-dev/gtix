@@ -10,7 +10,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/store"
 	"gtix.dev/internal/ticket"
 )
@@ -164,7 +163,7 @@ something is wrong; the tickets are added in one commit. The importers read file
 				todo = append(todo, &in[i])
 			}
 			var written []string // new tickets' files, taken away again when the import fails halfway
-			err = s.Mutate(fmt.Sprintf("gtix: import %d ticket(s) by %s", len(todo), coderepo.Actor()), func() error {
+			err = s.Mutate(commitMsg("import", fmt.Sprintf("%d ticket(s)", len(todo))), func() error {
 				for _, it := range todo {
 					written = append(written, it.Ticket.ID)
 					t := &it.Ticket

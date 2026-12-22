@@ -50,7 +50,9 @@ func (s *Store) trackSpec() string {
 	return "+refs/heads/" + s.branch() + ":refs/remotes/" + Remote + "/" + s.branch()
 }
 
-// headBranch is the branch checked out in dir, "" when there is none.
+// headBranch is the branch checked out in dir, "" when there is none. coderepo.Branch does the
+// same for the code repository; this one reads another directory (the store's worktree or
+// clone) with the store's git environment, so it stays apart.
 func headBranch(dir string) string {
 	out, err := git(dir, "symbolic-ref", "-q", "--short", "HEAD")
 	if err != nil {

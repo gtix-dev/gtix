@@ -68,7 +68,7 @@ closing, re-prioritizing or re-parenting on its own.`,
 			return nil
 		},
 	}
-	c.Flags().DurationVar(&stale, "stale", 72*time.Hour, "report in-progress tickets idle for longer")
+	c.Flags().DurationVar(&stale, "stale", ticket.DefaultStale, "report in-progress tickets idle for longer")
 	return c
 }
 

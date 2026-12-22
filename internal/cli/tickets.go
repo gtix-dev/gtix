@@ -273,7 +273,7 @@ func createCmd() *cobra.Command {
 				}
 				t.Deps = append(t.Deps, did)
 			}
-			err = s.Mutate(fmt.Sprintf("gtix: create %s by %s", id, coderepo.Actor()), func() error {
+			err = s.Mutate(commitMsg("create", id), func() error {
 				if err := s.Put(t); err != nil {
 					return err
 				}
@@ -513,7 +513,7 @@ sync renames a local ticket on its own when its id was taken upstream meanwhile.
 			if err != nil {
 				return err
 			}
-			err = s.Mutate(fmt.Sprintf("gtix: rename %s to %s by %s", id, args[1], coderepo.Actor()), func() error {
+			err = s.Mutate(commitMsg("rename", id+" to "+args[1]), func() error {
 				if err := s.RenameTicket(id, args[1]); err != nil {
 					return err
 				}

@@ -61,8 +61,8 @@ func CurrentScope() (ScopeInfo, error) {
 	if _, err := Git("rev-parse", "--git-dir"); err != nil {
 		return ScopeInfo{How: HowNoGit}, nil
 	}
-	branch, err := Git("symbolic-ref", "--short", "-q", "HEAD")
-	if err != nil || branch == "" {
+	branch := Branch()
+	if branch == "" {
 		return ScopeInfo{How: HowDetached}, nil
 	}
 	if name, ok := branchScope(branch); ok {

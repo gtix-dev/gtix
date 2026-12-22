@@ -86,7 +86,7 @@ func gatherContext() (*sessionContext, error) {
 		return nil, err
 	}
 	// the stale window of check, whose issues this counts
-	full := ticket.Analyze(sn.Tickets, sn.LastActivity(), 72*time.Hour, time.Now())
+	full := ticket.Analyze(sn.Tickets, sn.LastActivity(), ticket.DefaultStale, time.Now())
 	a := full.In(v)
 	me := coderepo.Actor()
 	sc := &sessionContext{Actor: me, Branch: coderepo.Branch(), Scope: info.Name, Work: []mine{},

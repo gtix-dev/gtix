@@ -9,9 +9,9 @@ import (
 	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
-	"gtix.dev/internal/coderepo"
 	"gtix.dev/internal/monitor"
 	"gtix.dev/internal/store"
+	"gtix.dev/internal/ticket"
 )
 
 func monCmd() *cobra.Command {
@@ -48,10 +48,7 @@ func monCmd() *cobra.Command {
 			}
 			o.All = allScopes
 			o.Scope = func() monitor.Origin {
-				if scopeFlag != "" {
-					return monitor.Origin{Name: scopeFlag, How: coderepo.HowFlag, Text: "--scope"}
-				}
-				info, err := coderepo.CurrentScope()
+				info, err := resolveScope()
 				if err != nil {
 					return monitor.Origin{Text: err.Error()}
 				}
@@ -84,7 +81,7 @@ func monCmd() *cobra.Command {
 	}
 	c.Flags().DurationVarP(&o.Interval, "interval", "i", 2*time.Second, "reload period")
 	c.Flags().DurationVar(&o.SyncEvery, "sync", 0, "also sync with origin this often (e.g. 1m; 0 = only on 's')")
-	c.Flags().DurationVar(&o.Stale, "stale", 72*time.Hour, "warn about in-progress tickets idle for longer")
+	c.Flags().DurationVar(&o.Stale, "stale", ticket.DefaultStale, "warn about in-progress tickets idle for longer")
 	c.Flags().BoolVar(&once, "once", false, "print one plain snapshot and exit")
 	c.Flags().BoolVar(&o.InvertScroll, "invert-scroll", os.Getenv("GTIX_INVERT_SCROLL") != "", "flip the wheel/swipe direction (also GTIX_INVERT_SCROLL=1)")
 	c.Flags().IntVar(&width, "width", 0, "snapshot width (default: terminal width or 120)")
