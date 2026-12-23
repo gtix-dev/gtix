@@ -72,6 +72,9 @@ func InitWith(o InitOptions) (*Store, string, error) {
 		return nil, "", perr
 	}
 	if p.dir != "" { // GTIX_DIR or gtix.dir decides, as for every command
+		if p.from == foundPlain && (o.Repo != "" || o.Branch != "" || o.Shared || o.Adopt) { // a store above, outside git
+			return nil, "", errors.New("not inside a git repository (use --dir for a plain store)")
+		}
 		if o.Repo != "" || o.Branch != "" || o.Shared || o.Adopt { // a store made elsewhere would never be opened
 			return nil, "", fmt.Errorf("%s names the store %s, which every command uses: %s first to set up the tickets with --repo, --branch, --shared or --adopt",
 				p.from, ticket.Clean(p.dir, false), p.undo())
@@ -166,7 +169,7 @@ func initDir(o InitOptions, p placement, perr error) (*Store, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	if p.dir != "" && p.dir != abs {
+	if p.dir != "" && p.dir != abs && p.from != foundPlain { // a store further up does not stop one here
 		return nil, "", fmt.Errorf("%s names the store %s, which every command uses, not %s: %s first",
 			p.from, ticket.Clean(p.dir, false), abs, p.undo())
 	}
@@ -195,6 +198,10 @@ func initDir(o InitOptions, p placement, perr error) (*Store, string, error) {
 			return nil, "", err
 		}
 		how += "; this repository uses it (git config gtix.dir)"
+	case p.top == "" && filepath.Base(abs) == PlainDir:
+		how += "; commands find it from " + filepath.Dir(abs) + " and the directories below it"
+	case p.top == "":
+		how += "; commands find it only with GTIX_DIR: export GTIX_DIR=" + abs + " (in your shell profile, say), or use the name " + PlainDir + ", which they find"
 	default:
 		how += "; commands use it with GTIX_DIR=" + abs
 	}

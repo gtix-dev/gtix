@@ -22,7 +22,14 @@ import (
 )
 
 // ErrNotInitialized means no store was found for the current directory.
-var ErrNotInitialized = errors.New("no gtix store here: run `gtix init` inside a git repository, or set GTIX_DIR")
+var ErrNotInitialized = errors.New("no gtix store here: run `gtix init` in a git repository, `gtix init --dir " + PlainDir + "` anywhere else, or set GTIX_DIR")
+
+// PlainDir is the plain store's usual directory: outside a git repository, commands find it in
+// the working directory or the nearest directory above it that has one.
+const PlainDir = ".gtix-tickets"
+
+// foundPlain is the placement's from for a PlainDir found that way.
+const foundPlain = "found " + PlainDir
 
 // Store is an opened ticket store.
 type Store struct {
@@ -282,14 +289,18 @@ type placement struct {
 
 // undo is how to stop dir being the store.
 func (p placement) undo() string {
-	if p.from == "GTIX_DIR" {
+	switch p.from {
+	case "GTIX_DIR":
 		return "unset GTIX_DIR"
+	case foundPlain:
+		return "remove or rename " + p.dir
 	}
 	return "git config --unset gtix.dir"
 }
 
 // locate decides where the store is, in this order: GTIX_DIR; the plain directory init saved
-// for the repository (git config gtix.dir); the repository's store directory (storeDir).
+// for the repository (git config gtix.dir); the repository's store directory (storeDir);
+// outside a repository, the nearest PlainDir (here or above).
 func locate() (placement, error) {
 	common, top, rerr := locateRepo()
 	if d := os.Getenv("GTIX_DIR"); d != "" {
@@ -304,6 +315,11 @@ func locate() (placement, error) {
 		return p, nil
 	}
 	if rerr != nil {
+		if errors.Is(rerr, ErrNotInitialized) {
+			if d := nearestPlain(); d != "" {
+				return placement{dir: d, from: foundPlain}, nil
+			}
+		}
 		return placement{}, rerr
 	}
 	p := placement{common: common, top: top}
@@ -314,6 +330,25 @@ func locate() (placement, error) {
 		p.dir, p.from = filepath.Clean(d), "git config gtix.dir"
 	}
 	return p, nil
+}
+
+// nearestPlain is the PlainDir with tickets in the working directory or the nearest directory
+// above it, "" if none. Only the user's own counts (ownedByMe).
+func nearestPlain() string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for {
+		if d := filepath.Join(dir, PlainDir); exists(filepath.Join(d, "tickets")) && ownedByMe(d) {
+			return d
+		}
+		up := filepath.Dir(dir)
+		if up == dir {
+			return ""
+		}
+		dir = up
+	}
 }
 
 // locateRepo returns the git directory shared by all worktrees of the code repository around

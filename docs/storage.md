@@ -65,14 +65,18 @@ then commit a `.gtix` that names the new place for everyone to adopt.
 ## A plain directory
 
 `gtix init --dir PATH` (or `GTIX_DIR=PATH`) uses a plain directory instead: no git, no sync.
-When the init wizard makes one for a repository, it saves the directory in the clone's git
+Outside a git repository, commands find a directory named `.gtix-tickets` (the wizard's
+default there) in the working directory or the nearest directory above it, as git finds
+`.git` (only one you own: someone else's in `/tmp`, say, is passed over); a directory of another name they find only with `GTIX_DIR` (init says so, with the
+`export GTIX_DIR=...` line for your shell profile). When the init wizard makes one for a repository, it saves the directory in the clone's git
 config (`gtix.dir`), so every command there uses it. (`GTIX_DIR` may also name a checkout of
 a ticket branch, one whose commit has the tickets, which then commits and syncs as usual; a
 code repository given as `GTIX_DIR` stays a plain store. Telling the two apart takes git,
 of any version: a plain store needs git only when its directory is a git checkout.)
 
 Every command, `init` and its wizard find the store in the same order: `GTIX_DIR`, then
-`gtix.dir`, then the repository's own store in `.git/gtix`. `init` refuses to set up a store
+`gtix.dir`, then the repository's own store in `.git/gtix`; outside a repository, the nearest
+`.gtix-tickets`. `init` refuses to set up a store
 the first two would hide (`--repo`, `--branch`, or `--dir` naming another directory), and
 says how to stop using the plain store instead.
 

@@ -26,8 +26,9 @@ under one name still cannot both win a `claim`: every start draws its own claim 
 On a terminal, the first `gtix init` in a clone asks a few questions: where the tickets live
 (the branch `gtix`, another branch, a central repository, a plain directory — see
 [storage.md](storage.md)), whether to add the gtix section to `AGENTS.md`, and which agent
-harnesses installed on the machine to connect (only those are listed; `gtix agents --install`
-connects any other). It shows a summary and changes nothing until you
+harnesses installed on the machine to connect (only those are listed, none chosen for you:
+type their numbers, or `all`; Enter connects none, and `gtix agents --install` connects one
+later). It shows a summary and changes nothing until you
 agree. Flags skip the questions; `gtix init --wizard` asks again later.
 
 ## Connecting harnesses: agents --install

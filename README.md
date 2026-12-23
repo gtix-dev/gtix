@@ -32,7 +32,8 @@ cd your-repo && gtix init         # creates (or fetches) the gtix branch
 
 The first `gtix init` asks a few questions: where the tickets live, whether to add the gtix
 section to `AGENTS.md`, and which agent tools found on the machine to connect (Claude Code,
-Codex, OpenCode, MiniMax Code, …). It changes nothing until you agree.
+Codex, OpenCode, MiniMax Code, …; none unless you choose them). It changes nothing until you
+agree.
 
 ```sh
 gtix create "Fix the parser" -p P1 -t bug -l parser

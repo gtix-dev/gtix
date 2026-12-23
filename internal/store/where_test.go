@@ -1181,3 +1181,79 @@ func TestFreshCloneWithoutTicketBranchOrWithSettingsFile(t *testing.T) {
 		t.Fatalf("set up a branch store: %v", refs)
 	}
 }
+
+// Outside git the nearest .gtix-tickets (here or above) is the store; one further down is
+// set up rather than refused, and wins below it. Inside a repository the repository's store
+// decides, never a .gtix-tickets around it; GTIX_DIR beats all.
+func TestNearestPlainStore(t *testing.T) {
+	isolateGit(t)
+	t.Setenv("GTIX_DIR", "")
+	root := t.TempDir()
+	t.Chdir(root)
+	if _, how, err := InitWith(InitOptions{Dir: PlainDir}); err != nil || !strings.Contains(how, "commands find it from "+root) {
+		t.Fatalf("%v: %s", err, how)
+	}
+	sub := filepath.Join(root, "x", "y")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(sub)
+	if s, err := Open(); err != nil || s.Root != filepath.Join(root, PlainDir) {
+		t.Fatalf("from below: %v %+v", err, s)
+	}
+	t.Chdir(filepath.Join(root, "x"))
+	if _, _, err := InitWith(InitOptions{Dir: PlainDir}); err != nil {
+		t.Fatalf("a store below another refused: %v", err)
+	}
+	t.Chdir(sub)
+	if s, err := Open(); err != nil || s.Root != filepath.Join(root, "x", PlainDir) {
+		t.Fatalf("the nearest: %v %+v", err, s)
+	}
+	elsewhere := filepath.Join(t.TempDir(), "s")
+	t.Setenv("GTIX_DIR", elsewhere)
+	if p, err := locate(); err != nil || p.dir != elsewhere {
+		t.Fatalf("GTIX_DIR: %v %+v", err, p)
+	}
+	// another user's .gtix-tickets (in /tmp, say) is passed over, and its flags get the plain answer
+	t.Setenv("GTIX_DIR", "")
+	t.Chdir(sub)
+	prev := ownedByMe
+	ownedByMe = func(string) bool { return false }
+	_, err := Open()
+	ownedByMe = prev
+	if !errors.Is(err, ErrNotInitialized) || !strings.Contains(err.Error(), "gtix init --dir "+PlainDir) {
+		t.Fatalf("another user's store: %v", err)
+	}
+	if _, _, err := InitWith(InitOptions{Repo: "x"}); err == nil || !strings.Contains(err.Error(), "not inside a git repository") {
+		t.Fatalf("--repo below a store: %v", err)
+	}
+	if os.Geteuid() != 0 && (ownedByMe("/") || !ownedByMe(root)) {
+		t.Fatalf("owner: / %v, %s %v", ownedByMe("/"), root, ownedByMe(root))
+	}
+	t.Setenv("GTIX_DIR", "")
+	repo := filepath.Join(root, "repo")
+	run(t, root, "git", "init", "-q", repo)
+	t.Chdir(repo)
+	if p, err := locate(); err != nil || p.dir != "" {
+		t.Fatalf("in a repository: %v %+v", err, p)
+	}
+}
+
+// A repository git refuses to read is said so, not passed over for a .gtix-tickets above it.
+func TestRefusedRepositoryIsNotPassedOver(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, PlainDir, "tickets"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\necho \"fatal: detected dubious ownership in repository at '$PWD'\" >&2\nexit 128\n"), 0o755)
+	prev := gitVersion
+	gitVersion = func() ([3]int, error) { return [3]int{2, 45, 0}, nil }
+	t.Cleanup(func() { gitVersion = prev })
+	t.Setenv("PATH", bin)
+	t.Setenv("GTIX_DIR", "")
+	t.Chdir(root)
+	if _, err := Open(); err == nil || !strings.Contains(err.Error(), "dubious ownership") {
+		t.Fatalf("%v", err)
+	}
+}

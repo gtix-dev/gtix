@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -215,11 +216,16 @@ func wizard(a *asker, setup store.Setup, e harness.Env) (*plan, error) {
 func askWhere(a *asker, setup store.Setup, p *plan) error {
 	if setup.Top == "" && !setup.Decided() {
 		fmt.Fprintln(a.out, "This is not a git repository: the tickets go into a plain directory (no sync).")
-		dir, err := a.text("Directory", ".gtix-tickets", nil)
+		fmt.Fprintln(a.out, "Commands find a directory named "+store.PlainDir+" here and in the directories below; another name needs GTIX_DIR.")
+		dir, err := a.text("Directory", store.PlainDir, nil)
 		if err != nil {
 			return err
 		}
 		p.init.Dir, p.where = dir, "in the directory "+dir
+		if abs, err := filepath.Abs(dir); err == nil && !foundFromHere(abs) {
+			p.where += " (commands here find it only with GTIX_DIR=" + abs + ": export it, in your shell profile, say)"
+			fmt.Fprintln(a.out, "  note: commands here find "+dir+" only with GTIX_DIR set: export GTIX_DIR="+abs)
+		}
 		return nil
 	}
 	if setup.Decided() {
@@ -258,7 +264,7 @@ func askWhere(a *asker, setup store.Setup, p *plan) error {
 		}
 		p.init.Repo, p.init.Branch, p.where = r, b, "on the branch "+b+" of "+r
 	case 3:
-		d, err := a.text("Directory", ".gtix-tickets", nil)
+		d, err := a.text("Directory", store.PlainDir, nil)
 		if err != nil {
 			return err
 		}
@@ -268,6 +274,17 @@ func askWhere(a *asker, setup store.Setup, p *plan) error {
 	shared, err := a.yes("Write .gtix so teammates' gtix init uses the same (you commit it)?", true)
 	p.init.Shared = shared
 	return err
+}
+
+// foundFromHere tells whether commands run in the working directory find the plain store
+// abs without GTIX_DIR: it is named store.PlainDir, in this directory or one above it.
+func foundFromHere(abs string) bool {
+	wd, err := os.Getwd()
+	if err != nil || filepath.Base(abs) != store.PlainDir {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Dir(abs), wd)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // askHarnesses offers the agent harnesses installed on this machine, how agents should
@@ -284,11 +301,11 @@ func askHarnesses(a *asker, e harness.Env) ([]harness.Step, error) {
 		return nil, nil
 	}
 	var names []string
-	on := make([]bool, len(all))
-	for i, h := range all {
-		names, on[i] = append(names, h.Name), true
+	for _, h := range all {
+		names = append(names, h.Name)
 	}
-	chosen, err := a.pick("Connect which agent tools found on this machine to gtix?", names, on)
+	// nothing chosen for you: Enter connects none (gtix agents --install connects one later)
+	chosen, err := a.pick("Connect which agent tools found on this machine to gtix? (gtix agents --install adds one later)", names, make([]bool, len(all)))
 	if err != nil {
 		return nil, err
 	}

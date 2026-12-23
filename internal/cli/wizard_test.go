@@ -3,6 +3,7 @@ package cli
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -74,12 +75,12 @@ func TestWizardSetsUpCentralStoreAndHarnesses(t *testing.T) {
 	e, ran := fakeEnv(t, top, "claude", "codex")
 	a, out := answers(
 		"3", central, "web", // a central repository, its branch
-		"",  // .gtix for teammates: yes
-		"",  // AGENTS.md: yes
-		"",  // the harnesses found: claude and codex
-		"3", // both MCP and skill
-		"",  // for this project
-		"",  // go ahead
+		"",    // .gtix for teammates: yes
+		"",    // AGENTS.md: yes
+		"1 2", // the harnesses found: claude and codex (none is chosen for you)
+		"3",   // both MCP and skill
+		"",    // for this project
+		"",    // go ahead
 	)
 	p, err := wizard(a, store.Inspect(), e)
 	if err != nil {
@@ -342,5 +343,83 @@ func TestWizardOutsideGitFollowsGtixDir(t *testing.T) {
 	}
 	if _, err := os.Stat(".gtix-tickets"); err == nil {
 		t.Fatal("made a store in the working directory")
+	}
+}
+
+// The agent tools question chooses none for you: Enter connects none, and asks nothing more.
+func TestWizardConnectsNoToolUnchosen(t *testing.T) {
+	top := bareRepo(t)
+	e, _ := fakeEnv(t, top, "claude", "codex")
+	a, out := answers("", "", "", "", "") // where, .gtix, AGENTS.md, the tools, go ahead
+	p, err := wizard(a, store.Inspect(), e)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(p.install) != 0 || strings.Contains(out.String(), "How should the agents reach gtix") || !strings.Contains(out.String(), "numbers, all or none [none]") {
+		t.Fatalf("Enter connected %d tools:\n%s", len(p.install), out)
+	}
+	for _, l := range strings.Split(out.String(), "\n") {
+		if strings.Contains(l, ") Claude Code") && strings.Contains(l, "*") {
+			t.Fatalf("a tool chosen for you: %q", l)
+		}
+	}
+}
+
+// Outside git, the wizard's plain directory is found again by every later command run there
+// or below; another name is set up with a warning that only GTIX_DIR finds it.
+func TestWizardPlainStoreFoundAgain(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("GTIX_DIR", "")
+	root := t.TempDir()
+	t.Chdir(root)
+	e, _ := fakeEnv(t, "")
+	setup := store.Inspect()
+	a, out := answers("", "n", "") // the directory (.gtix-tickets), AGENTS.md, go ahead
+	p, err := wizard(a, setup, e)
+	if err != nil || strings.Contains(out.String(), "only with GTIX_DIR") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	var w strings.Builder
+	if err := carryOut(&w, p, setup, e); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(w.String(), "commands find it from "+root) {
+		t.Fatalf("init did not say where commands find it: %s", w.String())
+	}
+	sub := filepath.Join(root, "a", "b")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{root, sub} {
+		t.Chdir(d)
+		s, err := store.Open()
+		if err != nil || s.Root != filepath.Join(root, store.PlainDir) {
+			t.Fatalf("from %s: %v %+v", d, err, s)
+		}
+	}
+
+	// the usual name, but not here or above: commands run here would not find it
+	fresh := t.TempDir()
+	t.Chdir(fresh)
+	a, out = answers("sub/"+store.PlainDir, "n", "n")
+	if _, err := wizard(a, store.Inspect(), e); !errors.Is(err, errCancelled) || !strings.Contains(out.String(), "export GTIX_DIR="+filepath.Join(fresh, "sub", store.PlainDir)) {
+		t.Fatalf("%v: no warning for sub/.gtix-tickets:\n%s", err, out)
+	}
+
+	other := t.TempDir()
+	t.Chdir(other)
+	a, out = answers("mine", "n", "")
+	if p, err = wizard(a, store.Inspect(), e); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out.String(), "export GTIX_DIR="+filepath.Join(other, "mine")) {
+		t.Fatalf("no warning for another name:\n%s", out)
+	}
+	w.Reset()
+	if err := carryOut(&w, p, store.Inspect(), e); err != nil || !strings.Contains(w.String(), "only with GTIX_DIR") {
+		t.Fatalf("%v: %s", err, w.String())
+	}
+	if _, err := store.Open(); !errors.Is(err, store.ErrNotInitialized) {
+		t.Fatalf("another name found without GTIX_DIR: %v", err)
 	}
 }
