@@ -108,6 +108,8 @@ func TestCycleIsWarnedNotFatal(t *testing.T) {
 	}
 }
 
+// The epics list has epics only (a task's children show under it in the other panels), each
+// counting all its descendants.
 func TestEpicProgressCountsDescendants(t *testing.T) {
 	ep := &Ticket{ID: "ep", Status: Open, Type: "epic", Created: t0}
 	sub := tk("sub", Open, 2)
@@ -115,7 +117,7 @@ func TestEpicProgressCountsDescendants(t *testing.T) {
 	leaf1, leaf2 := tk("l1", Closed, 2), tk("l2", InProgress, 2)
 	leaf1.Parent, leaf2.Parent = "sub", "sub"
 	e := Analyze([]*Ticket{ep, sub, leaf1, leaf2}, nil, 0, t0).Epics
-	if len(e) != 2 || e[0].T.ID != "ep" || e[0].Total != 3 || e[0].Closed != 1 || e[0].Active != 1 || e[0].Pct() != 33 {
+	if len(e) != 1 || e[0].T.ID != "ep" || e[0].Total != 3 || e[0].Closed != 1 || e[0].Active != 1 || e[0].Pct() != 33 {
 		t.Fatalf("epics = %+v", e)
 	}
 }

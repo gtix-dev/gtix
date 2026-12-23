@@ -711,6 +711,9 @@ func TestReviewRoundEleven(t *testing.T) {
 		{ID: "z", Title: "Also blocked", Status: ticket.Open, Priority: 2, Deps: []string{"x"}},
 	} {
 		x.Created, x.Updated, x.Type = now, now, "task"
+		if x.ID == "p" { // in Epics and in Blocked
+			x.Type = ticket.TypeEpic
+		}
 		if err := s.Mutate("put", func() error { return s.Put(x) }); err != nil {
 			t.Fatal(err)
 		}

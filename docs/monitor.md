@@ -121,7 +121,7 @@ each box on Insights, shows the digit that jumps to it, as in `╭─(1)──�
 | In progress   | assignee, branch, time since the last activity; idle longer than `--stale` (72h) is warned |
 | In review     | tickets waiting for a reviewer |
 | Ready · next  | open tickets whose dependencies are closed, epics excluded; the first row (▶) is `gtix next`: priority (raised to that of the work waiting on it), work of an epic in progress, an earlier milestone label (`m1`, `x-m2`), how many tickets finishing it unblocks, then age; put-off work ("later" labels such as `deferred`, `optional`, `*-later`) and work whose parent is closed come last |
-| Epics         | progress over all descendants of every open epic or parent ticket |
+| Epics         | progress over all descendants of every open epic (`type: epic`); a task with children shows them under it in the other panels (`+`) |
 | Blocked       | each blocked ticket with the unresolved tickets it waits on |
 | Critical path | the longest chain of unresolved dependencies, first step first, plus the tickets that unblock the most |
 | Scopes        | every scope with progress, counts, cross-scope dependencies and bound branches; switch or bind from here |

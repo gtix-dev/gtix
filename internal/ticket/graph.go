@@ -481,7 +481,7 @@ func epics(ts []*Ticket, byID map[string]*Ticket) []Epic {
 	}
 	var out []Epic
 	for _, t := range ts {
-		if t.Status == Closed || (t.Type != TypeEpic && len(children[t.ID]) == 0) {
+		if t.Status == Closed || t.Type != TypeEpic { // epics only: a task's children show under it (+)
 			continue
 		}
 		e := Epic{T: t}
