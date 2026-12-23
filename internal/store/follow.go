@@ -40,8 +40,15 @@ func (s *Store) followRenames() (int, error) {
 	for _, old := range sortedKeys(renames) {
 		to := renames[old]
 		if !s.Exists(old) {
-			if touched(old) { // deleted or renamed here, renamed there: theirs stays
-				Notify(fmt.Sprintf("%s was renamed to %s in another clone, and deleted or renamed here: %s kept", old, to, to))
+			if !touched(old) {
+				continue
+			}
+			switch here := s.renamedHere(old, changed); {
+			case here == to: // the same rename on both sides: the rebase settles the two
+			case here != "": // renamed to two ids: theirs, with the changes made here
+				need[here] = to
+			default: // deleted here, renamed there: theirs stays
+				Notify(fmt.Sprintf("%s was renamed to %s in another clone, and deleted here: %s kept", old, to, to))
 			}
 			continue
 		}
@@ -125,6 +132,21 @@ func (s *Store) upstreamRenames(onto string) (map[string]string, error) {
 	return renames, nil
 }
 
+// renamedHere is the ticket changed here (among changed paths) that was renamed from old, if
+// one was.
+func (s *Store) renamedHere(old string, changed map[string]bool) string {
+	for _, p := range sortedKeys(changed) {
+		id, ok := strings.CutSuffix(strings.TrimPrefix(p, "tickets/"), ".jsonl")
+		if !ok || !s.Exists(id) {
+			continue
+		}
+		if log, err := s.Log(id); err == nil && slices.ContainsFunc(log, func(en ticket.Entry) bool { return isRename(en, old) }) {
+			return id
+		}
+	}
+	return ""
+}
+
 // referred is the ids the tickets changed here (among changed paths) have as parent or deps,
 // each ticket read once.
 func (s *Store) referred(changed map[string]bool) map[string]bool {
@@ -146,7 +168,7 @@ func (s *Store) referred(changed map[string]bool) map[string]bool {
 	return out
 }
 
-func sortedKeys(m map[string]string) []string {
+func sortedKeys[V any](m map[string]V) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)

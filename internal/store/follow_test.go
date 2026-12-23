@@ -116,7 +116,7 @@ func TestSyncRenameMeetsALocalDeleteAndUntouchedWork(t *testing.T) {
 	if _, err := b.Sync(); err != nil {
 		t.Fatal(err)
 	}
-	if !b.Exists("rp-1n") || len(said) == 0 || !strings.Contains(said[0], "deleted or renamed here: rp-1n kept") {
+	if !b.Exists("rp-1n") || len(said) == 0 || !strings.Contains(said[0], "and deleted here: rp-1n kept") {
 		t.Fatalf("rp-1n %v, said %q", b.Exists("rp-1n"), said)
 	}
 
@@ -277,5 +277,40 @@ func TestSyncKilledWhileFoldingIsPutBack(t *testing.T) {
 	}
 	if _, err := b.Sync(); err != nil || !b.Exists("rp-1n") || b.Exists("rp-1") {
 		t.Fatalf("the sync after: %v", err)
+	}
+}
+
+// Both clones renamed the same ticket before they synced: to the same id (as shortening ids
+// in two clones does), or to two. One ticket is left, the other clone's id, with the local
+// changes made under either id.
+func TestSyncSameTicketRenamedInBothClones(t *testing.T) {
+	for _, to := range []string{"rp-1a", "rp-1b"} {
+		t.Run(to, func(t *testing.T) {
+			a, b, dirA, dirB, _ := twoClones(t)
+			t.Chdir(dirA)
+			renameIn(t, a, "rp-1", "rp-1a")
+			if _, err := a.Sync(); err != nil {
+				t.Fatal(err)
+			}
+			t.Chdir(dirB)
+			renameIn(t, b, "rp-1", to)
+			logOnly(t, b, &ticket.Ticket{ID: to})
+			var said []string
+			prev := SetNotify(func(m string) { said = append(said, m) })
+			t.Cleanup(func() { SetNotify(prev) })
+			if _, err := b.Sync(); err != nil {
+				t.Fatal(err)
+			}
+			ids, _ := b.IDs()
+			if !slices.Equal(ids, []string{"rp-1a"}) || !hasEntry(t, b, "rp-1a", "the change") {
+				t.Fatalf("tickets %v; said %q", ids, said)
+			}
+			if to == "rp-1a" && len(said) > 0 {
+				t.Fatalf("the same rename was reported: %q", said)
+			}
+			if out, _ := git(b.Root, "ls-tree", "--name-only", "origin/gtix", "tickets/"); strings.Contains(out, "rp-1b") || strings.Contains(out, "rp-1.md") {
+				t.Fatalf("pushed:\n%s", out)
+			}
+		})
 	}
 }
