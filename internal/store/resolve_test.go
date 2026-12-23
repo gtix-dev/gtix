@@ -53,6 +53,7 @@ func inStep(t *testing.T, s *Store, remote string) {
 // once, in time order, even though the local lines are older than the upstream ones.
 func TestConflictingTicketAndLogAreResolvedOnSync(t *testing.T) {
 	a, b, dirA, dirB, tk := twoClones(t)
+	noSquash(t) // the commits replayed one by one
 	remote := remoteOf(dirA)
 	t0 := tk.Created
 	create := entryLine(t, ticket.Entry{TS: t0, Ticket: "rp-1", Actor: "a", Kind: ticket.KindCreate})

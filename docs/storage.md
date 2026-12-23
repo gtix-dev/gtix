@@ -32,6 +32,16 @@ the gtix section to `AGENTS.md`, and which agent harnesses found on the machine 
 It shows a summary and changes nothing until you agree. Flags skip the questions;
 `gtix init --wizard` asks again later.
 
+Every change is committed in the clone at once, its own commit. `gtix sync` then pushes the
+commits not on `origin` yet as one, whose message names each change (`gtix: 32 changes`, one
+line each); that commit is what the rebase replays onto what came in, so a conflict is settled
+once. Nothing on `origin` is ever rewritten, and the first push of a branch keeps its history;
+a branch in `GTIX_DIR` (its owner's) and commits with a merge among them are pushed as they
+are, as they are when the commit cannot be made (a signing key the monitor cannot unlock:
+sync says so).
+The tickets' logs keep every change with its time and actor either way.
+`git config --global gtix.squash false` (or the monitor's Settings) pushes each commit instead.
+
 ## A central repository
 
 Not every project wants its tickets next to its code: a public repository would publish

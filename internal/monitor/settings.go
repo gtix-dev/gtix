@@ -73,6 +73,22 @@ var settings = []setting{
 			}
 			return err
 		}},
+	{key: "squash", label: "Squash on sync",
+		hint:   "sync pushes the changes not on origin yet as one commit naming each; off pushes a commit per change (every gtix sync)",
+		values: []string{"on", "off"},
+		get: func(o *Options) string {
+			if o.NoSquash {
+				return "off"
+			}
+			return "on"
+		},
+		set: func(o *Options, v string) error {
+			on, err := onOff("squash", v)
+			if err == nil { // a bad value is skipped, as in sync: squashing stays on
+				o.NoSquash = !on
+			}
+			return err
+		}},
 	{key: "invertScroll", label: "Invert scroll",
 		hint:   "flip the wheel and swipe direction (--invert-scroll)",
 		values: []string{"off", "on"},
@@ -99,14 +115,18 @@ func onOff(key, v string) (bool, error) {
 	return false, fmt.Errorf("%s %q: on or off", key, v)
 }
 
-// ConfigName is the git config name a setting is kept under: gtix.monitor.<key>, but the update
-// check, which every gtix command reads, is gtix.updateCheck.
+// ConfigName is the git config name a setting is kept under: gtix.monitor.<key>, but the
+// settings every gtix command reads are gtix.<key>: the update check and squashing on sync.
 func ConfigName(key string) string {
-	if key == "updateCheck" {
-		return "gtix.updateCheck"
+	if Shared(key) {
+		return "gtix." + key
 	}
 	return "gtix.monitor." + key
 }
+
+// Shared tells the settings every gtix command reads (gtix.<key>, git booleans) from the
+// monitor's own.
+func Shared(key string) bool { return key == "updateCheck" || key == "squash" }
 
 // ApplySettings sets o from saved settings: get returns the value of a key (without
 // gtix.monitor.) if one is set; keys keep reports the ones that keep o's value (a flag was
@@ -376,7 +396,7 @@ func (m *model) settingsView() string {
 		m.set.zones[i].y -= m.set.off
 	}
 	body := strings.Join(lines, "\n")
-	where := "changes apply now and are saved for every repository (git config --global gtix.monitor.*, gtix.updateCheck); flags win"
+	where := "changes apply now and are saved for every repository (git config --global gtix.monitor.*, gtix.updateCheck, gtix.squash); flags win"
 	if m.o.Save == nil {
 		where = "changes apply to this session"
 	}

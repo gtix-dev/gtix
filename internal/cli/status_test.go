@@ -28,7 +28,7 @@ func TestSyncPrintsWhatCameInForMe(t *testing.T) {
 	t.Setenv("GTIX_ACTOR", "bob")
 	out, _ := gtix(t, b, "sync")
 	lines := strings.Split(strings.TrimSpace(out), "\n")
-	if lines[0] != "pulled 2, pushed 0 commit(s)" {
+	if lines[0] != "pulled 1, pushed 0 commit(s)" { // alice's two changes squashed into one commit
 		t.Fatalf("summary line %q", lines[0])
 	}
 	want := []string{"for you:", "  " + id + "  blocker by alice: the staging database is gone  · bob's task",

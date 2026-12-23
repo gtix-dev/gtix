@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -75,6 +76,7 @@ func pushRejected(err error) bool {
 type SyncResult struct {
 	Pulled   int             `json:"pulled"`
 	Pushed   int             `json:"pushed"`
+	Squashed int             `json:"squashed"` // the changes the commit pushed combines (gtix.squash), 0 when not squashed
 	Resolved []string        `json:"resolved"`
 	Renamed  []string        `json:"renamed"`
 	Kept     []string        `json:"kept"`
@@ -83,6 +85,9 @@ type SyncResult struct {
 
 func (r SyncResult) String() string {
 	s := fmt.Sprintf("pulled %d, pushed %d commit(s)", r.Pulled, r.Pushed)
+	if r.Squashed > 0 && r.Pushed > 0 {
+		s = fmt.Sprintf("pulled %d, pushed %d changes in %d commit(s)", r.Pulled, r.Squashed, r.Pushed)
+	}
 	if len(r.Resolved) > 0 {
 		s += "; auto-resolved " + strings.Join(r.Resolved, ", ")
 	}
@@ -137,6 +142,16 @@ func (s *Store) Sync() (SyncResult, error) {
 				}
 				tip = revParse(s.Root, "rev-parse", "--verify", "-q", s.trackRef())
 			}
+			// one commit to replay, and to push; never in a GTIX_DIR store, whose branch is its
+			// owner's (as recover leaves it alone)
+			if st.Ahead > 1 && s.Repo != "" && SquashOn(s.Root) {
+				n, err := s.squash()
+				if err != nil { // the branch is as it was: its commits go up as they are
+					Notify("gtix: pushing the commits as they are, not squashed: " + err.Error())
+				}
+				res.Squashed = n
+				st = s.Status()
+			}
 			if st.Behind > 0 && st.Ahead > 0 {
 				if err := s.rebaseSettling(&res); err != nil {
 					return res, err
@@ -153,6 +168,7 @@ func (s *Store) Sync() (SyncResult, error) {
 			ahead, _ = strconv.Atoi(strings.TrimSpace(out))
 		}
 		if ahead == 0 {
+			res.Squashed = 0 // what was squashed was upstream already: nothing went up
 			return s.synced(res, base, tip), nil
 		}
 		_, err := git(s.Root, "push", "-q", "-u", Remote, "refs/heads/"+s.branch()+":refs/heads/"+s.branch())
@@ -455,3 +471,76 @@ func sortLinesByEntries(lines []string) []string {
 	}
 	return out
 }
+
+// SquashOn says git config gtix.squash, as git reads it in dir (the store's, so its own
+// config and the global one count), has sync push the local commits not on origin yet as one
+// (the default); false pushes each change's commit. A value git cannot read as a boolean leaves
+// it on.
+func SquashOn(dir string) bool {
+	out, err := git(dir, "config", "--type=bool", "--get", "gtix.squash")
+	return err != nil || strings.TrimSpace(out) != "false"
+}
+
+// squash makes the commits not on origin yet one, its message every change they made (a
+// batch's lines rather than its "gtix: N changes"), and returns how many that is. The changes
+// stay as they were; should the commit fail, so does the branch.
+func (s *Store) squash() (int, error) {
+	onto := revParse(s.Root, "merge-base", "HEAD", s.trackRef())
+	head := revParse(s.Root, "rev-parse", "--verify", "-q", "HEAD")
+	if onto == "" || head == "" {
+		return 0, errors.New("no common commit with " + s.trackRef())
+	}
+	if merges, _ := git(s.Root, "rev-list", "--merges", onto+"..HEAD"); strings.TrimSpace(merges) != "" {
+		return 0, errors.New("a merge among the commits") // squashing would drop its other parent
+	}
+	out, err := git(s.Root, "log", "--reverse", "--format=%B%x00", onto+"..HEAD")
+	if err != nil {
+		return 0, err
+	}
+	var lines []string
+	for _, m := range strings.Split(out, "\x00") {
+		for l := range strings.SplitSeq(strings.TrimSpace(m), "\n") {
+			if l = strings.TrimSpace(l); l != "" && !batchSubject.MatchString(l) {
+				lines = append(lines, l)
+			}
+		}
+	}
+	if len(lines) < 2 {
+		return 0, nil
+	}
+	// the changes' lines wait in the pending file first: should gtix die between the reset and
+	// the commit, the next commit takes the staged changes up with every line in its message
+	for _, l := range lines {
+		if err := s.addPending(l); err != nil {
+			_ = os.Remove(s.pendingPath())
+			return 0, err
+		}
+	}
+	if _, err := git(s.Root, "reset", "-q", "--soft", onto); err != nil {
+		_ = os.Remove(s.pendingPath())
+		return 0, err
+	}
+	afterSquashReset()
+	msg := fmt.Sprintf("gtix: %d changes\n\n%s", len(lines), strings.Join(lines, "\n"))
+	if _, err := git(s.Root, "commit", "-q", "-m", msg); err != nil {
+		rerr := func() error { _, e := git(s.Root, "reset", "-q", "--soft", head); return e }()
+		if rerr != nil { // the lines stay pending: the next commit takes the changes up
+			return 0, fmt.Errorf("%w; and the branch could not be put back to %s: %v", err, head, rerr)
+		}
+		_ = os.Remove(s.pendingPath())
+		if low := strings.ToLower(err.Error()); strings.Contains(low, "sign") || strings.Contains(low, "passphrase") || strings.Contains(low, "load key") {
+			if h := signingHint(s.Root); h != "" {
+				return 0, fmt.Errorf("%w (%s)", err, h)
+			}
+		}
+		return 0, err
+	}
+	_ = os.Remove(s.pendingPath())
+	return len(lines), nil
+}
+
+// afterSquashReset runs between squash's reset and its commit: tests die there.
+var afterSquashReset = func() {}
+
+// batchSubject is the subject line of a commit of several changes.
+var batchSubject = regexp.MustCompile(`^gtix: [0-9]+ changes$`)

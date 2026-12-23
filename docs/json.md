@@ -253,6 +253,7 @@ The result of the sync (`store.SyncResult`), with what the remote side changed:
 {
   "pulled": 2,
   "pushed": 0,
+  "squashed": 0,
   "resolved": [],
   "renamed": [],
   "kept": [],
@@ -267,6 +268,7 @@ The result of the sync (`store.SyncResult`), with what the remote side changed:
 |---|---|---|
 | `pulled` | integer | commits taken from the remote |
 | `pushed` | integer | commits pushed |
+| `squashed` | integer | the changes the pushed commit combines (`gtix.squash`, on by default), `0` when the commits went up as they were |
 | `resolved` | array of strings | file names whose conflicts were resolved automatically |
 | `renamed` | array of strings | local tickets that got a new id, `"<old> → <new>"` |
 | `kept` | array of strings | tickets deleted on one side and changed on the other, which sync kept: `"<id> was deleted here but changed in another clone: kept"` (or `deleted in another clone but changed here`) |

@@ -27,6 +27,15 @@ func isolateGit(t *testing.T) {
 	t.Setenv("GTIX_DIR", "")
 }
 
+// noSquash has sync push each change's commit (git config gtix.squash false), for the tests of
+// what happens commit by commit.
+func noSquash(t *testing.T) {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "gtix.squash")
+	t.Setenv("GIT_CONFIG_VALUE_0", "false")
+}
+
 func run(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command(args[0], args[1:]...)

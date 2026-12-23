@@ -10,6 +10,7 @@ import (
 
 	"gtix.dev/internal/monitor"
 	"gtix.dev/internal/selfupdate"
+	"gtix.dev/internal/store"
 )
 
 // gtix mon takes its settings from git config gtix.monitor.* (the repository's first), a
@@ -112,5 +113,33 @@ func TestMonitorUpdateCheckSetting(t *testing.T) {
 	sh(t, dir, "git", "config", "--local", "gtix.updateCheck", "yes") // git's way of saying on
 	if err := o.Save("updateCheck", "on"); err != nil || newChecker().Load().Off {
 		t.Fatalf("saving on where the repository says yes: %v", err)
+	}
+}
+
+// Squash on sync is gtix.squash, read as sync reads it (git's booleans; anything else leaves
+// it on), saved for every repository, and what sync then does.
+func TestMonitorSquashSetting(t *testing.T) {
+	dir := repoWithStore(t)
+	t.Chdir(dir)
+	read := func() monitor.Options {
+		var o monitor.Options
+		monitorSettings(monCmd(), &o)
+		return o
+	}
+	if o := read(); o.NoSquash || !store.SquashOn(dir) {
+		t.Fatal("not on by default")
+	}
+	for value, off := range map[string]bool{"no": true, "off": true, "false": true, "maybe": false, "yes": false} {
+		sh(t, dir, "git", "config", "--global", "gtix.squash", value)
+		if o := read(); o.NoSquash != off || store.SquashOn(dir) == off {
+			t.Errorf("gtix.squash %q: off %v, sync squashes %v", value, o.NoSquash, store.SquashOn(dir))
+		}
+	}
+	o := read()
+	if err := o.Save("squash", "off"); err != nil || store.SquashOn(dir) {
+		t.Fatalf("saved off: %v, sync squashes %v", err, store.SquashOn(dir))
+	}
+	if err := o.Save("squash", "on"); err != nil || !store.SquashOn(dir) {
+		t.Fatalf("saved on: %v", err)
 	}
 }

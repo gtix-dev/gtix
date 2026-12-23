@@ -153,6 +153,7 @@ func TestSyncReportsOnlyTicketsStillKept(t *testing.T) {
 	for i, collide := range []bool{false, false, true, true, true} {
 		recreate := i == 1 // deleted, then created anew under its id: what was kept is gone
 		a, b, dirA, dirB, tk := twoClones(t)
+		noSquash(t) // the delete is seen in its own commit
 		now := time.Now().UTC().Truncate(time.Second)
 		t.Chdir(dirA)
 		if err := a.Mutate("gtix: delete rp-1", func() error { return a.Delete("rp-1") }); err != nil {

@@ -36,6 +36,7 @@ func kinds(cs []digest.Change) string {
 // new ticket assigned to me as for me. Both clones changed things, so b rebases.
 func TestSyncDigestReportsOnlyTheRemoteSide(t *testing.T) {
 	a, b, dirA, dirB, tk := twoClones(t)
+	noSquash(t) // the summary counts each commit
 	now := tk.Updated.Add(time.Minute)
 	t.Chdir(dirA)
 	put(t, a, &ticket.Ticket{ID: "rp-2", Title: "for bob", Status: ticket.Open, Type: "bug", Priority: 1, Assignee: "bob", Created: now, Updated: now},

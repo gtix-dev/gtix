@@ -111,7 +111,9 @@ at once; a change to `gtix.updateCheck` by hand takes effect at the next day's c
 them all in one commit, as the monitor does),
 `GTIX_PREFIX` (id prefix; default: the prefix and length of the store's ids, else `gt-` + 10 hex), `GTIX_SCOPE` (scope; overrides the branch binding),
 `GTIX_INVERT_SCROLL=1` (the monitor's `--invert-scroll`), `GTIX_NO_UPDATE_CHECK=1` (no daily
-update check; also git config `gtix.updateCheck false`). The monitor's settings are in git config
+update check; also git config `gtix.updateCheck false`). `git config gtix.squash false` has
+`sync` push each change's commit rather than one for all the changes not on origin yet
+([storage.md](storage.md#the-ticket-branch-default)). The monitor's settings are in git config
 `gtix.monitor.*` ([monitor.md](monitor.md#settings)).
 
 Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents

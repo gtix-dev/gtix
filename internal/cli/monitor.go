@@ -26,14 +26,14 @@ func monitorSettings(c *cobra.Command, o *monitor.Options) {
 	get := func(key string) (string, bool) {
 		var stderr strings.Builder
 		args := []string{"config", "--get", monitor.ConfigName(key)}
-		if key == "updateCheck" { // as every gtix command reads it: git's booleans, true or false
+		if monitor.Shared(key) { // as every gtix command reads it: git's booleans, true or false
 			args = []string{"config", "--type=bool", "--get", monitor.ConfigName(key)}
 		}
 		cmd := exec.Command("git", args...)
 		cmd.Stderr = &stderr
 		out, err := cmd.Output()
 		var exit *exec.ExitError
-		if err != nil && key == "updateCheck" { // not set, or not a boolean: the check is on, as in the CLI
+		if err != nil && monitor.Shared(key) { // not set, or not a boolean: on, as in the CLI
 			return "", false
 		}
 		if err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1) && unread == nil { // 1: not set
@@ -72,7 +72,7 @@ func monitorSettings(c *cobra.Command, o *monitor.Options) {
 			return fmt.Errorf("not saved: %s", why)
 		}
 		want := value
-		if key == "updateCheck" { // read back as git's boolean
+		if monitor.Shared(key) { // read back as git's boolean
 			want = map[string]string{"on": "true", "off": "false"}[value]
 		}
 		if v, ok := get(key); ok && v != want {

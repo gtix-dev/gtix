@@ -55,7 +55,10 @@ type Options struct {
 	// NoUpdateCheck switches the daily update check off (Settings; git config gtix.updateCheck):
 	// no ⬆ button for what it finds.
 	NoUpdateCheck bool
-	Edit          func(id string) *exec.Cmd
+	// NoSquash: sync pushes each change's commit rather than one (Settings; git config
+	// gtix.squash, which store.Sync reads on every sync)
+	NoSquash bool
+	Edit     func(id string) *exec.Cmd
 
 	clock func() time.Time // the time now; nil is time.Now (tests pin it)
 }
