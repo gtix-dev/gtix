@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -330,7 +331,7 @@ func TestRepositoryAndBranchAreValidated(t *testing.T) {
 // damage what a newer one wrote.
 func TestNewerFormatIsReadButNotChanged(t *testing.T) {
 	s, tk, _ := one(t)
-	if err := os.WriteFile(filepath.Join(s.Root, FormatFile), []byte("2\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.Root, FormatFile), []byte(strconv.Itoa(FormatVersion+1)+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Get(tk.ID); err != nil {
@@ -662,7 +663,7 @@ func TestCentralCloneMissingTicketsKeepsUnpushedWork(t *testing.T) {
 func TestSyncRefusesANewerFormatOnOrigin(t *testing.T) {
 	a, b, dirA, dirB, _ := twoClones(t)
 	t.Chdir(dirA)
-	run(t, a.Root, "sh", "-c", "echo 2 > .gtix-format && git commit -qam 'format 2' && git push -q")
+	run(t, a.Root, "sh", "-c", fmt.Sprintf("echo %d > .gtix-format && git commit -qam 'format 2' && git push -q", FormatVersion+1))
 	t.Chdir(dirB)
 	addTicket(t, b, "fm-1", "older clone's work")
 	if _, err := b.Sync(); !errors.Is(err, ErrNewerFormat) {

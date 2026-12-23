@@ -2,7 +2,10 @@ package store
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"slices"
 	"strings"
 
@@ -65,19 +68,24 @@ func (s *Store) followRenames() (int, error) {
 	}
 	n, err := s.fold(func() ([]string, error) {
 		var done []string
+		plan := map[string]string{}
 		for _, old := range sortedKeys(need) {
 			to := need[old]
 			if s.Exists(to) { // a ticket of this clone has the id: the rebase settles that clash
 				Notify(fmt.Sprintf("%s was renamed to %s in another clone, but %s is a ticket here too", old, to, to))
 				continue
 			}
-			if err := s.RenameTicket(old, to); err != nil {
-				return nil, err
-			}
+			plan[old] = to
 			done = append(done, old+" → "+to)
 		}
 		if len(done) == 0 {
 			return nil, nil
+		}
+		if err := s.RenameMany(plan); err != nil {
+			return nil, err
+		}
+		if len(done) > 20 {
+			done = append(done[:20], fmt.Sprintf("and %d more", len(done)-20))
 		}
 		return []string{"gtix: followed the renames of another clone: " + strings.Join(done, ", ")}, nil
 	})
@@ -94,7 +102,13 @@ func (s *Store) followRenames() (int, error) {
 // there at onto and is gone upstream, and a log line upstream added says "renamed from" it
 // (a rename's update entry). A chain (x to y to z) maps x to z.
 func (s *Store) upstreamRenames(onto string) (map[string]string, error) {
-	out, err := git(s.Root, "diff", "--no-renames", "--name-only", "--diff-filter=D", onto, s.trackRef(), "--", "tickets/")
+	return s.renamesIn(onto, s.trackRef())
+}
+
+// renamesIn is the renames from..to made: old ticket file gone, a rename line added to the
+// new ticket's log; old → the id it has at to.
+func (s *Store) renamesIn(from, to string) (map[string]string, error) {
+	out, err := git(s.Root, "diff", "--no-renames", "--name-only", "--diff-filter=D", from, to, "--", "tickets/")
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +121,7 @@ func (s *Store) upstreamRenames(onto string) (map[string]string, error) {
 	if len(gone) == 0 {
 		return nil, nil
 	}
-	diff, err := git(s.Root, "diff", "--no-renames", "--no-color", "-U0", onto, s.trackRef(), "--", ":(glob)tickets/*.jsonl")
+	diff, err := git(s.Root, "diff", "--no-renames", "--no-color", "-U0", from, to, "--", ":(glob)tickets/*.jsonl")
 	if err != nil {
 		return nil, err
 	}
@@ -130,6 +144,155 @@ func (s *Store) upstreamRenames(onto string) (map[string]string, error) {
 		}
 	}
 	return renames, nil
+}
+
+// followLocalRenames makes what the rebase took from origin follow the renames made here
+// (local maps old → new id, from before the rebase): a ticket changed there and renamed here
+// came back under its old id beside the new one; the two become the new one (the newer
+// ticket file, both logs), and tickets that refer to an old id refer to the new one. One
+// commit; nothing when nothing needs it.
+func (s *Store) followLocalRenames(local map[string]string) ([]string, error) {
+	if err := beforeFollowLocal(); err != nil {
+		return nil, err
+	}
+	plan := map[string]string{}
+	var merged []string
+	for _, old := range sortedKeys(local) {
+		to := local[old]
+		if !s.Exists(to) { // renamed on, or deleted, later here
+			continue
+		}
+		if !s.renamedFromIn(to, old) { // not the ticket renamed here (an id taken meanwhile)
+			continue
+		}
+		plan[old] = to
+		fixed, err := s.ownID(to)
+		if err != nil {
+			return nil, err
+		}
+		if fixed {
+			merged = append(merged, old)
+		}
+		if s.Exists(old) {
+			if err := s.mergeInto(old, to); err != nil {
+				return nil, err
+			}
+			merged = append(merged, old)
+		}
+	}
+	if len(plan) == 0 {
+		return nil, nil
+	}
+	refs, err := s.rewriteRefs(plan)
+	if err != nil || len(merged) == 0 && !refs {
+		return merged, err
+	}
+	var done []string
+	for _, old := range sortedKeys(plan) {
+		done = append(done, old+" → "+plan[old])
+	}
+	if len(done) > 20 {
+		done = append(done[:20], fmt.Sprintf("and %d more", len(done)-20))
+	}
+	return merged, s.commit("gtix: followed the renames made here in what came from another clone: " + strings.Join(done, ", "))
+}
+
+// beforeFollowLocal runs as followLocalRenames starts: tests fail there.
+var beforeFollowLocal = func() error { return nil }
+
+// renamedFromIn tells whether ticket id's log (as a file: its lines may carry another id
+// yet, see ownID) says it was renamed from old.
+func (s *Store) renamedFromIn(id, old string) bool {
+	data, err := readRegular(s.path(id, ".jsonl"), maxLogSize)
+	if err != nil {
+		return false
+	}
+	for l := range strings.SplitSeq(string(data), "\n") {
+		var en ticket.Entry
+		if strings.Contains(l, `"renamed from `) && json.Unmarshal([]byte(l), &en) == nil && isRename(en, old) {
+			return true
+		}
+	}
+	return false
+}
+
+// ownID gives ticket id's files its id where the rebase put another's: git may pair a
+// ticket renamed here with its old file changed upstream, and merge that change into the new
+// file, old id and log lines included. It tells whether it changed anything.
+func (s *Store) ownID(id string) (bool, error) {
+	changed := false
+	md, err := readRegular(s.path(id, ".md"), maxTicketSize)
+	if err != nil {
+		return false, err
+	}
+	if t, err := ticket.Parse(md); err == nil && t.ID != id {
+		t.ID = id
+		if err := s.Put(t); err != nil {
+			return false, err
+		}
+		changed = true
+	}
+	data, err := readRegular(s.path(id, ".jsonl"), maxLogSize)
+	if errors.Is(err, fs.ErrNotExist) {
+		return changed, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	for l := range strings.SplitSeq(string(data), "\n") {
+		var en ticket.Entry
+		if json.Unmarshal([]byte(l), &en) == nil && en.Ticket != "" && en.Ticket != id {
+			return true, os.WriteFile(s.path(id, ".jsonl"), renameInLog(data, id), 0o644)
+		}
+	}
+	return changed, nil
+}
+
+// mergeInto makes ticket old, back from another clone, part of to: the newer of the two
+// ticket files (by updated) under to's id, the log lines of old that to has not.
+func (s *Store) mergeInto(old, to string) error {
+	o, err := s.Get(old)
+	if err != nil {
+		return err
+	}
+	t, err := s.Get(to)
+	if err != nil {
+		return err
+	}
+	if o.Updated.After(t.Updated) {
+		o.ID = to
+		if err := s.Put(o); err != nil {
+			return err
+		}
+	}
+	theirs, err := readRegular(s.path(old, ".jsonl"), maxLogSize)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	mine, err := readRegular(s.path(to, ".jsonl"), maxLogSize)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	have := map[string]bool{}
+	for l := range strings.SplitSeq(string(mine), "\n") {
+		have[l] = true
+	}
+	out := strings.TrimRight(string(mine), "\n")
+	for l := range strings.SplitSeq(string(renameInLog(theirs, to)), "\n") {
+		if l != "" && !have[l] {
+			out += "\n" + l
+			have[l] = true
+		}
+	}
+	if err := os.WriteFile(s.path(to, ".jsonl"), []byte(strings.TrimLeft(out, "\n")+"\n"), 0o644); err != nil {
+		return err
+	}
+	for _, ext := range []string{".md", ".jsonl"} {
+		if err := os.Remove(s.path(old, ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // renamedHere is the ticket changed here (among changed paths) that was renamed from old, if

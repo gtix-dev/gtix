@@ -269,7 +269,7 @@ func TestSyncKilledWhileFoldingIsPutBack(t *testing.T) {
 	prev := SetNotify(func(m string) { said = append(said, m) })
 	t.Cleanup(func() { SetNotify(prev) })
 	logOnly(t, b, &ticket.Ticket{ID: "rp-1"}) // the next change
-	if got := revParse(b.Root, "rev-parse", "HEAD~1"); got != head || len(said) == 0 || !strings.Contains(said[0], "put back") || len(b.Pending()) != 0 {
+	if got := revParse(b.Root, "rev-parse", "HEAD~1"); got != head || len(said) == 0 || !strings.Contains(said[0], "put the store back") || len(b.Pending()) != 0 {
 		t.Fatalf("not put back: HEAD~1 %s, want %s; said %q; pending %q", got, head, said, b.Pending())
 	}
 	if _, err := os.Stat(b.foldPath()); err == nil {

@@ -96,7 +96,8 @@ a branch to no scope).
 README.md          what the branch is (git stores only)
 .gitattributes     *.jsonl merge=union
 .gitignore         .lock and *.tmp
-.gtix-format       the format version: "1\n"
+.gtix-format       the format version: "1\n"; "2\n" once gtix ids short shortened the ids
+.gtix-ids          "short\n": short ids are on (gtix ids short); absent: off
 tickets/.keep      keeps the directory in git (git stores only; empty)
 tickets/<id>.md    a ticket: YAML frontmatter + markdown description
 tickets/<id>.jsonl the ticket's log: one JSON object per line, append-only
@@ -111,8 +112,10 @@ valid id are reported as errors.
 Outside the store's files, in the store's git directory (`.git/worktrees/<name>/` for a
 worktree, `.git/gtix/.git/` for a central clone), gtix keeps local, never-committed
 files: `gtix-pending` (section 6), `gtix-synced` (the RFC 3339 time of the last successful
-sync, shown by `gtix status`) and `gtix-busy` (a crash marker: while it exists, the next
-change clears stale git locks older than a minute and aborts an interrupted rebase).
+sync, shown by `gtix status`), `gtix-busy` (a crash marker: while it exists, the next
+change clears stale git locks older than a minute and aborts an interrupted rebase) and
+`gtix-fold` (the commit a sync folding local commits, or `gtix ids short`, started from:
+after a crash the next change resets the store to it).
 
 ### 2.1 Reading rules
 
@@ -132,10 +135,21 @@ change clears stale git locks older than a minute and aborts an interrupted reba
 - An id matches `^[A-Za-z0-9][A-Za-z0-9._-]*$` and is the file name stem: the `id` in the
   frontmatter must equal the file name, or the ticket is refused (`checkID`).
 - New ids are `<prefix>-<hex>`. The prefix is `$GTIX_PREFIX`, else the most common prefix
-  among the store's ids of that shape, else `gt`. The hex part has as many digits as the
-  most common shape (counted only for at least 6 hex digits; at most 32), else 10. Digits
-  come from `crypto/rand`; gtix retries up to 20 times on an existing file.
-- Commands accept a unique prefix or suffix of an id.
+  among the store's ids of that shape (at least 6 hex digits; when there are none, of 4 or
+  5), else `gt`. The hex part has as many digits as the most common shape (counted only for
+  at least 6 hex digits; at most 32), else 10. Digits come from `crypto/rand`; gtix retries
+  up to 50 times on an existing file.
+- With short ids on (`.gtix-ids`), the hex part has the fewest digits, at least 4, whose
+  ids number at least 100 times the tickets plus one (`ShortDigits`: 4 up to 654 tickets, 5
+  up to 10484, 6 up to 167771), and an id the branch's history has had is not made again.
+- Switching short ids on (`gtix ids short`) renames, in one commit, every id
+  `<prefix>-<hex>` (lower-case hex, more than n digits) to its first n digits, n the smallest
+  from 4 at which no two ids, nor an id and one the history has had, are the same. Each
+  renamed ticket's log gets an `update` entry `renamed from <old id>`, as `gtix rename`
+  writes; the commit also writes `.gtix-ids` and format 2.
+- Commands accept a unique prefix or suffix of an id. An id no ticket has resolves to the
+  ticket whose log has the `update` entry `renamed from <id>` (when exactly one has, and the
+  id was not deleted later); text that mentions an old id is not rewritten.
 - Ids are not coordinated between clones. Two clones that create the same id offline are
   reconciled by sync (section 7.3).
 

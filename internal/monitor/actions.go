@@ -38,6 +38,7 @@ type verb string
 const (
 	verbEdit   verb = "edit"   // the editor on the ticket
 	verbCreate verb = "create" // a new ticket
+	verbIDs    verb = "ids"    // short ids on or off (Settings)
 )
 
 // past is the verb as the footer reports it done.
@@ -58,6 +59,9 @@ type ask struct {
 	id     string // the ticket it acts on; for create, the epic the new ticket goes under
 	input  string
 	create bool // input is the title of a new ticket
+	// confirm: no input, enter runs args (a store setting); the text says what happens
+	confirm string
+	args    []string
 }
 
 type actDoneMsg struct {
@@ -172,6 +176,13 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		m.act.ask = nil
 		m.flash(sDim.Render(q.a.Name + " cancelled"))
 	case tea.KeyEnter:
+		if q.confirm != "" {
+			if m.busy() {
+				return nil
+			}
+			m.act.ask = nil
+			return m.run(verb(q.a.Name), q.id, q.args)
+		}
 		reason := strings.TrimSpace(q.input)
 		if q.a.NeedsReason && reason == "" {
 			what := "a reason"
@@ -198,7 +209,9 @@ func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 		}
 		return m.run(verb(q.a.Name), q.id, args)
 	default:
-		q.input, _ = editText(q.input, k)
+		if q.confirm == "" {
+			q.input, _ = editText(q.input, k)
+		}
 	}
 	return nil
 }
@@ -262,6 +275,13 @@ func (m *model) done(msg actDoneMsg) {
 	switch {
 	case msg.verb == verbEdit:
 		m.flash(sOK.Render("edited " + msg.id))
+	case msg.verb == verbIDs:
+		say := "short ids: off · new ids are long again"
+		if msg.id == "short" {
+			out := strings.Split(strings.TrimSpace(msg.res.Out), "\n")
+			say = out[len(out)-1] // short ids: on, N tickets renamed
+		}
+		m.flash(sOK.Render(say))
 	case msg.verb == verbCreate:
 		id := msg.res.CreatedID
 		if m.d.full.ByID[id] != nil {
@@ -285,6 +305,9 @@ func (m *model) done(msg actDoneMsg) {
 // askLine is the footer while an action waits for confirmation.
 func (m *model) askLine() string {
 	q := m.act.ask
+	if q.confirm != "" {
+		return trunc(sTitle.Render(q.confirm)+sDim.Render("  enter confirms · esc cancels"), m.w)
+	}
 	need := " · reason: "
 	head := q.a.Name + " " + q.id
 	if q.create {

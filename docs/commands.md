@@ -11,7 +11,7 @@ and the agent integration have pages of their own (see the [README](../README.md
 | Area      | Commands |
 |-----------|----------|
 | Store     | `init` (`--repo`, `--branch`, `--shared`), `sync` (then what came in for you; `--json`), `status`, `import <file>` (`--from gtix\|github`), `export` (`-f json\|md\|html`, `-o file`) |
-| Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `delete <id>... -r why` (one commit; refuses tickets referred to or being worked on unless `--force`; not in the monitor or MCP; `--closed-before 90d [-l label] -r why` instead: the scope's closed tickets closed longer ago (`d`, `w`, or Go's `h`, `m`, `s`; `-A` every scope; one without a known close time is skipped); `--dry-run` lists what would go and what would refuse, without `-r`), `restore <id> [-r why] [--force]` (a deleted ticket and its log back from history, also before the delete was committed; `show` of a deleted id points to it; refuses, without `--force`, an id a live ticket says it was renamed from; when another ticket has the id now, it comes back under a new id), `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
+| Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `delete <id>... -r why` (one commit; refuses tickets referred to or being worked on unless `--force`; not in the monitor or MCP; `--closed-before 90d [-l label] -r why` instead: the scope's closed tickets closed longer ago (`d`, `w`, or Go's `h`, `m`, `s`; `-A` every scope; one without a known close time is skipped); `--dry-run` lists what would go and what would refuse, without `-r`), `restore <id> [-r why] [--force]` (a deleted ticket and its log back from history, also before the delete was committed; `show` of a deleted id points to it; refuses, without `--force`, an id a live ticket says it was renamed from; when another ticket has the id now, it comes back under a new id), `ids [short|long]` (new ids short or long; short also shortens the store's ids), `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
 | Agents    | `context` (your work, its last handoff, what to review, what is next; `--check-handoff` exits 1 when one is due), `agents` (print the instructions for AGENTS.md / CLAUDE.md), `agents --write` (into AGENTS.md and CLAUDE.md, between markers), `mcp` (an MCP server over stdio) |
 | Queries   | `search <words>` (any status and scope; description and log too), `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
@@ -73,7 +73,13 @@ the work. It exits with 1 when it found something, so it can gate a script or CI
 
 ## Ids and lifecycle
 
-Ids can be abbreviated to any unique prefix or suffix. An id a ticket had before `gtix rename`
+Ids can be abbreviated to any unique prefix or suffix. `gtix ids` says how new ids are made;
+`gtix ids short` switches the store to short ids for every clone: new ids get 4 hex digits
+(one more each time the tickets reach 1/100 of the ids of that length), and the ids the store
+has are shortened at once to the fewest digits at which none clash (`gt-1a2b3c4d5e` becomes
+`gt-1a2b`), after a sync and a question (`--yes`, `--dry-run`); other clones need this gtix
+version or a newer one to sync afterwards. `gtix ids long` switches back for new ids, without
+renaming. An id a ticket had before `gtix rename` (or `ids short`)
 still works in every command (and the MCP tools): it acts on the renamed ticket and says so on
 stderr (`gtix: gt-1a2b3c4d5e was renamed to gt-1a2b`), so agents and notes keep their old ids;
 an id two tickets were renamed from, or one also deleted later, is named rather than guessed.

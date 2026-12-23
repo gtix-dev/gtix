@@ -84,6 +84,84 @@ func (s *Store) RenameTicket(old, new string) error {
 	return nil
 }
 
+// RenameMany renames tickets as RenameTicket does, many at once: references are rewritten in
+// one pass over the store. The new ids must be free and the old ones exist; it checks all
+// before it changes anything.
+func (s *Store) RenameMany(plan map[string]string) error {
+	taken := map[string]bool{}
+	for _, old := range sortedKeys(plan) {
+		to := plan[old]
+		if err := ticket.ValidateID(to); err != nil {
+			return err
+		}
+		if _, err := os.Lstat(s.path(to, ".md")); !errors.Is(err, fs.ErrNotExist) || taken[to] {
+			return fmt.Errorf("ticket %s already exists", to)
+		}
+		if !s.Exists(old) {
+			return fmt.Errorf("ticket %s not found", old)
+		}
+		taken[to] = true
+	}
+	for _, old := range sortedKeys(plan) {
+		to := plan[old]
+		t, err := s.Get(old)
+		if err != nil {
+			return err
+		}
+		t.ID = to
+		if err := s.Put(t); err != nil {
+			return err
+		}
+		if err := os.Remove(s.path(old, ".md")); err != nil {
+			return err
+		}
+		if data, err := readRegular(s.path(old, ".jsonl"), maxLogSize); err == nil {
+			if err := writeNew(s.path(to, ".jsonl"), renameInLog(data, to)); err != nil {
+				return err
+			}
+			if err := os.Remove(s.path(old, ".jsonl")); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	_, err := s.rewriteRefs(plan)
+	return err
+}
+
+// rewriteRefs points parents and deps at old ids of plan at their new ids, in one pass over
+// the store; it tells whether it changed any.
+func (s *Store) rewriteRefs(plan map[string]string) (bool, error) {
+	ids, err := s.IDs()
+	if err != nil {
+		return false, err
+	}
+	changedAny := false
+	for _, id := range ids {
+		o, err := s.Get(id)
+		if err != nil {
+			continue // unreadable: reported by every listing already
+		}
+		changed := false
+		if to, ok := plan[o.Parent]; ok {
+			o.Parent, changed = to, true
+		}
+		for i, d := range o.Deps {
+			if to, ok := plan[d]; ok {
+				o.Deps[i], changed = to, true
+			}
+		}
+		if changed {
+			if err := s.Put(o); err != nil {
+				return changedAny, err
+			}
+			changedAny = true
+		}
+	}
+	return changedAny, nil
+}
+
 // renameInLog points every entry of a log at the new id, keeping fields it does not know
 // and lines it cannot read.
 func renameInLog(data []byte, id string) []byte {

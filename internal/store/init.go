@@ -30,7 +30,7 @@ const gitattributes = "*.jsonl merge=union\n"
 
 const gitignore = ".lock\n*.tmp\n"
 
-var formatContent = strconv.Itoa(FormatVersion) + "\n"
+var formatContent = strconv.Itoa(DefaultFormat) + "\n"
 
 // branchReadme is what GitHub and friends show for the ticket branch: where it comes from.
 const branchReadme = `# Tickets

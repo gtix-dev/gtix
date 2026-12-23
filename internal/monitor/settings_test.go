@@ -229,7 +229,7 @@ func TestHidingScopesKeepsTheCursor(t *testing.T) {
 func TestSettingsEdges(t *testing.T) {
 	m := withFinishedScopes(t, time.Now().UTC())
 	m.o.SyncEvery = 2 * time.Minute
-	if got := strings.Join(settings[2].choices(&m.o), " "); got != "off 1m 2m 5m 15m" {
+	if got := strings.Join(settings[2].choices(settings[2].get(&m.o)), " "); got != "off 1m 2m 5m 15m" {
 		t.Fatal(got)
 	}
 	m.set.sel = 2
@@ -254,7 +254,14 @@ func TestSettingsEdges(t *testing.T) {
 	if v := ansi.Strip(m.View()); !strings.Contains(v, "Invert scroll") || !strings.Contains(v, " on ") || len(strings.Split(v, "\n")) != 14 {
 		t.Fatalf("the last setting on a short screen:\n%s", v)
 	}
-	x, y := at(t, m.View(), " off   on ") // its choices
+	x, y := -1, -1 // its choices: the first off/on under its label
+	past := false
+	for i, l := range strings.Split(ansi.Strip(m.View()), "\n") {
+		past = past || strings.Contains(l, "Invert scroll")
+		if j := strings.Index(l, " off   on "); past && j >= 0 && y < 0 {
+			x, y = j, i
+		}
+	}
 	m.Update(tea.MouseMsg{X: x + 8, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 	if !m.o.InvertScroll {
 		t.Fatal("a tap on a setting scrolled into view missed")

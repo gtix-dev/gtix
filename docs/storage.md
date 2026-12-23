@@ -96,7 +96,8 @@ says how to stop using the plain store instead.
 .git/gtix/                 worktree of branch gtix (or a clone of the central repository)
   README.md                  what the branch is, for anyone browsing it
   .gitattributes             *.jsonl merge=union
-  .gtix-format               the store format version (1)
+  .gtix-format               the store format version (1; 2 once ids were shortened)
+  .gtix-ids                  "short" when short ids are on (gtix ids short), for every clone
   tickets/<id>.md            YAML frontmatter (all fields) + markdown description
   tickets/<id>.jsonl         append-only log: create, status, review, handoff, progress, ...
 ```
@@ -108,7 +109,9 @@ Commits on the ticket branch run without the repository's hooks (they guard code
 tickets); your signing configuration applies as usual. A gtix that finds a newer format
 version reads the tickets but refuses to change them, so an old binary on one machine cannot
 damage a store a newer one has upgraded; a store without the marker gets it with its next
-change.
+change. Stores are written as format 1, which every gtix since the marker reads and writes;
+`gtix ids short` makes a store format 2: a gtix that cannot follow renames made in another
+clone would bring the old tickets back, so older ones only read it and refuse to sync.
 
 ## Removing tickets for good
 

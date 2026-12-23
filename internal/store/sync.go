@@ -163,7 +163,11 @@ func (s *Store) Sync() (SyncResult, error) {
 				st = s.Status()
 			}
 			if st.Behind > 0 && st.Ahead > 0 {
-				if err := s.rebaseSettling(&res); err != nil {
+				var local map[string]string // renames made here, which what comes from origin follows
+				if onto := revParse(s.Root, "merge-base", "HEAD", s.trackRef()); onto != "" && s.Repo != "" {
+					local, _ = s.renamesIn(onto, "HEAD")
+				}
+				if err := s.rebaseSettling(&res, local); err != nil {
 					return res, err
 				}
 			} else if st.Behind > 0 {
@@ -201,12 +205,19 @@ func (s *Store) Sync() (SyncResult, error) {
 
 // rebaseSettling rebases; when a local ticket's id was taken upstream meanwhile, it gives the
 // local ticket a new id and rebases again.
-func (s *Store) rebaseSettling(res *SyncResult) error {
+func (s *Store) rebaseSettling(res *SyncResult, local map[string]string) error {
+	before := revParse(s.Root, "rev-parse", "HEAD") // the local commits, not rebased yet
 	for range 20 {
 		var kept []keptNote // this attempt's: a collision starts the rebase over
 		err := s.rebase(res, &kept)
 		var c *IDCollision
 		if !errors.As(err, &c) {
+			if err == nil && len(local) > 0 {
+				if _, ferr := s.followLocalRenames(local); ferr != nil {
+					_ = s.putBack(before) // not rebased: the next sync rebases and follows again
+					return fmt.Errorf("following the renames made here: %w", ferr)
+				}
+			}
 			if err == nil {
 				s.reportKept(res, kept)
 			}
@@ -220,6 +231,11 @@ func (s *Store) rebaseSettling(res *SyncResult) error {
 			continue
 		}
 		res.Renamed = append(res.Renamed, c.ID+" → "+id)
+		for old, to := range local { // a rename here to the id taken there now ends at the new one
+			if to == c.ID {
+				local[old] = id
+			}
+		}
 		Notify(fmt.Sprintf("%s (%q) was also created in another clone: the local one is now %s", c.ID, c.Local, id))
 	}
 	return errors.New("too many id collisions")
@@ -526,7 +542,7 @@ func (s *Store) fold(then func() ([]string, error)) (int, error) {
 	// should gtix die between the reset and the commit, the next change puts the branch and
 	// the files back (recover, by the fold marker); failing that, the lines wait in the
 	// pending file, so the next commit takes the changes up with every line in its message
-	if err := os.WriteFile(s.foldPath(), []byte(head+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(s.foldPath(), []byte(head+" "+onto+"\n"), 0o644); err != nil {
 		return 0, err
 	}
 	defer os.Remove(s.foldPath())
@@ -548,7 +564,7 @@ func (s *Store) fold(then func() ([]string, error)) (int, error) {
 			err = s.stage()
 		}
 		if err != nil {
-			_, _ = git(s.Root, "reset", "-q", "--hard", head)
+			_ = s.putBack(head)
 			_ = os.Remove(s.pendingPath())
 			return 0, err
 		}
@@ -559,11 +575,10 @@ func (s *Store) fold(then func() ([]string, error)) (int, error) {
 		msg = lines[0]
 	}
 	if _, err := git(s.Root, "commit", "-q", "-m", msg); err != nil {
-		mode := "--soft"
+		rerr := func() error { _, e := git(s.Root, "reset", "-q", "--soft", head); return e }()
 		if then != nil { // what then changed goes too
-			mode = "--hard"
+			rerr = s.putBack(head)
 		}
-		rerr := func() error { _, e := git(s.Root, "reset", "-q", mode, head); return e }()
 		if rerr != nil { // the lines stay pending: the next commit takes the changes up
 			return 0, fmt.Errorf("%w; and the branch could not be put back to %s: %v", err, head, rerr)
 		}
@@ -579,7 +594,20 @@ func (s *Store) fold(then func() ([]string, error)) (int, error) {
 	return n, nil
 }
 
-// foldFile holds the commit a fold started from, while it runs: recover puts it back.
+// putBack resets the store to commit head, files written since included: the ticket files
+// and the short ids switch a fold or ShortenIDs may have made (they start from a committed
+// store, so nothing else is lost).
+func (s *Store) putBack(head string) error {
+	if _, err := git(s.Root, "reset", "-q", "--hard", head); err != nil {
+		return err
+	}
+	_, err := git(s.Root, "clean", "-qfx", "--", ":(glob)tickets/*.md", ":(glob)tickets/*.jsonl", IDsFile)
+	return err
+}
+
+// foldFile holds, while a fold or ShortenIDs runs, the commit it started from and the one
+// HEAD is at until it commits: recover puts the first back when HEAD is at either (it died
+// before its commit), and leaves a commit it made.
 const foldFile = "gtix-fold"
 
 func (s *Store) foldPath() string { return filepath.Join(s.adminDir(), foldFile) }

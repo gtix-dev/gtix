@@ -23,6 +23,9 @@ type setting struct {
 	values           []string // the choices, in order: enter or → takes the next one
 	get              func(o *Options) string
 	set              func(o *Options, v string) error // also a value read from git config
+	// store: kept on the ticket branch for every clone, not in git config; a gtix command
+	// changes it (storeChange), its value is the store's (current)
+	store bool
 }
 
 var settings = []setting{
@@ -89,6 +92,9 @@ var settings = []setting{
 			}
 			return err
 		}},
+	{key: "shortIDs", label: "Short ids (this store)", store: true,
+		hint:   "on: new ids get 4 hex digits (more as the store grows), and switching on shortens the ids of every ticket here (old ids keep working; other clones need this gtix version to sync); off: new ids are long again, nothing renamed back (gtix ids)",
+		values: []string{"off", "on"}},
 	{key: "invertScroll", label: "Invert scroll",
 		hint:   "flip the wheel and swipe direction (--invert-scroll)",
 		values: []string{"off", "on"},
@@ -134,6 +140,9 @@ func Shared(key string) bool { return key == "updateCheck" || key == "squash" }
 func ApplySettings(o *Options, get func(key string) (string, bool), keep func(key string) bool) error {
 	var bad []string
 	for _, s := range settings {
+		if s.store {
+			continue
+		}
 		v, ok := get(s.key)
 		if !ok || keep(s.key) {
 			continue
@@ -150,9 +159,11 @@ func ApplySettings(o *Options, get func(key string) (string, bool), keep func(ke
 
 // SettingKeys are the names of the settings, as git config keys under gtix.monitor.
 func SettingKeys() []string {
-	keys := make([]string, len(settings))
-	for i, s := range settings {
-		keys[i] = s.key
+	var keys []string
+	for _, s := range settings {
+		if !s.store {
+			keys = append(keys, s.key)
+		}
 	}
 	return keys
 }
@@ -207,8 +218,7 @@ type settingZone struct {
 
 // choices are the setting's values, with the current one in its place among them by
 // duration when it is none of them (a flag's, or git config's).
-func (s setting) choices(o *Options) []string {
-	cur := s.get(o)
+func (s setting) choices(cur string) []string {
 	if slices.Contains(s.values, cur) {
 		return s.values
 	}
@@ -287,13 +297,16 @@ func (m *model) settingsMouse(e tea.MouseMsg, wheel int) tea.Cmd {
 // applies it now and saves it.
 func (m *model) choose(i, step int, value string) tea.Cmd {
 	s := settings[i]
-	if value == s.get(&m.o) {
+	if value == m.current(s) {
 		return nil // the value it has: a tap on it changes nothing
 	}
 	if value == "" {
-		values := s.choices(&m.o) // with a value of a flag in its place
-		j := slices.Index(values, s.get(&m.o))
+		values := s.choices(m.current(s)) // with a value of a flag in its place
+		j := slices.Index(values, m.current(s))
 		value = values[(j+step+len(values))%len(values)]
+	}
+	if s.store {
+		return m.storeChange(s, value)
 	}
 	if err := s.set(&m.o, value); err != nil {
 		m.flash(sBad.Render(err.Error()))
@@ -345,7 +358,8 @@ func (m *model) settingsView() string {
 		if i == m.set.sel {
 			mark = sTitle.Render("▶ ")
 		}
-		cur, values := s.get(&m.o), s.choices(&m.o)
+		cur := m.current(s)
+		values := s.choices(cur)
 		width := 0
 		for _, v := range values {
 			width += lipgloss.Width(v) + 3
@@ -400,6 +414,44 @@ func (m *model) settingsView() string {
 	if m.o.Save == nil {
 		where = "changes apply to this session"
 	}
+	where += "; Short ids is the store's, for every clone"
 	foot := m.buttonBar(lipgloss.Height(head)+view, []footButton{keyButton("◀ back", tea.KeyMsg{Type: tea.KeyEsc}), keyButton("? help", runeKey('?'))}, m.tail(where))
+	if m.act.ask != nil {
+		foot = trunc(m.askLine(), m.w)
+	}
 	return head + "\n" + body + "\n" + foot
+}
+
+// current is a setting's value: the store's for a store setting.
+func (m *model) current(s setting) string {
+	if !s.store {
+		return s.get(&m.o)
+	}
+	if m.d.at.Short {
+		return "on"
+	}
+	return "off"
+}
+
+// storeChange changes a store setting by its gtix command: switching short ids on renames
+// every ticket, so it asks first (enter confirms, esc cancels).
+func (m *model) storeChange(s setting, value string) tea.Cmd {
+	if m.o.Act == nil {
+		m.flash(sBad.Render("this monitor cannot change the store"))
+		return nil
+	}
+	if !m.d.at.Git || m.d.at.Repo == "" {
+		m.flash(sBad.Render("short ids need a store gtix keeps in git"))
+		return nil
+	}
+	if m.busy() {
+		return nil
+	}
+	if value == "off" {
+		return m.run(verbIDs, "long", []string{"ids", "long"})
+	}
+	m.act.ask = &ask{a: action{Transition: ticket.Transition{Name: string(verbIDs)}}, id: "short",
+		args:    []string{"ids", "short", "--yes"},
+		confirm: "short ids: syncs, shortens the ids of every ticket in this store (old ids keep working), syncs; other clones need this gtix version"}
+	return nil
 }

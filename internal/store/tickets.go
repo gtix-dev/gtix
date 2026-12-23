@@ -26,27 +26,30 @@ const (
 
 // NewID returns an unused id: <prefix>-<hex>. The prefix is $GTIX_PREFIX, else the one most
 // tickets of the store have, else "gt"; the hex part is as long as theirs (at least 6
-// digits), else 10. Ids made by clones that work offline can collide; sync then renames the
-// local ticket.
+// digits), else 10; with short ids (IDsFile) ShortDigits long, and never an id the history
+// has had. Ids made by clones that work offline can collide; sync then renames the local
+// ticket.
 func (s *Store) NewID() (string, error) {
-	prefix, digits := s.idFormat()
-	if p := os.Getenv("GTIX_PREFIX"); p != "" {
-		prefix = p
-	}
-	for range 20 {
+	prefix, digits := s.IDShape()
+	short := s.ShortIDs()
+	for range 50 {
 		b := make([]byte, (digits+1)/2)
-		if _, err := rand.Read(b); err != nil {
+		if _, err := randRead(b); err != nil {
 			return "", err
 		}
 		id := prefix + "-" + hex.EncodeToString(b)[:digits]
-		if _, err := os.Stat(s.path(id, ".md")); errors.Is(err, fs.ErrNotExist) {
+		if _, err := os.Stat(s.path(id, ".md")); errors.Is(err, fs.ErrNotExist) && !(short && s.usedBefore(id)) {
 			return id, nil
 		}
 	}
 	return "", errors.New("could not find a free ticket id")
 }
 
-// idFormat is the prefix and hex length most tickets of the store have.
+// randRead fills new ids; tests fix it.
+var randRead = rand.Read
+
+// idFormat is the prefix most tickets of the store have (among ids of 4 hex digits or more)
+// and the hex length most have (among those of 6 or more), else gt and 10.
 func (s *Store) idFormat() (string, int) {
 	ents, _ := os.ReadDir(filepath.Join(s.Root, "tickets"))
 	type format struct {
@@ -55,6 +58,7 @@ func (s *Store) idFormat() (string, int) {
 	}
 	count := map[format]int{}
 	best, most := format{"gt", 10}, 0
+	short, shortPrefix, shortMost := map[string]int{}, "", 0
 	for _, e := range ents {
 		stem, ok := strings.CutSuffix(e.Name(), ".md")
 		i := strings.LastIndexByte(stem, '-')
@@ -62,13 +66,22 @@ func (s *Store) idFormat() (string, int) {
 			continue
 		}
 		h := stem[i+1:]
-		if len(h) < 6 || strings.Trim(h, "0123456789abcdef") != "" {
+		if len(h) < 4 || strings.Trim(h, "0123456789abcdef") != "" {
+			continue
+		}
+		if len(h) < 6 { // a short id: its prefix counts when no id is longer
+			if short[stem[:i]]++; short[stem[:i]] > shortMost || short[stem[:i]] == shortMost && stem[:i] < shortPrefix {
+				shortPrefix, shortMost = stem[:i], short[stem[:i]]
+			}
 			continue
 		}
 		f := format{stem[:i], min(len(h), 32)}
 		if count[f]++; count[f] > most || count[f] == most && f.prefix+fmt.Sprint(f.digits) < best.prefix+fmt.Sprint(best.digits) {
 			best, most = f, count[f]
 		}
+	}
+	if most == 0 && shortMost > 0 {
+		return shortPrefix, 10
 	}
 	return best.prefix, best.digits
 }

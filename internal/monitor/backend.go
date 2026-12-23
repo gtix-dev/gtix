@@ -16,6 +16,7 @@ type backend interface {
 type storePlace struct {
 	Root, Repo, Branch, Central string
 	Git                         bool
+	Short                       bool // short ids are on (gtix ids)
 }
 
 // storeBackend is a store read through one loader, which keeps the files it parsed while
@@ -32,5 +33,5 @@ func (b *storeBackend) Status() store.SyncStatus        { return b.s.Status() }
 func (b *storeBackend) Commit() (int, error)            { return b.s.Commit() }
 func (b *storeBackend) Sync() (store.SyncResult, error) { return b.s.Sync() }
 func (b *storeBackend) Place() storePlace {
-	return storePlace{Root: b.s.Root, Repo: b.s.Repo, Branch: b.s.Branch, Central: b.s.Central, Git: b.s.Git}
+	return storePlace{Root: b.s.Root, Repo: b.s.Repo, Branch: b.s.Branch, Central: b.s.Central, Git: b.s.Git, Short: b.s.ShortIDs()}
 }

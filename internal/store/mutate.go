@@ -185,13 +185,17 @@ func (s *Store) recover() error {
 			Notify("aborted a sync that was interrupted while rebasing; run `gtix sync` again")
 		}
 		if data, err := os.ReadFile(s.foldPath()); err == nil { // died folding commits: back to before
-			head := strings.TrimSpace(string(data))
-			if _, err := git(s.Root, "cat-file", "-e", head+"^{commit}"); err == nil {
-				if _, err := git(s.Root, "reset", "-q", "--hard", head); err != nil {
-					return fmt.Errorf("an interrupted sync left its commits folded in %s, and putting them back failed: %v", s.Root, err)
+			f := strings.Fields(string(data))
+			head, now := "", revParse(s.Root, "rev-parse", "HEAD")
+			if len(f) == 2 && (now == f[0] || now == f[1]) { // not committed yet
+				head = f[0]
+			}
+			if _, err := git(s.Root, "cat-file", "-e", head+"^{commit}"); head != "" && err == nil {
+				if err := s.putBack(head); err != nil {
+					return fmt.Errorf("an interrupted sync or id shortening left %s half done, and putting it back failed: %v", s.Root, err)
 				}
 				_ = os.Remove(s.pendingPath())
-				Notify("put back the commits of a sync that was interrupted while folding them; run `gtix sync` again")
+				Notify("put the store back as it was before a sync or id shortening that was interrupted; run it again")
 			}
 			_ = os.Remove(s.foldPath())
 		}

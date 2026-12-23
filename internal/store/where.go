@@ -280,10 +280,14 @@ func (s *Store) Where() string {
 
 // The format marker says which version of the store layout a store uses. A gtix that finds
 // a newer one reads the tickets but refuses to change them, so an old binary on one machine
-// cannot damage a store a newer one has upgraded.
+// cannot damage a store a newer one has upgraded. Stores are written as format 1, which every
+// gtix knows; ShortFormat, from the commit that shortens the ids of a store on: a gtix that
+// cannot follow renames made in another clone would bring the old tickets back.
 const (
 	FormatFile    = ".gtix-format"
-	FormatVersion = 1
+	FormatVersion = 2 // the newest this gtix knows
+	DefaultFormat = 1
+	ShortFormat   = 2
 )
 
 // ErrNewerFormat means the store was written by a newer gtix.

@@ -286,6 +286,15 @@ Items of `changes` (`store.Change`):
 | `text` | string | a short sentence without the id and title |
 | `for_me` | boolean | it asks something of the user (their ticket, a review for them, …) |
 
+### `ids --json`
+
+| field | type | |
+|---|---|---|
+| `short` | boolean | short ids are on for this store (`gtix ids short`) |
+| `prefix` | string | the prefix of the next new id |
+| `digits` | integer | the hex digits of the next new id |
+| `tickets` | integer | the tickets of the store |
+
 ### `status --json`
 
 Where the tickets live and the state of this clone, without contacting the remote:

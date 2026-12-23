@@ -152,6 +152,7 @@ screen says so when it does), and a flag given to `gtix mon` before both.
 | Layout at start (`layout`)               | auto, tabs, dashboard      | auto |
 | Update check (`gtix.updateCheck`; off: `GTIX_NO_UPDATE_CHECK=1`) | on, off | on |
 | Squash on sync (`gtix.squash`): one commit for the changes a sync pushes | on, off | on |
+| Short ids (this store): kept on the ticket branch for every clone, not in git config; on asks first, then runs `gtix ids short --yes` (syncs, shortens every ticket's id), off runs `gtix ids long` | off, on | off |
 | Invert scroll (`invertScroll`, `--invert-scroll`) | off, on           | off |
 
 `git config --global gtix.monitor.stale 2d` sets one by hand: durations take `d`, `h` and `m`.
