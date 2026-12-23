@@ -73,8 +73,13 @@ the work. It exits with 1 when it found something, so it can gate a script or CI
 
 ## Ids and lifecycle
 
-Ids can be abbreviated to any unique prefix or suffix. The reading commands (`list`, `show`,
-`ready`, `next`, `query`, ...) take `--json`.
+Ids can be abbreviated to any unique prefix or suffix. An id a ticket had before `gtix rename`
+still works in every command (and the MCP tools): it acts on the renamed ticket and says so on
+stderr (`gtix: gt-1a2b3c4d5e was renamed to gt-1a2b`), so agents and notes keep their old ids;
+an id two tickets were renamed from, or one also deleted later, is named rather than guessed.
+`gtix sync` follows renames made in another clone: local changes to a renamed ticket, or to
+tickets that refer to it, move to the new id (the local commits then become one commit). The
+reading commands (`list`, `show`, `ready`, `next`, `query`, ...) take `--json`.
 
 Lifecycle: `open → in_progress → in_review → closed`, with `reject` back to `in_progress`,
 `stop` back to `open`, `close` from anywhere (needs a reason) and `reopen`. The implementer

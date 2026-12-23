@@ -73,6 +73,11 @@ func (s *Store) idFormat() (string, int) {
 	return best.prefix, best.digits
 }
 
+// isRename tells the log entry a rename writes (gtix rename) from text logged by hand.
+func isRename(en ticket.Entry, from string) bool {
+	return en.Kind == ticket.KindUpdate && en.Msg == "renamed from "+from
+}
+
 // Get reads one ticket.
 func (s *Store) Get(id string) (*ticket.Ticket, error) {
 	if err := ticket.ValidateID(id); err != nil {
@@ -134,7 +139,10 @@ func (s *Store) Exists(id string) bool {
 	return err == nil
 }
 
-// Resolve expands a unique id prefix or suffix to a full id.
+// Resolve expands a unique id prefix or suffix to a full id. An id no ticket has any more,
+// because the ticket was renamed (gtix rename, short ids: its log has the update "renamed
+// from <id>"), resolves to the live ticket that says so, and Notify tells: agents and notes
+// keep their old ids. (A clash settled by sync is not followed: the id stays upstream's.)
 func (s *Store) Resolve(partial string) (string, error) {
 	if err := ticket.ValidateID(partial); err != nil {
 		return "", err
@@ -155,6 +163,17 @@ func (s *Store) Resolve(partial string) (string, error) {
 	}
 	switch len(hits) {
 	case 0:
+		if to := s.RenamedTo(partial); len(to) == 1 {
+			// last deleted in a commit, not renamed (a file gone since the last commit is no
+			// telling which): which ticket is meant is the user's to say
+			if d, gone := s.Deleted(partial); gone && !d.Pending {
+				return "", fmt.Errorf("ticket %s was renamed to %s", partial, to[0])
+			}
+			Notify(fmt.Sprintf("%s was renamed to %s", partial, to[0]))
+			return to[0], nil
+		} else if len(to) > 1 {
+			return "", fmt.Errorf("ticket %s was renamed to %s", partial, strings.Join(to, ", "))
+		}
 		return "", fmt.Errorf("ticket %s not found", partial)
 	case 1:
 		return hits[0], nil

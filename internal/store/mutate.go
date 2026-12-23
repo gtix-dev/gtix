@@ -184,6 +184,17 @@ func (s *Store) recover() error {
 			}
 			Notify("aborted a sync that was interrupted while rebasing; run `gtix sync` again")
 		}
+		if data, err := os.ReadFile(s.foldPath()); err == nil { // died folding commits: back to before
+			head := strings.TrimSpace(string(data))
+			if _, err := git(s.Root, "cat-file", "-e", head+"^{commit}"); err == nil {
+				if _, err := git(s.Root, "reset", "-q", "--hard", head); err != nil {
+					return fmt.Errorf("an interrupted sync left its commits folded in %s, and putting them back failed: %v", s.Root, err)
+				}
+				_ = os.Remove(s.pendingPath())
+				Notify("put back the commits of a sync that was interrupted while folding them; run `gtix sync` again")
+			}
+			_ = os.Remove(s.foldPath())
+		}
 		if clean {
 			_ = os.Remove(marker)
 		}

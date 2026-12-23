@@ -488,14 +488,21 @@ func depCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var deps []string
+			resolved := map[string]string{} // as given: what it resolves to, if anything
 			for _, d := range args[1:] {
+				resolved[d] = d // a dependency on a ticket that is gone, given in full
 				if id, err := s.Resolve(d); err == nil {
-					d = id
-				} // else: a dependency on a ticket that is gone, given in full
-				deps = append(deps, d)
+					resolved[d] = id
+				}
 			}
 			_, err = change(s, args[0], "dep rm", func(t *ticket.Ticket) ([]ticket.Entry, error) {
+				var deps []string // an id the ticket has as given is that one (a stale dep on a renamed id)
+				for given, id := range resolved {
+					if slices.Contains(t.Deps, given) {
+						id = given
+					}
+					deps = append(deps, id)
+				}
 				n := len(t.Deps)
 				t.Deps = slices.DeleteFunc(t.Deps, func(d string) bool { return slices.Contains(deps, d) })
 				if len(t.Deps) == n {

@@ -142,12 +142,22 @@ func (s *Store) Sync() (SyncResult, error) {
 				}
 				tip = revParse(s.Root, "rev-parse", "--verify", "-q", s.trackRef())
 			}
+			if st.Behind > 0 && st.Ahead > 0 && s.Repo != "" { // the local work follows renames made upstream
+				n, err := s.followRenames()
+				if err != nil {
+					return res, err
+				}
+				if n > 1 && SquashOn(s.Root) {
+					res.Squashed = n
+				}
+				st = s.Status()
+			}
 			// one commit to replay, and to push; never in a GTIX_DIR store, whose branch is its
 			// owner's (as recover leaves it alone)
 			if st.Ahead > 1 && s.Repo != "" && SquashOn(s.Root) {
 				n, err := s.squash()
 				if err != nil { // the branch is as it was: its commits go up as they are
-					Notify("gtix: pushing the commits as they are, not squashed: " + err.Error())
+					Notify("pushing the commits as they are, not squashed: " + err.Error())
 				}
 				res.Squashed = n
 				st = s.Status()
@@ -484,7 +494,12 @@ func SquashOn(dir string) bool {
 // squash makes the commits not on origin yet one, its message every change they made (a
 // batch's lines rather than its "gtix: N changes"), and returns how many that is. The changes
 // stay as they were; should the commit fail, so does the branch.
-func (s *Store) squash() (int, error) {
+func (s *Store) squash() (int, error) { return s.fold(nil) }
+
+// fold is squash with a change made to the folded commit: then, run after the reset, edits the
+// work tree and returns lines for the message. A commit that fails puts back the branch, and
+// what then changed (the tree was committed before: sync commits first).
+func (s *Store) fold(then func() ([]string, error)) (int, error) {
 	onto := revParse(s.Root, "merge-base", "HEAD", s.trackRef())
 	head := revParse(s.Root, "rev-parse", "--verify", "-q", "HEAD")
 	if onto == "" || head == "" {
@@ -505,11 +520,16 @@ func (s *Store) squash() (int, error) {
 			}
 		}
 	}
-	if len(lines) < 2 {
+	if len(lines) < 2 && then == nil {
 		return 0, nil
 	}
-	// the changes' lines wait in the pending file first: should gtix die between the reset and
-	// the commit, the next commit takes the staged changes up with every line in its message
+	// should gtix die between the reset and the commit, the next change puts the branch and
+	// the files back (recover, by the fold marker); failing that, the lines wait in the
+	// pending file, so the next commit takes the changes up with every line in its message
+	if err := os.WriteFile(s.foldPath(), []byte(head+"\n"), 0o644); err != nil {
+		return 0, err
+	}
+	defer os.Remove(s.foldPath())
 	for _, l := range lines {
 		if err := s.addPending(l); err != nil {
 			_ = os.Remove(s.pendingPath())
@@ -521,9 +541,29 @@ func (s *Store) squash() (int, error) {
 		return 0, err
 	}
 	afterSquashReset()
+	n := len(lines)
+	if then != nil {
+		more, err := then()
+		if err == nil {
+			err = s.stage()
+		}
+		if err != nil {
+			_, _ = git(s.Root, "reset", "-q", "--hard", head)
+			_ = os.Remove(s.pendingPath())
+			return 0, err
+		}
+		lines = append(lines, more...)
+	}
 	msg := fmt.Sprintf("gtix: %d changes\n\n%s", len(lines), strings.Join(lines, "\n"))
+	if len(lines) == 1 {
+		msg = lines[0]
+	}
 	if _, err := git(s.Root, "commit", "-q", "-m", msg); err != nil {
-		rerr := func() error { _, e := git(s.Root, "reset", "-q", "--soft", head); return e }()
+		mode := "--soft"
+		if then != nil { // what then changed goes too
+			mode = "--hard"
+		}
+		rerr := func() error { _, e := git(s.Root, "reset", "-q", mode, head); return e }()
 		if rerr != nil { // the lines stay pending: the next commit takes the changes up
 			return 0, fmt.Errorf("%w; and the branch could not be put back to %s: %v", err, head, rerr)
 		}
@@ -536,8 +576,13 @@ func (s *Store) squash() (int, error) {
 		return 0, err
 	}
 	_ = os.Remove(s.pendingPath())
-	return len(lines), nil
+	return n, nil
 }
+
+// foldFile holds the commit a fold started from, while it runs: recover puts it back.
+const foldFile = "gtix-fold"
+
+func (s *Store) foldPath() string { return filepath.Join(s.adminDir(), foldFile) }
 
 // afterSquashReset runs between squash's reset and its commit: tests die there.
 var afterSquashReset = func() {}

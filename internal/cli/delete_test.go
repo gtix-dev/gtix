@@ -180,9 +180,9 @@ func TestRestoreADeletedTicket(t *testing.T) {
 	if _, _, err := gtixErr(t, dir, "restore", "gt-0000000000"); err == nil || !strings.Contains(err.Error(), "never deleted") {
 		t.Fatalf("restoring a ticket that never existed: %v", err)
 	}
-	gtix(t, dir, "rename", child, "gt-moved")
-	if _, _, err := gtixErr(t, dir, "show", child); err == nil || strings.Contains(err.Error(), "was deleted") {
-		t.Fatalf("show of a renamed id: %v", err)
+	gtix(t, dir, "rename", child, "gt-moved") // deleted, restored, then renamed: the rename is what it is now
+	if out, _, err := gtixErr(t, dir, "show", child); err != nil || !strings.Contains(out, "gt-moved") {
+		t.Fatalf("show of a renamed id: %v\n%s", err, out)
 	}
 }
 
@@ -234,8 +234,8 @@ func TestRestoreNamesAndPendingRenames(t *testing.T) {
 	gtix(t, dir, "restore", "aa-d")
 	t.Setenv("GTIX_DEFER_COMMIT", "1")
 	gtix(t, dir, "rename", "aa-live", "aa-new")
-	if _, _, err := gtixErr(t, dir, "show", "aa-live"); err == nil || !strings.Contains(err.Error(), "renamed to aa-new") {
-		t.Fatalf("show of an id renamed, not committed: %v", err)
+	if out, stderr, err := gtixErr(t, dir, "show", "aa-live"); err != nil || !strings.Contains(out, "aa-new") || !strings.Contains(stderr, "aa-live was renamed to aa-new") {
+		t.Fatalf("show of an id renamed, not committed: %v\n%s%s", err, out, stderr)
 	}
 	if _, _, err := gtixErr(t, dir, "restore", "aa-live"); err == nil || !strings.Contains(err.Error(), "--force restores") {
 		t.Fatalf("restore of an id renamed, not committed: %v", err)
@@ -440,5 +440,81 @@ func TestClosedAt(t *testing.T) {
 	tk.ClosedAt = at(1)
 	if got := closedAt(tk, log); !got.Equal(at(1)) {
 		t.Fatal(got)
+	}
+}
+
+// An old id keeps working in every command after a rename (short ids keep the start of the
+// old one), also after a second rename and without a dash, and says what it is now, once;
+// one that two tickets were renamed from is named, not guessed; a part of an old id is not
+// an id, and "renamed from" logged by hand is no rename.
+func TestOldIDsFollowTheRename(t *testing.T) {
+	dir := repoWithStore(t)
+	old := strings.TrimSpace(first(gtix(t, dir, "create", "long one")))
+	short := old[:7] // gt- and 4 digits
+	gtix(t, dir, "rename", old, short)
+	_, stderr, err := gtixErr(t, dir, "log", old, "still reachable")
+	if err != nil || strings.TrimSpace(stderr) != "gtix: "+old+" was renamed to "+short {
+		t.Fatalf("log by the old id: %v %q", err, stderr)
+	}
+	gtix(t, dir, "rename", short, "gt-other")
+	if _, _, err := gtixErr(t, dir, "update", old, "-p", "P1"); err != nil {
+		t.Fatalf("update by the first id after two renames: %v", err)
+	}
+	if out, _ := gtix(t, dir, "show", "gt-other"); !strings.Contains(out, "P1") || !strings.Contains(out, "still reachable") {
+		t.Fatalf("the changes went elsewhere:\n%s", out)
+	}
+	if _, _, err := gtixErr(t, dir, "log", old[len(old)-4:], "x"); err == nil {
+		t.Fatal("a part of an old id resolved")
+	}
+	gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", "no dash"))), "bb")
+	gtix(t, dir, "rename", "bb", "cc-1")
+	if _, _, err := gtixErr(t, dir, "log", "bb", "logged by the old id"); err != nil {
+		t.Fatalf("an id without a dash: %v", err)
+	}
+	if out, _ := gtix(t, dir, "show", "cc-1"); !strings.Contains(out, "logged by the old id") {
+		t.Fatalf("an id without a dash: the entry went elsewhere:\n%s", out)
+	}
+	hand := strings.TrimSpace(first(gtix(t, dir, "create", "says so by hand")))
+	gtix(t, dir, "log", hand, "renamed from gt-nothere1")
+	if _, _, err := gtixErr(t, dir, "log", "gt-nothere1", "x"); err == nil {
+		t.Fatal("a log line by hand counted as a rename")
+	}
+	// x renamed to y; a new ticket takes x and is renamed to z: two tickets were x
+	gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", "first x"))), "xx-1")
+	gtix(t, dir, "rename", "xx-1", "yy-1")
+	gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", "second x"))), "xx-1")
+	gtix(t, dir, "rename", "xx-1", "zz-1")
+	if _, _, err := gtixErr(t, dir, "log", "xx-1", "x"); err == nil || !strings.Contains(err.Error(), "yy-1") || !strings.Contains(err.Error(), "zz-1") {
+		t.Fatalf("two tickets renamed from it: %v", err)
+	}
+}
+
+// A dependency left on an id that was renamed since (gtix check suggests dep rm for it) is
+// removed as given, not turned into the renamed ticket's id.
+func TestDepRmOfAStaleDepOnARenamedID(t *testing.T) {
+	dir := repoWithStore(t)
+	x := strings.TrimSpace(first(gtix(t, dir, "create", "x")))
+	tk := strings.TrimSpace(first(gtix(t, dir, "create", "t")))
+	gtix(t, dir, "rename", x, "gt-y")
+	t.Chdir(dir)
+	s, err := store.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Mutate("stale", func() error {
+		got, err := s.Get(tk)
+		if err != nil {
+			return err
+		}
+		got.Deps = []string{x}
+		return s.Put(got)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := gtixErr(t, dir, "dep", "rm", tk, x); err != nil {
+		t.Fatalf("dep rm of the stale dep: %v", err)
+	}
+	if got, _ := s.Get(tk); len(got.Deps) != 0 {
+		t.Fatalf("deps left: %v", got.Deps)
 	}
 }

@@ -12,19 +12,8 @@ import (
 // -f: an ignore rule of the user (core.excludesFile) or on the branch must not keep them, or
 // their logs, out of the history without a word.
 func (s *Store) commit(msg string) error {
-	if _, err := git(s.Root, "add", "-A", "--", "."); err != nil {
+	if err := s.stage(); err != nil {
 		return err
-	}
-	var specs []string // only patterns that match: git refuses a pathspec that matches nothing
-	for _, ext := range []string{"md", "jsonl"} {
-		if found, _ := filepath.Glob(filepath.Join(s.Root, "tickets", "*."+ext)); len(found) > 0 {
-			specs = append(specs, ":(glob)tickets/*."+ext)
-		}
-	}
-	if len(specs) > 0 {
-		if _, err := git(s.Root, append([]string{"add", "-A", "-f", "--"}, specs...)...); err != nil {
-			return err
-		}
 	}
 	pending := s.Pending()
 	if _, err := git(s.Root, "diff", "--cached", "--quiet"); err == nil {
@@ -50,6 +39,25 @@ func (s *Store) commit(msg string) error {
 		return e
 	}
 	_ = os.Remove(s.pendingPath())
+	return nil
+}
+
+// stage adds every change of the store to the index, the ticket files with -f (see commit).
+func (s *Store) stage() error {
+	if _, err := git(s.Root, "add", "-A", "--", "."); err != nil {
+		return err
+	}
+	var specs []string // only patterns that match: git refuses a pathspec that matches nothing
+	for _, ext := range []string{"md", "jsonl"} {
+		if found, _ := filepath.Glob(filepath.Join(s.Root, "tickets", "*."+ext)); len(found) > 0 {
+			specs = append(specs, ":(glob)tickets/*."+ext)
+		}
+	}
+	if len(specs) > 0 {
+		if _, err := git(s.Root, append([]string{"add", "-A", "-f", "--"}, specs...)...); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

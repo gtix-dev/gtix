@@ -87,7 +87,7 @@ func (s *Store) RenamedTo(id string) []string {
 			continue
 		}
 		log, _ := parseLog(data)
-		if slices.ContainsFunc(log, func(en ticket.Entry) bool { return en.Msg == "renamed from "+id }) {
+		if slices.ContainsFunc(log, func(en ticket.Entry) bool { return isRename(en, id) }) {
 			out = append(out, live)
 		}
 	}
