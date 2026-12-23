@@ -518,3 +518,53 @@ func TestDepRmOfAStaleDepOnARenamedID(t *testing.T) {
 		t.Fatalf("deps left: %v", got.Deps)
 	}
 }
+
+// A deleted ticket whose id another ticket has now (renamed onto it) is restored under a new
+// id, its log pointing there and saying so; the live ticket is left as it is.
+func TestRestoreUnderANewIDWhenTaken(t *testing.T) {
+	dir := repoWithStore(t)
+	gone := strings.TrimSpace(first(gtix(t, dir, "create", "the deleted one")))
+	gtix(t, dir, "log", gone, "its own history")
+	gtix(t, dir, "delete", gone, "-r", "done")
+	time.Sleep(1100 * time.Millisecond) // a creation time of its own
+	other := strings.TrimSpace(first(gtix(t, dir, "create", "the live one")))
+	gtix(t, dir, "rename", other, gone)
+	out, stderr, err := gtixErr(t, dir, "restore", gone[:len(gone)-2]) // a part of the id will do
+	if err != nil || !strings.Contains(stderr, gone+" is another ticket's id now: the deleted one is restored as ") {
+		t.Fatalf("%v: %s %s", err, out, stderr)
+	}
+	as := strings.Fields(out)[1]
+	if as == gone {
+		t.Fatalf("restored over the live ticket: %s", out)
+	}
+	show, _ := gtix(t, dir, "show", as)
+	if !strings.Contains(show, "the deleted one") || !strings.Contains(show, "its own history") || !strings.Contains(show, "restored as "+as) {
+		t.Fatalf("restored:\n%s", show)
+	}
+	if live, _ := gtix(t, dir, "show", gone); !strings.Contains(live, "the live one") || strings.Contains(live, "its own history") {
+		t.Fatalf("the live ticket changed:\n%s", live)
+	}
+	t.Chdir(dir)
+	s, err := store.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	log, err := s.Log(as)
+	if err != nil || len(log) < 3 {
+		t.Fatalf("log of %s: %v %v", as, log, err)
+	}
+	for _, en := range log {
+		if en.Ticket != as {
+			t.Fatalf("an entry of %s points at %s", as, en.Ticket)
+		}
+	}
+	if msg, _ := exec.Command("git", "-C", s.Root, "log", "-1", "--format=%s").Output(); !strings.Contains(string(msg), "restore "+gone+" as "+as) {
+		t.Fatalf("commit message %q", msg)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", gone); err == nil { // restored already
+		t.Fatal("restored twice")
+	}
+	if ids, _ := s.IDs(); len(ids) != 2 {
+		t.Fatalf("tickets %v", ids)
+	}
+}

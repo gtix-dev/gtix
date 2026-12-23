@@ -313,44 +313,70 @@ References other tickets had to it, removed by delete --force, are not restored:
 again with gtix update --parent or gtix dep add. gtix check lists the parent and dependencies
 of the restored ticket that are gone meanwhile. When a live ticket was renamed from the id
 (its log says so), restore refuses, as it would copy that ticket; --force restores anyway,
-and takes the exact id given also when live ids start with it.`,
+and takes the exact id given also when live ids start with it. When another ticket has the
+id now (renamed onto it, as shortening ids may do), the deleted one comes back under a new
+id, and its log says so.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
 			if err != nil {
 				return err
 			}
+			as := "" // a new id, when a live ticket has the deleted one's (renamed onto it)
 			id, err := s.ResolveDeleted(args[0])
 			if _, ok := s.Deleted(args[0]); err != nil && force && ok {
 				id, err = args[0], nil // the exact id, also when live ones start with it
 			}
 			if err != nil {
+				if live, rerr := s.Resolve(args[0]); rerr == nil {
+					if _, ok := s.DeletedBefore(live); ok {
+						if as, err = s.NewID(); err == nil {
+							id = live
+						}
+					}
+				}
+			}
+			if err != nil {
 				return err
 			}
-			if to := s.RenamedTo(id); len(to) > 0 && !force {
+			if to := s.RenamedTo(id); len(to) > 0 && !force && as == "" {
 				return fmt.Errorf("%s was renamed to %s (its log says so): restoring %s would copy it; --force restores the deleted %s anyway",
 					id, strings.Join(to, ", "), id, id)
 			}
 			var t *ticket.Ticket
-			err = s.Mutate(commitMsg("restore", id), func() error {
-				d, err := s.Restore(id)
+			to := id
+			if as != "" {
+				to = as
+			}
+			what := id
+			if as != "" {
+				what = id + " as " + as
+			}
+			err = s.Mutate(commitMsg("restore", what), func() error {
+				d, err := s.RestoreAs(id, to)
 				if err != nil {
 					return err
 				}
 				msg := fmt.Sprintf("restored: deleted in %.7s by %s on %s", d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
+				if as != "" {
+					msg = fmt.Sprintf("restored as %s (%s is another ticket's now): deleted in %.7s by %s on %s", as, id, d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
+				}
 				if d.Pending {
 					msg = "restored: deleted here before it was committed"
 				}
 				if r := strings.TrimSpace(reason); r != "" {
 					msg += ": " + r
 				}
-				if t, err = s.Get(id); err != nil {
+				if t, err = s.Get(to); err != nil {
 					return err
 				}
-				return s.Append(entry(id, ticket.KindUpdate, msg))
+				return s.Append(entry(to, ticket.KindUpdate, msg))
 			})
 			if err != nil {
 				return err
+			}
+			if as != "" {
+				fmt.Fprintf(os.Stderr, "gtix: %s is another ticket's id now: the deleted one is restored as %s\n", id, as)
 			}
 			fmt.Println(render.Line(t))
 			for _, ref := range append([]string{t.Parent}, t.Deps...) {

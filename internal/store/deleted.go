@@ -45,6 +45,42 @@ func (s *Store) deleted(id string) (Deletion, bool, error) {
 	if _, err := git(s.Root, "cat-file", "-e", "HEAD:"+path); err == nil { // gone, not committed yet
 		return Deletion{Pending: true}, true, nil
 	}
+	return s.lastDeletion(id)
+}
+
+// DeletedBefore is Deleted for an id another ticket has now (renamed onto it): the last
+// commit that deleted an earlier ticket of that id, unless a live ticket is that one (the
+// same ticket, or restored already under a new id): told by the creation time, which
+// restore and rename keep.
+func (s *Store) DeletedBefore(id string) (Deletion, bool) {
+	if !s.Git || ticket.ValidateID(id) != nil || !s.Exists(id) {
+		return Deletion{}, false
+	}
+	d, ok, _ := s.lastDeletion(id)
+	if !ok {
+		return d, false
+	}
+	live, err := s.Get(id)
+	md, berr := s.blobAt(d.source(), id+".md", maxTicketSize)
+	if err != nil || berr != nil {
+		return d, false
+	}
+	gone, err := ticket.Parse([]byte(md))
+	if err != nil || gone.Created.Equal(live.Created) {
+		return d, false
+	}
+	ids, _ := s.IDs()
+	for _, other := range ids { // restored already, under a new id
+		if o, err := s.Get(other); err == nil && o.Created.Equal(gone.Created) {
+			return d, false
+		}
+	}
+	return d, true
+}
+
+// lastDeletion is the last commit that deleted ticket id, not counting renames.
+func (s *Store) lastDeletion(id string) (Deletion, bool, error) {
+	path := "tickets/" + id + ".md"
 	out, err := git(s.Root, "log", "-1", "--diff-filter=D", "--format=%H%x00%an%x00%aI%x00%s", "HEAD", "--", path)
 	if err != nil {
 		return Deletion{}, false, err
@@ -160,17 +196,27 @@ func (s *Store) neverDeleted(id string) error {
 // Restore writes ticket id and its log back as they were before they were deleted. Call it
 // inside Mutate. It refuses when a ticket with that id exists now, and writes nothing unless
 // both files can be read back.
-func (s *Store) Restore(id string) (Deletion, error) {
+func (s *Store) Restore(id string) (Deletion, error) { return s.RestoreAs(id, id) }
+
+// RestoreAs is Restore under the id as: for a deleted ticket whose id a live ticket has now
+// (DeletedBefore), as is a new one; its log entries point at it.
+func (s *Store) RestoreAs(id, as string) (Deletion, error) {
 	if err := ticket.ValidateID(id); err != nil {
 		return Deletion{}, err
 	}
-	if s.Exists(id) {
-		return Deletion{}, fmt.Errorf("ticket %s exists: there is nothing to restore", id)
+	if err := ticket.ValidateID(as); err != nil {
+		return Deletion{}, err
+	}
+	if s.Exists(as) {
+		return Deletion{}, fmt.Errorf("ticket %s exists: there is nothing to restore", as)
 	}
 	if !s.Git {
 		return Deletion{}, errors.New("this store keeps no history: there is nothing to restore from")
 	}
 	d, ok, err := s.deleted(id)
+	if as != id {
+		d, ok = s.DeletedBefore(id)
+	}
 	if err != nil {
 		return d, err
 	}
@@ -192,13 +238,21 @@ func (s *Store) Restore(id string) (Deletion, error) {
 	if err != nil {
 		return d, err
 	}
-	if err := writeNew(s.path(id, ".md"), []byte(md)); err != nil {
+	if as != id {
+		t.ID = as
+		if err := s.Put(t); err != nil {
+			return d, err
+		}
+		if log != "" {
+			log = string(renameInLog([]byte(log), as))
+		}
+	} else if err := writeNew(s.path(id, ".md"), []byte(md)); err != nil {
 		return d, err
 	}
 	if log == "" {
 		return d, nil
 	}
-	return d, writeNew(s.path(id, ".jsonl"), []byte(log))
+	return d, writeNew(s.path(as, ".jsonl"), []byte(log))
 }
 
 // blobAt is the file tickets/<name> at revision rev, "" when rev has none; one larger than
