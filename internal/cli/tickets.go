@@ -109,7 +109,9 @@ func (f *fields) apply(s *store.Store, c *cobra.Command, t *ticket.Ticket) ([]st
 	}
 	if set("parent") {
 		t.Parent = ""
-		if f.parent != "-" {
+		if f.parent != "-" && t.ID == "" {
+			t.Parent = f.parent // create finds it under the lock
+		} else if f.parent != "-" {
 			id, err := s.Resolve(f.parent)
 			if err != nil {
 				return nil, err
@@ -227,6 +229,9 @@ func clearDash(v string) string {
 
 // checkParent refuses a parent that is the ticket itself or one of its descendants.
 func checkParent(s *store.Store, id, parent string) error {
+	if id == "" { // a new ticket: nothing is below it yet
+		return nil
+	}
 	get := func(id string) *ticket.Ticket {
 		t, _ := s.Get(id) // nil when it cannot be read
 		return t
@@ -253,12 +258,8 @@ func createCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			id, err := s.NewID()
-			if err != nil {
-				return err
-			}
 			ts := now()
-			t := &ticket.Ticket{ID: id, Title: args[0], Status: ticket.Open, Type: ticket.TypeTask, Priority: 2,
+			t := &ticket.Ticket{Title: args[0], Status: ticket.Open, Type: ticket.TypeTask, Priority: 2,
 				Branch: coderepo.Branch(), Created: ts, Updated: ts}
 			if _, err := f.apply(s, c, t); err != nil {
 				return err
@@ -269,23 +270,31 @@ func createCmd() *cobra.Command {
 				return err
 			}
 			t.Scope = v.Name()
-			if t.Parent != "" && !c.Flags().Changed("scope") {
-				if p, err := s.Get(t.Parent); err == nil && p.Scope != "" {
-					t.Scope = p.Scope
+			// the ids under the lock: another gtix may draw the same now, or rename tickets
+			err = s.MutateAs(func() (string, error) {
+				var err error
+				if t.ID, err = s.NewID(); err != nil {
+					return "", err
 				}
-			}
-			for _, d := range splitList(f.deps) {
-				did, err := s.Resolve(d)
-				if err != nil {
-					return err
+				if t.Parent != "" {
+					if t.Parent, err = s.Resolve(t.Parent); err != nil {
+						return "", err
+					}
+					if p, err := s.Get(t.Parent); err == nil && p.Scope != "" && !c.Flags().Changed("scope") {
+						t.Scope = p.Scope
+					}
 				}
-				t.Deps = append(t.Deps, did)
-			}
-			err = s.Mutate(commitMsg("create", id), func() error {
+				for _, d := range splitList(f.deps) {
+					did, err := s.Resolve(d)
+					if err != nil {
+						return "", err
+					}
+					t.Deps = append(t.Deps, did)
+				}
 				if err := s.Put(t); err != nil {
-					return err
+					return "", err
 				}
-				return s.Append(entry(id, ticket.KindCreate, t.Title))
+				return commitMsg("create", t.ID), s.Append(entry(t.ID, ticket.KindCreate, t.Title))
 			})
 			if err != nil {
 				return err
@@ -294,9 +303,9 @@ func createCmd() *cobra.Command {
 				return printJSON(t)
 			}
 			if t.Scope != "" {
-				fmt.Fprintf(os.Stderr, "gtix: %s joins scope %s\n", id, t.Scope)
+				fmt.Fprintf(os.Stderr, "gtix: %s joins scope %s\n", t.ID, t.Scope)
 			}
-			fmt.Println(id)
+			fmt.Println(t.ID)
 			return nil
 		},
 	}
@@ -431,8 +440,9 @@ func editCmd() *cobra.Command {
 				if !t.Updated.Equal(before.Updated) {
 					return nil, errRaced
 				}
+				after.ID = t.ID // renamed meanwhile, perhaps
 				*t = *after
-				return []ticket.Entry{entry(id, ticket.KindUpdate, "edited")}, nil
+				return []ticket.Entry{entry(t.ID, ticket.KindUpdate, "edited")}, nil
 			})
 			if errors.Is(err, errRaced) {
 				return fmt.Errorf("%s %w; nothing saved, your edit is in %s", id, err, tmp.Name())
@@ -453,19 +463,19 @@ func depCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var deps []string
-			for _, d := range args[1:] {
-				id, err := s.Resolve(d)
-				if err != nil {
-					return err
-				}
-				deps = append(deps, id)
-			}
-			sn, _, err := loadAll(s)
-			if err != nil {
-				return err
-			}
 			_, err = change(s, args[0], "dep add", func(t *ticket.Ticket) ([]ticket.Entry, error) {
+				var deps []string
+				for _, d := range args[1:] {
+					id, err := s.Resolve(d)
+					if err != nil {
+						return nil, err
+					}
+					deps = append(deps, id)
+				}
+				sn, _, err := loadAll(s)
+				if err != nil {
+					return nil, err
+				}
 				for _, d := range deps {
 					if d == t.ID || ticket.DependsOn(sn.Tickets, d, t.ID) {
 						return nil, fmt.Errorf("%s -> %s would create a cycle", t.ID, d)
@@ -488,14 +498,14 @@ func depCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			resolved := map[string]string{} // as given: what it resolves to, if anything
-			for _, d := range args[1:] {
-				resolved[d] = d // a dependency on a ticket that is gone, given in full
-				if id, err := s.Resolve(d); err == nil {
-					resolved[d] = id
-				}
-			}
 			_, err = change(s, args[0], "dep rm", func(t *ticket.Ticket) ([]ticket.Entry, error) {
+				resolved := map[string]string{} // as given: what it resolves to, if anything
+				for _, d := range args[1:] {
+					resolved[d] = d // a dependency on a ticket that is gone, given in full
+					if id, err := s.Resolve(d); err == nil {
+						resolved[d] = id
+					}
+				}
 				var deps []string // an id the ticket has as given is that one (a stale dep on a renamed id)
 				for given, id := range resolved {
 					if slices.Contains(t.Deps, given) {
@@ -529,15 +539,16 @@ sync renames a local ticket on its own when its id was taken upstream meanwhile.
 			if err != nil {
 				return err
 			}
-			id, err := s.Resolve(args[0])
-			if err != nil {
-				return err
-			}
-			err = s.Mutate(commitMsg("rename", id+" to "+args[1]), func() error {
-				if err := s.RenameTicket(id, args[1]); err != nil {
-					return err
+			id := ""
+			err = s.MutateAs(func() (string, error) {
+				var err error
+				if id, err = s.Resolve(args[0]); err != nil {
+					return "", err
 				}
-				return s.Append(entry(args[1], ticket.KindUpdate, "renamed from "+id))
+				if err := s.RenameTicket(id, args[1]); err != nil {
+					return "", err
+				}
+				return commitMsg("rename", id+" to "+args[1]), s.Append(entry(args[1], ticket.KindUpdate, "renamed from "+id))
 			})
 			if err != nil {
 				return err

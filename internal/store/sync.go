@@ -44,7 +44,7 @@ func (s *Store) Status() SyncStatus {
 		return st
 	}
 	st.Tracking = true
-	if out, err := git(s.Root, "rev-list", "--left-right", "--count", s.branch()+"..."+s.trackRef()); err == nil {
+	if out, err := git(s.Root, "rev-list", "--left-right", "--count", "refs/heads/"+s.branch()+"..."+s.trackRef()); err == nil {
 		if f := strings.Fields(out); len(f) == 2 {
 			st.Ahead, _ = strconv.Atoi(f[0])
 			st.Behind, _ = strconv.Atoi(f[1])
@@ -138,19 +138,18 @@ func (s *Store) Sync() (SyncResult, error) {
 			res.Pulled += st.Behind
 			if st.Behind > 0 { // the digest spans from the first divergence to the last fetch
 				if base == "" {
-					base = revParse(s.Root, "merge-base", s.branch(), s.trackRef())
+					base = revParse(s.Root, "merge-base", "refs/heads/"+s.branch(), s.trackRef())
 				}
 				tip = revParse(s.Root, "rev-parse", "--verify", "-q", s.trackRef())
 			}
-			if st.Behind > 0 && st.Ahead > 0 && s.Repo != "" { // the local work follows renames made upstream
-				n, err := s.followRenames()
-				if err != nil {
-					return res, err
+			if st.Behind > 0 && st.Ahead > 0 { // renames on one side that meet work on the other
+				if onto := revParse(s.Root, "merge-base", "HEAD", s.trackRef()); onto != "" {
+					if done, err := s.mergeRenames(&res, onto); err != nil {
+						return res, err
+					} else if done {
+						st = s.Status()
+					}
 				}
-				if n > 1 && SquashOn(s.Root) {
-					res.Squashed = n
-				}
-				st = s.Status()
 			}
 			// one commit to replay, and to push; never in a GTIX_DIR store, whose branch is its
 			// owner's (as recover leaves it alone)
@@ -163,22 +162,22 @@ func (s *Store) Sync() (SyncResult, error) {
 				st = s.Status()
 			}
 			if st.Behind > 0 && st.Ahead > 0 {
-				var local map[string]string // renames made here, which what comes from origin follows
-				if onto := revParse(s.Root, "merge-base", "HEAD", s.trackRef()); onto != "" && s.Repo != "" {
-					local, _ = s.renamesIn(onto, "HEAD")
-				}
-				if err := s.rebaseSettling(&res, local); err != nil {
+				if err := s.rebaseSettling(&res); err != nil {
 					return res, err
 				}
 			} else if st.Behind > 0 {
-				if _, err := git(s.Root, "merge", "-q", "--ff-only", s.trackRef()); err != nil {
+				if err := s.fastForward(); err != nil {
 					return res, err
 				}
 			}
 		}
 		ahead := s.Status().Ahead
 		if !s.Status().Tracking {
-			out, _ := git(s.Root, "rev-list", "--count", s.branch())
+			// the full name: a branch "tickets" is a directory here too
+			out, err := git(s.Root, "rev-list", "--count", "refs/heads/"+s.branch())
+			if err != nil {
+				return res, err
+			}
 			ahead, _ = strconv.Atoi(strings.TrimSpace(out))
 		}
 		if ahead == 0 {
@@ -203,21 +202,30 @@ func (s *Store) Sync() (SyncResult, error) {
 	}
 }
 
+// fastForward moves the branch to origin's. Should it die with git halfway through the files, the
+// next change puts them back (the fold marker) rather than commit them.
+func (s *Store) fastForward() error {
+	head := revParse(s.Root, "rev-parse", "HEAD")
+	if err := os.WriteFile(s.foldPath(), []byte(head+" "+head+"\n"), 0o644); err != nil {
+		return err
+	}
+	beforeFastForward()
+	_, err := git(s.Root, "merge", "-q", "--ff-only", s.trackRef())
+	_ = os.Remove(s.foldPath())
+	return err
+}
+
+// beforeFastForward runs before the fast-forward: tests die there.
+var beforeFastForward = func() {}
+
 // rebaseSettling rebases; when a local ticket's id was taken upstream meanwhile, it gives the
 // local ticket a new id and rebases again.
-func (s *Store) rebaseSettling(res *SyncResult, local map[string]string) error {
-	before := revParse(s.Root, "rev-parse", "HEAD") // the local commits, not rebased yet
+func (s *Store) rebaseSettling(res *SyncResult) error {
 	for range 20 {
 		var kept []keptNote // this attempt's: a collision starts the rebase over
 		err := s.rebase(res, &kept)
 		var c *IDCollision
 		if !errors.As(err, &c) {
-			if err == nil && len(local) > 0 {
-				if _, ferr := s.followLocalRenames(local); ferr != nil {
-					_ = s.putBack(before) // not rebased: the next sync rebases and follows again
-					return fmt.Errorf("following the renames made here: %w", ferr)
-				}
-			}
 			if err == nil {
 				s.reportKept(res, kept)
 			}
@@ -231,11 +239,6 @@ func (s *Store) rebaseSettling(res *SyncResult, local map[string]string) error {
 			continue
 		}
 		res.Renamed = append(res.Renamed, c.ID+" → "+id)
-		for old, to := range local { // a rename here to the id taken there now ends at the new one
-			if to == c.ID {
-				local[old] = id
-			}
-		}
 		Notify(fmt.Sprintf("%s (%q) was also created in another clone: the local one is now %s", c.ID, c.Local, id))
 	}
 	return errors.New("too many id collisions")
@@ -361,6 +364,10 @@ func (s *Store) resolve(file string) (deleted string, err error) {
 			return "", err
 		}
 	}
+	if !okOurs && !okTheirs { // renamed to two names, says git: the names have the files
+		_, err := git(s.Root, "rm", "-q", "-f", "--ignore-unmatch", "--", file)
+		return "", err
+	}
 	var merged []byte
 	switch {
 	case !strings.HasPrefix(file, "tickets/"): // the branch's own files: upstream wins
@@ -464,8 +471,11 @@ func unionLines(a, b []byte) []byte {
 	seen := map[string]bool{}
 	var lines []string
 	for l := range strings.SplitSeq(string(a)+"\n"+string(b), "\n") {
-		if l = strings.TrimSpace(l); l != "" && !seen[l] {
-			seen[l] = true
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		if k := logKey(l); !seen[k] { // a line a rename wrote anew is the same line
+			seen[k] = true
 			lines = append(lines, l)
 		}
 	}
@@ -510,12 +520,7 @@ func SquashOn(dir string) bool {
 // squash makes the commits not on origin yet one, its message every change they made (a
 // batch's lines rather than its "gtix: N changes"), and returns how many that is. The changes
 // stay as they were; should the commit fail, so does the branch.
-func (s *Store) squash() (int, error) { return s.fold(nil) }
-
-// fold is squash with a change made to the folded commit: then, run after the reset, edits the
-// work tree and returns lines for the message. A commit that fails puts back the branch, and
-// what then changed (the tree was committed before: sync commits first).
-func (s *Store) fold(then func() ([]string, error)) (int, error) {
+func (s *Store) squash() (int, error) {
 	onto := revParse(s.Root, "merge-base", "HEAD", s.trackRef())
 	head := revParse(s.Root, "rev-parse", "--verify", "-q", "HEAD")
 	if onto == "" || head == "" {
@@ -524,19 +529,11 @@ func (s *Store) fold(then func() ([]string, error)) (int, error) {
 	if merges, _ := git(s.Root, "rev-list", "--merges", onto+"..HEAD"); strings.TrimSpace(merges) != "" {
 		return 0, errors.New("a merge among the commits") // squashing would drop its other parent
 	}
-	out, err := git(s.Root, "log", "--reverse", "--format=%B%x00", onto+"..HEAD")
+	lines, err := s.messages(onto)
 	if err != nil {
 		return 0, err
 	}
-	var lines []string
-	for _, m := range strings.Split(out, "\x00") {
-		for l := range strings.SplitSeq(strings.TrimSpace(m), "\n") {
-			if l = strings.TrimSpace(l); l != "" && !batchSubject.MatchString(l) {
-				lines = append(lines, l)
-			}
-		}
-	}
-	if len(lines) < 2 && then == nil {
+	if len(lines) < 2 {
 		return 0, nil
 	}
 	// should gtix die between the reset and the commit, the next change puts the branch and
@@ -557,45 +554,49 @@ func (s *Store) fold(then func() ([]string, error)) (int, error) {
 		return 0, err
 	}
 	afterSquashReset()
-	n := len(lines)
-	if then != nil {
-		more, err := then()
-		if err == nil {
-			err = s.stage()
-		}
-		if err != nil {
-			_ = s.putBack(head)
-			_ = os.Remove(s.pendingPath())
-			return 0, err
-		}
-		lines = append(lines, more...)
-	}
-	msg := fmt.Sprintf("gtix: %d changes\n\n%s", len(lines), strings.Join(lines, "\n"))
-	if len(lines) == 1 {
-		msg = lines[0]
-	}
-	if _, err := git(s.Root, "commit", "-q", "-m", msg); err != nil {
-		rerr := func() error { _, e := git(s.Root, "reset", "-q", "--soft", head); return e }()
-		if then != nil { // what then changed goes too
-			rerr = s.putBack(head)
-		}
+	if _, err := git(s.Root, "commit", "-q", "-m", batchMessage(lines)); err != nil {
+		_, rerr := git(s.Root, "reset", "-q", "--soft", head)
 		if rerr != nil { // the lines stay pending: the next commit takes the changes up
 			return 0, fmt.Errorf("%w; and the branch could not be put back to %s: %v", err, head, rerr)
 		}
 		_ = os.Remove(s.pendingPath())
-		if low := strings.ToLower(err.Error()); strings.Contains(low, "sign") || strings.Contains(low, "passphrase") || strings.Contains(low, "load key") {
-			if h := signingHint(s.Root); h != "" {
-				return 0, fmt.Errorf("%w (%s)", err, h)
-			}
+		if h := signingHintFor(s.Root, err); h != "" {
+			return 0, fmt.Errorf("%w (%s)", err, h)
 		}
 		return 0, err
 	}
 	_ = os.Remove(s.pendingPath())
-	return n, nil
+	return len(lines), nil
+}
+
+// messages is every change the commits onto..HEAD made, a line each (a batch's lines rather than
+// its "gtix: N changes"), oldest first.
+func (s *Store) messages(onto string) ([]string, error) {
+	out, err := git(s.Root, "log", "--reverse", "--format=%B%x00", onto+"..HEAD")
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for _, m := range strings.Split(out, "\x00") {
+		for l := range strings.SplitSeq(strings.TrimSpace(m), "\n") {
+			if l = strings.TrimSpace(l); l != "" && !batchSubject.MatchString(l) {
+				lines = append(lines, l)
+			}
+		}
+	}
+	return lines, nil
+}
+
+// batchMessage is the message of a commit of these changes.
+func batchMessage(lines []string) string {
+	if len(lines) == 1 {
+		return lines[0]
+	}
+	return fmt.Sprintf("gtix: %d changes\n\n%s", len(lines), strings.Join(lines, "\n"))
 }
 
 // putBack resets the store to commit head, files written since included: the ticket files
-// and the short ids switch a fold or ShortenIDs may have made (they start from a committed
+// and the short ids switch a merge or ShortenIDs may have made (they start from a committed
 // store, so nothing else is lost).
 func (s *Store) putBack(head string) error {
 	if _, err := git(s.Root, "reset", "-q", "--hard", head); err != nil {
@@ -605,7 +606,7 @@ func (s *Store) putBack(head string) error {
 	return err
 }
 
-// foldFile holds, while a fold or ShortenIDs runs, the commit it started from and the one
+// foldFile holds, while squash, mergeRenames, fastForward or ShortenIDs runs, the commit it started from and the one
 // HEAD is at until it commits: recover puts the first back when HEAD is at either (it died
 // before its commit), and leaves a commit it made.
 const foldFile = "gtix-fold"

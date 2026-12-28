@@ -150,10 +150,18 @@ also holds for two agents that act under the same name.`,
 			if _, err := s.Sync(); err != nil {
 				return fmt.Errorf("started locally but could not push the claim: %w", err)
 			}
-			if got, err := s.Get(t.ID); err == nil && (got.Assignee != t.Assignee || got.Claim != t.Claim) {
-				return fmt.Errorf("%s was claimed concurrently by %s", t.ID, got.Assignee)
+			id, err := s.Resolve(t.ID) // another clone may have renamed it meanwhile
+			if err != nil {
+				return fmt.Errorf("cannot tell whether the claim holds: %w", err)
 			}
-			fmt.Println(render.Line(t))
+			got, err := s.Get(id)
+			if err != nil {
+				return fmt.Errorf("cannot tell whether the claim holds: %w", err)
+			}
+			if got.Assignee != t.Assignee || got.Claim != t.Claim {
+				return fmt.Errorf("%s was claimed concurrently by %s", got.ID, got.Assignee)
+			}
+			fmt.Println(render.Line(got))
 			return nil
 		},
 	}
@@ -173,12 +181,12 @@ func logCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			id, err := s.Resolve(args[0])
-			if err != nil {
-				return err
-			}
-			return s.Mutate(commitMsg("log", id), func() error {
-				return s.Append(entry(id, ticket.Kind(kind), args[1]))
+			return s.MutateAs(func() (string, error) {
+				id, err := s.Resolve(args[0])
+				if err != nil {
+					return "", err
+				}
+				return commitMsg("log", id), s.Append(entry(id, ticket.Kind(kind), args[1]))
 			})
 		},
 	}
@@ -200,13 +208,15 @@ func handoffCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			id, err := s.Resolve(args[0])
-			if err != nil {
-				return err
-			}
-			e := atHead(entry(id, ticket.KindHandoff, ""))
-			e.Handoff = &h
-			return s.Mutate(commitMsg("handoff", id), func() error { return s.Append(e) })
+			return s.MutateAs(func() (string, error) {
+				id, err := s.Resolve(args[0])
+				if err != nil {
+					return "", err
+				}
+				e := atHead(entry(id, ticket.KindHandoff, ""))
+				e.Handoff = &h
+				return commitMsg("handoff", id), s.Append(e)
+			})
 		},
 	}
 	c.Flags().StringArrayVar(&h.Done, "done", nil, "what is done (repeatable)")

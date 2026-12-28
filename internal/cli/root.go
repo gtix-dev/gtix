@@ -114,49 +114,49 @@ func change(s *store.Store, partial, verb string, fn func(t *ticket.Ticket) ([]t
 // changeMany is change for several tickets in one commit: fn is applied to all of them
 // first, and nothing is written unless it succeeds for every one.
 func changeMany(s *store.Store, partials []string, verb string, fn func(t *ticket.Ticket) ([]ticket.Entry, error)) ([]*ticket.Ticket, error) {
-	var ids []string
-	for _, p := range partials {
-		id, err := s.Resolve(p)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(ids, id) {
-			ids = append(ids, id)
-		}
-	}
-	what := ids[0]
-	if len(ids) > 1 {
-		what = fmt.Sprintf("%d tickets", len(ids))
-	}
 	var ts []*ticket.Ticket
-	err := s.Mutate(commitMsg(verb, what), func() error {
+	err := s.MutateAs(func() (string, error) {
+		var ids []string // under the lock: another gtix may be renaming tickets
+		for _, p := range partials {
+			id, err := s.Resolve(p)
+			if err != nil {
+				return "", err
+			}
+			if !slices.Contains(ids, id) {
+				ids = append(ids, id)
+			}
+		}
+		what := ids[0]
+		if len(ids) > 1 {
+			what = fmt.Sprintf("%d tickets", len(ids))
+		}
 		var entries []ticket.Entry
 		for _, id := range ids {
 			t, err := s.Get(id)
 			if err != nil {
-				return err
+				return "", err
 			}
 			es, err := fn(t)
 			if err != nil {
 				if len(ids) > 1 {
 					err = fmt.Errorf("%s: %w (nothing was changed)", id, err)
 				}
-				return err
+				return "", err
 			}
 			t.Updated = now()
 			ts, entries = append(ts, t), append(entries, es...)
 		}
 		for _, t := range ts {
 			if err := s.Put(t); err != nil {
-				return err
+				return "", err
 			}
 		}
 		for _, e := range entries {
 			if err := s.Append(e); err != nil {
-				return err
+				return "", err
 			}
 		}
-		return nil
+		return commitMsg(verb, what), nil
 	})
 	return ts, err
 }

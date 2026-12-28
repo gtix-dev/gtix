@@ -58,11 +58,8 @@ func decodeImport(from string, data []byte, s *store.Store) ([]ImportTicket, err
 // Imported GitHub ids do not change it: their last part is not hex, so the store does not
 // count them as a format.
 func idPrefix(s *store.Store) (string, error) {
-	id, err := s.NewID()
-	if err != nil {
-		return "", err
-	}
-	return id[:strings.LastIndexByte(id, '-')], nil
+	prefix, _ := s.IDShape()
+	return prefix, nil
 }
 
 // importedIssues maps the URL of each issue imported before to its ticket, from the link

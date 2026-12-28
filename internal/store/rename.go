@@ -126,18 +126,16 @@ func (s *Store) RenameMany(plan map[string]string) error {
 			return err
 		}
 	}
-	_, err := s.rewriteRefs(plan)
-	return err
+	return s.rewriteRefs(plan)
 }
 
 // rewriteRefs points parents and deps at old ids of plan at their new ids, in one pass over
-// the store; it tells whether it changed any.
-func (s *Store) rewriteRefs(plan map[string]string) (bool, error) {
+// the store.
+func (s *Store) rewriteRefs(plan map[string]string) error {
 	ids, err := s.IDs()
 	if err != nil {
-		return false, err
+		return err
 	}
-	changedAny := false
 	for _, id := range ids {
 		o, err := s.Get(id)
 		if err != nil {
@@ -154,25 +152,22 @@ func (s *Store) rewriteRefs(plan map[string]string) (bool, error) {
 		}
 		if changed {
 			if err := s.Put(o); err != nil {
-				return changedAny, err
+				return err
 			}
-			changedAny = true
 		}
 	}
-	return changedAny, nil
+	return nil
 }
 
 // renameInLog points every entry of a log at the new id, keeping fields it does not know
-// and lines it cannot read.
+// and lines it cannot read, and the order of the fields where it can.
 func renameInLog(data []byte, id string) []byte {
 	var out bytes.Buffer
+	to, _ := json.Marshal(id)
 	for line := range bytes.SplitSeq(bytes.TrimRight(data, "\n"), []byte("\n")) {
 		var m map[string]json.RawMessage
-		if json.Unmarshal(line, &m) == nil {
-			m["ticket"], _ = json.Marshal(id)
-			if b, err := json.Marshal(m); err == nil {
-				line = b
-			}
+		if json.Unmarshal(line, &m) == nil && !bytes.Equal(m["ticket"], to) {
+			line = withTicket(line, m, to)
 		}
 		out.Write(line)
 		out.WriteByte('\n')
@@ -180,12 +175,29 @@ func renameInLog(data []byte, id string) []byte {
 	return out.Bytes()
 }
 
+// withTicket is a log line, whose fields are m, with the ticket field to.
+func withTicket(line []byte, m map[string]json.RawMessage, to []byte) []byte {
+	if from, ok := m["ticket"]; ok { // in place, when the first such text is the field
+		at := append([]byte(`"ticket":`), from...)
+		b := bytes.Replace(line, at, append([]byte(`"ticket":`), to...), 1)
+		var n map[string]json.RawMessage
+		if json.Unmarshal(b, &n) == nil && bytes.Equal(n["ticket"], to) {
+			return b
+		}
+	}
+	m["ticket"] = to
+	if b, err := json.Marshal(m); err == nil {
+		return b
+	}
+	return line
+}
+
 // settleCollision squashes the unpushed commits into one, so that a rebase no longer replays
 // the commit that created the colliding ticket, and gives that ticket a new id in it. A
 // ticket created and deleted here since the last sync is in none of them: then nothing is
 // renamed, and the id it returns is "".
 func (s *Store) settleCollision(c *IDCollision) (string, error) {
-	if base, err := git(s.Root, "merge-base", s.branch(), s.trackRef()); err == nil {
+	if base, err := git(s.Root, "merge-base", "refs/heads/"+s.branch(), s.trackRef()); err == nil {
 		if _, err := git(s.Root, "reset", "-q", "--soft", strings.TrimSpace(base)); err != nil {
 			return "", err
 		}

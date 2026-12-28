@@ -68,10 +68,26 @@ func headBranch(dir string) string {
 	return strings.TrimSpace(out)
 }
 
+// rebasedBranch is the branch a rebase stopped in the store is of (HEAD is on none then), "" when
+// there is none.
+func (s *Store) rebasedBranch() string {
+	for _, dir := range []string{"rebase-merge", "rebase-apply"} {
+		if name, err := os.ReadFile(filepath.Join(s.adminDir(), dir, "head-name")); err == nil {
+			if b, ok := strings.CutPrefix(strings.TrimSpace(string(name)), "refs/heads/"); ok {
+				return b
+			}
+		}
+	}
+	return ""
+}
+
 // openAt opens the store whose files are at root (a worktree or a clone), reading its branch
 // and, for a clone, the central repository it came from.
 func openAt(root, repo string) *Store {
 	s := &Store{Root: root, Git: true, Repo: repo, Branch: headBranch(root)}
+	if s.Branch == "" {
+		s.Branch = s.rebasedBranch()
+	}
 	if fi, err := os.Stat(filepath.Join(root, ".git")); err == nil && fi.IsDir() {
 		url, _ := git(root, "config", "--get", "remote."+Remote+".url")
 		s.Central = strings.TrimSpace(url)

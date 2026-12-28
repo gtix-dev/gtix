@@ -32,10 +32,7 @@ func (s *Store) commit(msg string) error {
 	}
 	if _, err := git(s.Root, "commit", "-q", "-m", msg); err != nil {
 		e := &UncommittedError{Err: err}
-		if low := strings.ToLower(err.Error()); strings.Contains(low, "sign") || strings.Contains(low, "passphrase") ||
-			strings.Contains(low, "load key") || strings.Contains(low, "failed to write commit object") {
-			e.Hint = signingHint(s.Root)
-		}
+		e.Hint = signingHintFor(s.Root, err)
 		return e
 	}
 	_ = os.Remove(s.pendingPath())
@@ -98,6 +95,17 @@ func NeedsYou(err error) bool {
 		}
 	}
 	return false
+}
+
+// signingHintFor is signingHint when a commit failed with err for its signature, else "".
+func signingHintFor(dir string, err error) string {
+	low := strings.ToLower(err.Error())
+	for _, s := range []string{"sign", "passphrase", "load key", "failed to write commit object"} {
+		if strings.Contains(low, s) {
+			return signingHint(dir)
+		}
+	}
+	return ""
 }
 
 // signingHint says how to unlock the key git signs commits with, when it signs them.

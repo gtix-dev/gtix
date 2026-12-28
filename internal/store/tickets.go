@@ -32,13 +32,20 @@ const (
 func (s *Store) NewID() (string, error) {
 	prefix, digits := s.IDShape()
 	short := s.ShortIDs()
+	var used map[string]bool
+	if short {
+		var err error
+		if used, err = s.everUsed(); err != nil {
+			return "", err
+		}
+	}
 	for range 50 {
 		b := make([]byte, (digits+1)/2)
 		if _, err := randRead(b); err != nil {
 			return "", err
 		}
 		id := prefix + "-" + hex.EncodeToString(b)[:digits]
-		if _, err := os.Stat(s.path(id, ".md")); errors.Is(err, fs.ErrNotExist) && !(short && s.usedBefore(id)) {
+		if _, err := os.Stat(s.path(id, ".md")); errors.Is(err, fs.ErrNotExist) && !(short && s.usedBefore(id, used)) {
 			return id, nil
 		}
 	}
@@ -155,43 +162,57 @@ func (s *Store) Exists(id string) bool {
 // Resolve expands a unique id prefix or suffix to a full id. An id no ticket has any more,
 // because the ticket was renamed (gtix rename, short ids: its log has the update "renamed
 // from <id>"), resolves to the live ticket that says so, and Notify tells: agents and notes
-// keep their old ids. (A clash settled by sync is not followed: the id stays upstream's.)
+// keep their old ids. When other tickets have ids that start or end with it, it is ambiguous.
+// (A clash settled by sync is not followed: the id stays upstream's.)
 func (s *Store) Resolve(partial string) (string, error) {
-	if err := ticket.ValidateID(partial); err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(s.path(partial, ".md")); err == nil {
-		return partial, nil
-	}
-	entries, err := os.ReadDir(s.ticketsDir())
+	hits, err := s.Matching(partial)
 	if err != nil {
 		return "", err
 	}
-	var hits []string
-	for _, e := range entries {
-		id, ok := strings.CutSuffix(e.Name(), ".md")
-		if ok && ticket.ValidateID(id) == nil && (strings.HasPrefix(id, partial) || strings.HasSuffix(id, partial)) {
-			hits = append(hits, id)
-		}
+	if len(hits) == 1 && hits[0] == partial {
+		return partial, nil
 	}
-	switch len(hits) {
-	case 0:
-		if to := s.RenamedTo(partial); len(to) == 1 {
-			// last deleted in a commit, not renamed (a file gone since the last commit is no
-			// telling which): which ticket is meant is the user's to say
-			if d, gone := s.Deleted(partial); gone && !d.Pending {
-				return "", fmt.Errorf("ticket %s was renamed to %s", partial, to[0])
-			}
-			Notify(fmt.Sprintf("%s was renamed to %s", partial, to[0]))
-			return to[0], nil
-		} else if len(to) > 1 {
-			return "", fmt.Errorf("ticket %s was renamed to %s", partial, strings.Join(to, ", "))
+	to := s.RenamedTo(partial)
+	for _, id := range to {
+		hits = slices.DeleteFunc(hits, func(h string) bool { return h == id })
+	}
+	switch {
+	case len(to) > 0 && len(hits) > 0:
+		return "", fmt.Errorf("ambiguous id %s: %s was renamed from it, and it is part of %s", partial, strings.Join(to, ", "), strings.Join(hits, ", "))
+	case len(to) > 1:
+		return "", fmt.Errorf("ticket %s was renamed to %s", partial, strings.Join(to, ", "))
+	case len(to) == 1:
+		// last deleted in a commit, not renamed (a file gone since the last commit is no
+		// telling which): which ticket is meant is the user's to say
+		if d, gone := s.Deleted(partial); gone && !d.Pending {
+			return "", fmt.Errorf("ticket %s was renamed to %s, and another ticket that had the id since was deleted", partial, to[0])
 		}
+		Notify(fmt.Sprintf("%s was renamed to %s", partial, to[0]))
+		return to[0], nil
+	case len(hits) == 0:
 		return "", fmt.Errorf("ticket %s not found", partial)
-	case 1:
+	case len(hits) == 1:
 		return hits[0], nil
 	}
 	return "", fmt.Errorf("ambiguous id %s: %s", partial, strings.Join(hits, ", "))
+}
+
+// Matching is the live tickets partial names by the ids they have now: the one with that id,
+// else those whose id starts or ends with it.
+func (s *Store) Matching(partial string) ([]string, error) {
+	if err := ticket.ValidateID(partial); err != nil {
+		return nil, err
+	}
+	if s.Exists(partial) {
+		return []string{partial}, nil
+	}
+	ids, err := s.IDs()
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(ids, func(id string) bool {
+		return !strings.HasPrefix(id, partial) && !strings.HasSuffix(id, partial)
+	}), nil
 }
 
 // CheckSize says whether Put would accept the ticket, so that a caller writing many (an

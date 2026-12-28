@@ -38,7 +38,8 @@ line each); that commit is what the rebase replays onto what came in, so a confl
 once. Nothing on `origin` is ever rewritten, and the first push of a branch keeps its history;
 a branch in `GTIX_DIR` (its owner's) and commits with a merge among them are pushed as they
 are, as they are when the commit cannot be made (a signing key the monitor cannot unlock:
-sync says so).
+sync says so). One exception: when a rename in one clone meets work in another (or a delete
+meets the first log entry of a ticket that had none, as imported ones do), the local commits always become one, a branch in `GTIX_DIR` and a merge included, and sync says so.
 The tickets' logs keep every change with its time and actor either way.
 `git config --global gtix.squash false` (or the monitor's Settings) pushes each commit instead.
 
@@ -163,13 +164,17 @@ gtix repairs what a crash or a hand edit leaves behind, says so on stderr (in th
 in the footer), and never guesses where data could be lost. It cleans up git state only after
 its own crash: while it changes the store it keeps a marker in the worktree's git directory,
 and a rebase or lock found without that marker is somebody's own git work, which gtix
-leaves alone (and refuses to change tickets until the rebase is finished). Stores in
-`GTIX_DIR` are never cleaned up.
+leaves alone (and refuses to change tickets until the rebase is finished). In a store in
+`GTIX_DIR` it only puts back what its own sync left half made while following a rename, and
+not over other files you changed since: then it says how to do it. Wherever it puts files back,
+those with changes git does not have are first copied to `gtix-saved/` in the store's git
+directory, and it names them.
 
 | Left behind | What happens |
 |-------------|--------------|
-| a sync killed in the middle of a rebase | the rebase is aborted before the next change or sync; if that fails, nothing is changed |
-| git lock files (`index.lock`, `HEAD.lock`, the branch's ref lock) left by a crashed gtix | removed when older than a minute (a fresh one may belong to a running git: the change fails, and is retried later) |
+| a sync killed in the middle of a rebase | the rebase is undone before the next change or sync, half-written files included; if that fails, nothing is changed |
+| a sync or `gtix ids short` killed while it made its commit or took in new ones | the store is put back as it was before the next change or sync; run it again |
+| git lock files (`index.lock`, `HEAD.lock`, the ref lock of the branch or of origin's) left by a crashed gtix | removed when older than a minute (a fresh one may belong to a running git: the change fails, and is retried later) |
 | files written but not committed | committed by the next change or sync |
 | a log line cut short, or not JSON | skipped and reported as a warning; the next entry is written on a line of its own |
 | a ticket file that does not parse (conflict markers, bad YAML) | skipped and listed under Warnings; `show` names the error |

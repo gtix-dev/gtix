@@ -111,11 +111,13 @@ valid id are reported as errors.
 
 Outside the store's files, in the store's git directory (`.git/worktrees/<name>/` for a
 worktree, `.git/gtix/.git/` for a central clone), gtix keeps local, never-committed
-files: `gtix-pending` (section 6), `gtix-synced` (the RFC 3339 time of the last successful
+files: `gtix-pending` (section 6), `gtix-saved/` (copies of files a recovery put back, by time), `gtix-synced` (the RFC 3339 time of the last successful
 sync, shown by `gtix status`), `gtix-busy` (a crash marker: while it exists, the next
 change clears stale git locks older than a minute and aborts an interrupted rebase) and
-`gtix-fold` (the commit a sync folding local commits, or `gtix ids short`, started from:
-after a crash the next change resets the store to it).
+`gtix-fold` (the commit a sync that makes one commit of the local ones, or `gtix ids short`,
+started from: after a crash the next change resets the store to it) and `gtix-ids-seen` (a
+cache: every id a commit up to the one named in its first line had, with the last commit
+that deleted it; without it the history is read again).
 
 ### 2.1 Reading rules
 
@@ -141,15 +143,17 @@ after a crash the next change resets the store to it).
   up to 50 times on an existing file.
 - With short ids on (`.gtix-ids`), the hex part has the fewest digits, at least 4, whose
   ids number at least 100 times the tickets plus one (`ShortDigits`: 4 up to 654 tickets, 5
-  up to 10484, 6 up to 167771), and an id the branch's history has had is not made again.
+  up to 10484, 6 up to 167771), and an id the store has had (in the branch's history, or as
+  the old id in a log's `renamed from`) is not made again.
 - Switching short ids on (`gtix ids short`) renames, in one commit, every id
   `<prefix>-<hex>` (lower-case hex, more than n digits) to its first n digits, n the smallest
-  from 4 at which no two ids, nor an id and one the history has had, are the same. Each
+  from 4 at which no two ids, nor an id and one the store has had, are the same. Each
   renamed ticket's log gets an `update` entry `renamed from <old id>`, as `gtix rename`
   writes; the commit also writes `.gtix-ids` and format 2.
 - Commands accept a unique prefix or suffix of an id. An id no ticket has resolves to the
-  ticket whose log has the `update` entry `renamed from <id>` (when exactly one has, and the
-  id was not deleted later); text that mentions an old id is not rewritten.
+  ticket whose log has the `update` entry `renamed from <id>` (when exactly one has, the id was
+  not deleted later, and it is no prefix or suffix of another ticket's id: then it is
+  ambiguous); text that mentions an old id is not rewritten.
 - Ids are not coordinated between clones. Two clones that create the same id offline are
   reconciled by sync (section 7.3).
 
@@ -299,8 +303,8 @@ no meaning for readers.
 `gtix: delete <ids> by <actor>: <reason>`; a bulk delete (`--closed-before`) says
 `delete <n> ticket(s) closed before <time> [labeled ...]` and names the ids in the body. The
 history of the ticket branch is the archive: `gtix restore <id>` finds the last commit that
-deleted `tickets/<id>.md` (`git log --diff-filter=D`; a rename, as `diff-tree -M` sees it, is
-no deletion) and writes both files back from its parent, or from `HEAD` when the delete is
+deleted `tickets/<id>.md` (one that renamed the ticket, by the rule of section 7.4, did not
+delete it) and writes both files back from its parent, or from `HEAD` when the delete is
 still pending. Restore goes by the files a commit deleted, not by its message, which `show`
 of a deleted id quotes for people.
 
@@ -317,7 +321,7 @@ starting `saved, not committed yet`).
 
 ## 7. Sync
 
-[`Store.Sync`, `rebase`, `resolve`, `keepsClaim`, `settleCollision`]
+[`Store.Sync`, `rebase`, `resolve`, `keepsClaim`, `settleCollision`, `mergeRenames`]
 
 `gtix sync` (and `claim`, before and after starting):
 
@@ -325,7 +329,8 @@ starting `saved, not committed yet`).
 2. If `origin` has the branch: fetches it explicitly into `refs/remotes/origin/<branch>`
    (`+refs/heads/<b>:refs/remotes/origin/<b>`, so shallow and single-branch clones work).
    Behind only: fast-forward. Diverged: rebase the local commits onto it
-   (`rebase.backend=merge`).
+   (`rebase.backend=merge`), or, when a rename on one side meets work on the other, merge
+   ticket by ticket (7.4).
 3. Pushes `refs/heads/<b>:refs/heads/<b>`. A push rejected because another clone pushed
    first is retried from step 2, three attempts in all; any other push error stops.
 
@@ -338,7 +343,7 @@ lines). When the rebase still stops on conflicted files, each is resolved by `re
 | file | result |
 |---|---|
 | a file outside `tickets/` | upstream's version (or the side that has it) |
-| `tickets/<id>.jsonl` | the union of both sides' distinct non-empty lines, sorted by `ts`; if any line does not parse, the lines are kept in their raw order instead |
+| `tickets/<id>.jsonl` | the union of both sides' distinct non-empty lines (the order of the fields and `ticket` do not tell lines apart), sorted by `ts`; if any line does not parse, the lines are kept in their raw order instead |
 | `tickets/<id>.md` or `.jsonl` deleted on one side, changed on the other | the surviving side, and its other file from that side too (a change to the log alone keeps the ticket); the sync reports `<id> was deleted here but changed in another clone: kept` (or `deleted in another clone but changed here`). A delete that meets no change reaches every clone |
 | `tickets/<id>.md` where only one side parses | the side that parses |
 | `tickets/<id>.md`, both parse, different `created` and not the same ticket | an **id collision** (7.3) |
@@ -366,6 +371,31 @@ the histories have no common commit), gives the **local** ticket a new id
 (`Store.NewID`), renames its files, sets `ticket` in its log lines, rewrites `parent` and
 `deps` references in the local tickets, commits, and rebases again (up to 20 collisions per
 sync). The result reports `renamed <old> → <new>`.
+
+### 7.4 Renames
+
+A side renamed ticket x to y between the last common commit and its own when y's log has the
+`update` entry `renamed from x` (or `restored as y (x is another ticket's now)...`) and y's file
+now has the `created` of x's file then; `title`
+decides between tickets with the same `created` (`renamesIn`). A chain counts as one rename,
+and x may be another ticket's id now (two ids swapped). git's rename detection is not used.
+
+When a renamed ticket was also changed on the other side, or a ticket changed there refers to
+its old or new id, sync does not rebase. Nor does it when one side deleted a ticket that had no
+log yet (an imported one) and the other logged on it: to git those are changes to two files. It compares the last common commit, upstream and the
+local branch ticket by ticket, whatever ids a ticket has in the three, and commits the result
+as one commit on top of upstream, its message naming every local change and the renames:
+
+- id: upstream's when upstream renamed the ticket, else the local one. When another ticket has
+  that id upstream, the local ticket gets a new one, reported as in 7.3.
+- ticket file: the side that changed it (a difference in ids alone is no change), else by the
+  rules of 7.1 and 7.2. A ticket deleted on one side and changed or renamed on the other stays.
+- log: the union, as in 7.1. `parent` and `deps`: the same tickets as on the side the file
+  comes from, by their ids now.
+  A ticket whose only change on one side is such a reference, deleted on the other, stays deleted.
+- other files of the branch: the side that changed them; when both did, merged as text, or
+  upstream's version (the sync says so) where the changes clash. A file deleted on one side
+  and changed on the other stays.
 
 ## 8. The format marker
 

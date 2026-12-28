@@ -299,3 +299,104 @@ func TestUnsignedCommitIsSavedAndCommittedLater(t *testing.T) {
 		t.Fatalf("the saved change was not committed by the next one:\n%s", st)
 	}
 }
+
+// git killed in a rebase may leave one that `git rebase --abort` refuses (files written but not
+// in its index yet, a state directory with nothing in it), or files the abort leaves: none of
+// them gets into the store.
+func TestRebaseGitWasKilledInIsUndone(t *testing.T) {
+	for _, state := range []string{"files in the way", "empty state", "files left"} {
+		t.Run(state, func(t *testing.T) {
+			s, tk, _ := one(t)
+			other := *tk
+			other.ID = "rp-2"
+			put(t, s, &other, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-2", Actor: "a", Kind: "create"})
+			switch state {
+			case "empty state":
+				if err := os.Mkdir(filepath.Join(s.adminDir(), "rebase-merge"), 0o755); err != nil {
+					t.Fatal(err)
+				}
+			case "files in the way":
+				conflictingRebase(t, s)
+				out(t, s.Root, "reset", "-q", "--hard")
+				out(t, s.Root, "rm", "-q", "--cached", "--ignore-unmatch", "tickets/rp-2.md")
+				os.WriteFile(s.path("rp-2", ".md"), []byte("half written"), 0o644)
+			case "files left": // killed while it checked out upstream: HEAD has not moved yet
+				conflictingRebase(t, s)
+				out(t, s.Root, "reset", "-q", "--hard", DefaultBranch)
+				out(t, s.Root, "symbolic-ref", "HEAD", "refs/heads/"+DefaultBranch)
+			}
+			os.WriteFile(s.path("rp-3", ".md"), nil, 0o644)
+			head := out(t, s.Root, "rev-parse", DefaultBranch)
+			crashed(t, s)
+			if err := s.Mutate("next", func() error {
+				return s.Append(ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-2", Actor: "a", Kind: "progress", Msg: "after"})
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if s.rebasing() || out(t, s.Root, "symbolic-ref", "--short", "HEAD") != DefaultBranch || out(t, s.Root, "rev-parse", "HEAD^") != head {
+				t.Fatal("not back on the branch as it was")
+			}
+			if got, err := s.Get("rp-2"); err != nil || got.Title != tk.Title || s.Exists("rp-3") || out(t, s.Root, "status", "--porcelain") != "" {
+				t.Fatalf("rp-2 %v %v, rp-3 there %v, status %q", got, err, s.Exists("rp-3"), out(t, s.Root, "status", "--porcelain"))
+			}
+		})
+	}
+}
+
+// Files of a fast-forward gtix died in are not taken for changes made here.
+func TestFastForwardGtixDiedInIsUndone(t *testing.T) {
+	a, b, inA, inB := three(t)
+	inA()
+	note(t, a, "rp-1", "from a")
+	mustSync(t, a)
+	inB()
+	head := revParse(b.Root, "rev-parse", "HEAD")
+	beforeFastForward = func() {
+		os.WriteFile(b.path("rp-7", ".md"), nil, 0o644) // half checked out
+		os.WriteFile(b.path("rp-2", ".md"), nil, 0o644)
+		panic("killed")
+	}
+	func() {
+		defer func() { beforeFastForward = func() {}; _ = recover() }()
+		_, _ = b.Sync()
+	}()
+	crashed(t, b)
+	mustSync(t, b)
+	sameTree(t, a, b)
+	if b.Exists("rp-7") || born(t, b, "rp-2").Title == "" || revParse(b.Root, "rev-parse", "HEAD") == head {
+		t.Fatal("the half checked out files stayed, or nothing was pulled")
+	}
+}
+
+// The store says which branch it is of also while a rebase is stopped in it: recovery puts that
+// one back, whatever its name.
+func TestInterruptedRebaseOfAnotherBranchNameIsUndone(t *testing.T) {
+	s, tk, _ := one(t)
+	conflictingRebase(t, s)
+	name := filepath.Join(s.adminDir(), "rebase-merge", "head-name")
+	if err := os.WriteFile(name, []byte("refs/heads/tickets\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out(t, s.Root, "branch", "-m", DefaultBranch, "tickets")
+	crashed(t, s)
+	opened := openAt(s.Root, s.Repo)
+	if opened.Branch != "tickets" {
+		t.Fatalf("opened as %q", opened.Branch)
+	}
+	tk.Title = "after"
+	put(t, opened, tk, ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: "progress"})
+	if s.rebasing() || out(t, s.Root, "symbolic-ref", "--short", "HEAD") != "tickets" || out(t, s.Root, "status", "--porcelain") != "" {
+		t.Fatal("not back on its branch")
+	}
+}
+
+// A ticket branch named as the directory in it is pushed like any other.
+func TestSyncOfABranchNamedTickets(t *testing.T) {
+	s, _, _ := one(t)
+	out(t, s.Root, "branch", "-m", DefaultBranch, "tickets")
+	s = openAt(s.Root, s.Repo)
+	mustSync(t, s)
+	if x := out(t, s.Root, "ls-remote", "origin", "refs/heads/tickets"); !strings.HasPrefix(x, out(t, s.Root, "rev-parse", "HEAD")) {
+		t.Fatalf("on origin: %q", x)
+	}
+}

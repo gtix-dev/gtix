@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 
 	"gtix.dev/internal/ticket"
 )
@@ -63,40 +62,27 @@ func (s *Store) IDShape() (string, int) {
 // usedBefore tells whether a new short id would mean another ticket than its own: the store
 // has had the id (a deleted or renamed ticket, whose id restore and old notes still mean),
 // or one it starts with (an id given in full that no ticket has resolves to a ticket whose
-// id starts with it). The ids the history has had are read once per commit of the branch.
-func (s *Store) usedBefore(id string) bool {
-	head := revParse(s.Root, "rev-parse", "HEAD")
-	usedCache.Lock()
-	defer usedCache.Unlock()
-	if usedCache.root != s.Root || usedCache.head != head || usedCache.ids == nil {
-		used, err := s.everUsed()
-		if err != nil {
-			return false // cannot tell (no history yet): the live files still count
-		}
-		usedCache.root, usedCache.head, usedCache.ids = s.Root, head, used
-	}
+// id starts with it).
+func (s *Store) usedBefore(id string, used map[string]bool) bool {
 	p, h, ok := hexID(id)
 	if !ok {
-		return usedCache.ids[id]
+		return used[id]
 	}
 	for n := 4; n <= len(h); n++ {
-		if usedCache.ids[p+"-"+h[:n]] {
+		if used[p+"-"+h[:n]] {
 			return true
 		}
 	}
 	return false
 }
 
-// usedCache is everUsed of the store last asked, as of its HEAD.
-var usedCache struct {
-	sync.Mutex
-	root, head string
-	ids        map[string]bool
-}
-
-// everUsed is every ticket id the history of the ticket branch has had, live ones included.
+// everUsed is every ticket id the store has had, live ones included: in the history of the
+// ticket branch, or named by a log as the old id of a renamed ticket.
 func (s *Store) everUsed() (map[string]bool, error) {
-	used := map[string]bool{}
+	used, err := s.oldIDs()
+	if err != nil {
+		return nil, err
+	}
 	ids, err := s.IDs()
 	if err != nil {
 		return nil, err
@@ -107,14 +93,12 @@ func (s *Store) everUsed() (map[string]bool, error) {
 	if !s.Git {
 		return used, nil
 	}
-	out, err := git(s.Root, "log", "--no-renames", "--name-only", "--format=", "HEAD", "--", "tickets/")
+	seen, err := s.idsSeen()
 	if err != nil {
 		return nil, err
 	}
-	for l := range strings.SplitSeq(out, "\n") {
-		if id, ok := strings.CutSuffix(strings.TrimPrefix(l, "tickets/"), ".md"); ok {
-			used[id] = true
-		}
+	for id := range seen {
+		used[id] = true
 	}
 	return used, nil
 }
@@ -226,8 +210,16 @@ func (s *Store) ShortenIDs(by string, entry func(old, new string) ticket.Entry) 
 		err = s.commit(msg)
 	}
 	if err != nil {
-		_ = s.putBack(head)
-		return nil, err
+		var unc *UncommittedError
+		if errors.As(err, &unc) { // not "saved": it is put back
+			if err = unc.Err; unc.Hint != "" {
+				err = fmt.Errorf("%w (%s)", err, unc.Hint)
+			}
+		}
+		if perr := s.putBack(head); perr != nil {
+			return nil, fmt.Errorf("%w; and the store could not be put back to %s: %v", err, head, perr)
+		}
+		return nil, fmt.Errorf("nothing was changed: %w", err)
 	}
 	return plan, nil
 }

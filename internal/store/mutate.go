@@ -1,6 +1,7 @@
 package store
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,6 +15,12 @@ import (
 
 // Mutate runs fn under the store's writer lock and, in git mode, commits what fn changed.
 func (s *Store) Mutate(msg string, fn func() error) error {
+	return s.MutateAs(func() (string, error) { return msg, fn() })
+}
+
+// MutateAs is Mutate for a change whose commit message fn knows only once it has run (the id
+// of a new ticket, free under the lock only).
+func (s *Store) MutateAs(fn func() (string, error)) error {
 	unlock, err := s.lock()
 	if err != nil {
 		return err
@@ -28,7 +35,8 @@ func (s *Store) Mutate(msg string, fn func() error) error {
 	if err := s.writable(); err != nil {
 		return err
 	}
-	if err := fn(); err != nil {
+	msg, err := fn()
+	if err != nil {
 		return err
 	}
 	if !s.Git {
@@ -141,12 +149,14 @@ func (s *Store) busy() func() {
 	}
 }
 
-// gitLocks are the lock files git takes while committing in the store worktree.
+// gitLocks are the lock files git takes while committing and syncing in the store worktree.
 func (s *Store) gitLocks() []string {
 	admin := s.adminDir()
 	return []string{
 		filepath.Join(admin, "index.lock"), filepath.Join(admin, "HEAD.lock"),
+		filepath.Join(admin, "ORIG_HEAD.lock"), filepath.Join(admin, "REBASE_HEAD.lock"), filepath.Join(admin, "AUTO_MERGE.lock"), // a rebase
 		filepath.Join(s.refsDir(), "refs", "heads", s.branch()+".lock"),
+		filepath.Join(s.refsDir(), "refs", "remotes", s.trackRef()+".lock"), // a fetch or push killed
 	}
 }
 
@@ -162,7 +172,7 @@ func (s *Store) recover() error {
 		if s.rebasing() {
 			return fmt.Errorf("a rebase is in progress in %s: finish it first", s.Root)
 		}
-		return nil
+		return s.recoverFold() // gtix's own marker, whoever owns the branch
 	}
 	admin := s.adminDir()
 	marker := filepath.Join(admin, busyFile)
@@ -179,25 +189,17 @@ func (s *Store) recover() error {
 			}
 		}
 		if s.rebasing() {
-			if _, err := git(s.Root, "rebase", "--abort"); err != nil || s.rebasing() {
+			err := errors.New("a git lock is too fresh to tell whether git still runs")
+			if clean {
+				err = s.dropRebase()
+			}
+			if err != nil || s.rebasing() {
 				return fmt.Errorf("an interrupted sync left a rebase in %s that could not be aborted yet (retry in a minute): %v", s.Root, err)
 			}
 			Notify("aborted a sync that was interrupted while rebasing; run `gtix sync` again")
 		}
-		if data, err := os.ReadFile(s.foldPath()); err == nil { // died folding commits: back to before
-			f := strings.Fields(string(data))
-			head, now := "", revParse(s.Root, "rev-parse", "HEAD")
-			if len(f) == 2 && (now == f[0] || now == f[1]) { // not committed yet
-				head = f[0]
-			}
-			if _, err := git(s.Root, "cat-file", "-e", head+"^{commit}"); head != "" && err == nil {
-				if err := s.putBack(head); err != nil {
-					return fmt.Errorf("an interrupted sync or id shortening left %s half done, and putting it back failed: %v", s.Root, err)
-				}
-				_ = os.Remove(s.pendingPath())
-				Notify("put the store back as it was before a sync or id shortening that was interrupted; run it again")
-			}
-			_ = os.Remove(s.foldPath())
+		if err := s.recoverFold(); err != nil {
+			return err
 		}
 		if clean {
 			_ = os.Remove(marker)
@@ -206,6 +208,158 @@ func (s *Store) recover() error {
 	if s.rebasing() {
 		return fmt.Errorf("a rebase is in progress in %s: finish it or run `git -C %s rebase --abort`", s.Root, s.Root)
 	}
+	return nil
+}
+
+// dropRebase undoes the rebase of a sync that died. `git rebase --abort` does not do: when git
+// was killed too, it refuses (files written that are not in the index yet, a state directory
+// half made or half removed) or leaves such files, which the next change would commit. The
+// branch still is what it was before, or already what the rebase made of it: git moves it
+// once, at the end; and sync commits everything before it rebases. The state goes last, so that
+// dying here starts this over.
+func (s *Store) dropRebase() error {
+	name := headBranch(s.Root)
+	if name == "" {
+		name = s.rebasedBranch()
+	}
+	if name == "" {
+		return errors.New("the rebase does not say which branch it is of")
+	}
+	s.Branch = name
+	branch := "refs/heads/" + name
+	if err := s.saveEdits(branch); err != nil {
+		return err
+	}
+	if err := s.putBack(branch); err != nil {
+		return err
+	}
+	if _, err := git(s.Root, "symbolic-ref", "HEAD", branch); err != nil {
+		return err
+	}
+	for _, dir := range []string{"rebase-merge", "rebase-apply"} {
+		if err := os.RemoveAll(filepath.Join(s.adminDir(), dir)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// uncommitted is the files whose text is not HEAD's, by path, with their two letters of git
+// status; without the half-written ones gtix makes beside a ticket (.tmp).
+func (s *Store) uncommitted() (map[string]string, error) {
+	out, err := git(s.Root, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+	files := map[string]string{}
+	for l := range strings.SplitSeq(out, "\x00") {
+		if len(l) > 3 && !strings.HasSuffix(l, ".tmp") {
+			files[l[3:]] = l[:2]
+		}
+	}
+	return files, err
+}
+
+// ownersEdit is a file of a GTIX_DIR store, not a ticket's, that putting the store back to
+// commit head would change and whose text head does not have: its owner changed it since gtix
+// died there.
+func (s *Store) ownersEdit(head string) (string, error) {
+	files, err := s.uncommitted()
+	if err != nil {
+		return "", err
+	}
+	for _, p := range sortedKeys(files) {
+		if _, ok := ticketPath(p); ok {
+			continue
+		}
+		was := revParse(s.Root, "rev-parse", "--verify", "-q", head+":"+p)
+		if _, err := os.Lstat(filepath.Join(s.Root, p)); was == "" && (err != nil || files[p] == "??") {
+			continue // removed, as head has it; or left alone
+		}
+		now, err := git(s.Root, "hash-object", "--", p)
+		if err != nil || strings.TrimSpace(now) != was {
+			return p, nil
+		}
+	}
+	return "", nil
+}
+
+// savedDir has, in the store's git directory, the files a recovery put aside.
+const savedDir = "gtix-saved"
+
+// saveEdits copies the files that putting the store back to commit head would lose, before it
+// does: somebody may have edited them since gtix died. Not those git has the text of, nor the
+// start of such a text (git or gtix was killed writing it), nor files with a rebase's conflict
+// marks. What gtix had merged and not committed yet may be among the copies.
+func (s *Store) saveEdits(head string) error {
+	files, err := s.uncommitted()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(s.adminDir(), savedDir, time.Now().UTC().Format("20060102T150405.000"))
+	var saved []string
+	for _, p := range sortedKeys(files) {
+		text, err := os.ReadFile(filepath.Join(s.Root, p))
+		if err != nil || strings.Contains(files[p], "U") || files[p] == "AA" { // deleted, or in conflict
+			continue
+		}
+		_, isTicket := ticketPath(p)
+		if files[p] == "??" && !isTicket && p != IDsFile && revParse(s.Root, "rev-parse", "--verify", "-q", head+":"+p) == "" {
+			continue // stays where it is
+		}
+		if oid, err := git(s.Root, "hash-object", "--", p); err == nil {
+			if _, err := git(s.Root, "cat-file", "-e", strings.TrimSpace(oid)); err == nil && len(text) > 0 {
+				continue
+			}
+		}
+		if slices.ContainsFunc([]string{head, "HEAD", s.trackRef()}, func(rev string) bool {
+			was, err := git(s.Root, "cat-file", "blob", rev+":"+p)
+			return err == nil && strings.HasPrefix(was, string(text))
+		}) || len(text) == 0 {
+			continue
+		}
+		to := filepath.Join(dir, p)
+		if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(to, text, 0o644); err != nil {
+			return err
+		}
+		saved = append(saved, p)
+	}
+	if len(saved) > 0 {
+		Notify(fmt.Sprintf("files not committed when a sync or id shortening was interrupted, or changed since, are saved in %s: %s", dir, strings.Join(saved, ", ")))
+	}
+	return nil
+}
+
+// recoverFold puts the store back as it was before a squash, a merge of renames or an id
+// shortening that gtix died in, by the marker it left; one that was committed stays.
+func (s *Store) recoverFold() error {
+	data, err := os.ReadFile(s.foldPath())
+	if err != nil {
+		return nil
+	}
+	f := strings.Fields(string(data))
+	head, now := "", revParse(s.Root, "rev-parse", "HEAD")
+	if len(f) == 2 && (now == f[0] || now == f[1]) { // not committed yet
+		head = f[0]
+	}
+	if _, err := git(s.Root, "cat-file", "-e", head+"^{commit}"); head != "" && err == nil {
+		if s.Repo == "" {
+			if p, err := s.ownersEdit(head); err != nil {
+				return err
+			} else if p != "" {
+				return fmt.Errorf("a sync was interrupted in %s, and %s was changed since: save your changes, then run `git -C %s reset --hard %s` and sync again", s.Root, p, s.Root, head)
+			}
+		}
+		if err := s.saveEdits(head); err != nil {
+			return err
+		}
+		if err := s.putBack(head); err != nil {
+			return fmt.Errorf("an interrupted sync or id shortening left %s half done, and putting it back failed: %v", s.Root, err)
+		}
+		_ = os.Remove(s.pendingPath())
+		Notify("put the store back as it was before a sync or id shortening that was interrupted; run it again")
+	}
+	_ = os.Remove(s.foldPath())
 	return nil
 }
 

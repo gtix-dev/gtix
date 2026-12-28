@@ -400,50 +400,6 @@ func TestSyncFollowsLocalRenamesOverChangesUpstream(t *testing.T) {
 	}
 }
 
-// A ticket kept under its old id beside its renamed self becomes part of it: the newer ticket
-// file under the new id, the log lines the new one lacks.
-func TestMergeInto(t *testing.T) {
-	s, _, _ := one(t)
-	addTicket(t, s, "gt-aaaa", "mine")
-	later := time.Now().UTC().Add(time.Hour).Truncate(time.Second)
-	put(t, s, &ticket.Ticket{ID: "gt-aaaa111111", Title: "theirs, newer", Status: ticket.Open, Type: "task", Created: later, Updated: later},
-		ticket.Entry{TS: later, Ticket: "gt-aaaa111111", Actor: "b", Kind: ticket.KindDecision, Msg: "theirs"})
-	if err := s.Mutate("merge", func() error { return s.mergeInto("gt-aaaa111111", "gt-aaaa") }); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.Get("gt-aaaa")
-	if err != nil || got.Title != "theirs, newer" || s.Exists("gt-aaaa111111") || !hasEntry(t, s, "gt-aaaa", "theirs") {
-		t.Fatalf("merged: %v %v", got, err)
-	}
-	if log, _ := s.Log("gt-aaaa"); len(log) != 2 || log[1].Ticket != "gt-aaaa" {
-		t.Fatalf("log %v", log)
-	}
-}
-
-// ownID gives a ticket's files its id where git merged another's into them.
-func TestOwnID(t *testing.T) {
-	s, _, _ := one(t)
-	addTicket(t, s, "gt-aaaa", "a")
-	md, _ := os.ReadFile(s.path("gt-aaaa", ".md"))
-	log, _ := os.ReadFile(s.path("gt-aaaa", ".jsonl"))
-	if err := os.WriteFile(s.path("gt-aaaa", ".md"), []byte(strings.Replace(string(md), "id: gt-aaaa", "id: gt-old", 1)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(s.path("gt-aaaa", ".jsonl"), append(log, []byte(`{"ticket":"gt-old","kind":"decision","msg":"theirs"}`+"\n")...), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if fixed, err := s.ownID("gt-aaaa"); !fixed || err != nil {
-		t.Fatalf("%v %v", fixed, err)
-	}
-	raw, _ := os.ReadFile(s.path("gt-aaaa", ".jsonl"))
-	if _, err := s.Get("gt-aaaa"); err != nil || strings.Contains(string(raw), "gt-old") {
-		t.Fatalf("%v\n%s", err, raw)
-	}
-	if fixed, _ := s.ownID("gt-aaaa"); fixed {
-		t.Fatal("fixed what was right")
-	}
-}
-
 // Renamed here to an id another clone gave its own new ticket meanwhile, while it also changed
 // the renamed one: sync moves the local ticket on to a free id and follows it there; the other
 // clone's ticket is left alone.
@@ -502,16 +458,16 @@ func TestSyncRetriesAFailedFollow(t *testing.T) {
 	t.Chdir(dirA)
 	shorten(t, a)
 	head := revParse(a.Root, "rev-parse", "HEAD")
-	prev := beforeFollowLocal
-	t.Cleanup(func() { beforeFollowLocal = prev })
-	beforeFollowLocal = func() error { return errors.New("boom") }
+	prev := beforeMergeCommit
+	t.Cleanup(func() { beforeMergeCommit = prev })
+	beforeMergeCommit = func() error { return errors.New("boom") }
 	if _, err := a.Sync(); err == nil {
 		t.Fatal("no error")
 	}
 	if got := revParse(a.Root, "rev-parse", "HEAD"); got != head {
 		t.Fatalf("HEAD %s, want the local commit %s", got, head)
 	}
-	beforeFollowLocal = prev
+	beforeMergeCommit = prev
 	if _, err := a.Sync(); err != nil {
 		t.Fatal(err)
 	}

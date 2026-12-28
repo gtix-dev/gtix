@@ -59,36 +59,48 @@ The monitor and the MCP server do not offer delete: an agent cannot delete ticke
 			}
 			var ids []string
 			what := ""
-			if before != "" {
+			find := func() error {
+				if before == "" {
+					for _, a := range args {
+						id, err := s.Resolve(a)
+						if err != nil {
+							return err
+						}
+						if !slices.Contains(ids, id) {
+							ids = append(ids, id)
+							if dry {
+								fmt.Println("would delete", id)
+							}
+						}
+					}
+					what = strings.Join(ids, ", ")
+					return nil
+				}
 				if err := validateLabels(splitList(labels)); err != nil {
 					return err
 				}
 				var titles map[string]string
+				var err error
 				ids, titles, what, err = closedBefore(s, before, splitList(labels))
-				if err != nil || len(ids) == 0 {
+				if err != nil {
 					return err
+				}
+				if len(ids) == 0 {
+					return errNoneClosed
 				}
 				if dry {
 					for _, id := range ids {
 						fmt.Println("would delete", id, " "+titles[id])
 					}
 				}
-			} else {
-				for _, a := range args {
-					id, err := s.Resolve(a)
-					if err != nil {
-						return err
-					}
-					if !slices.Contains(ids, id) {
-						ids = append(ids, id)
-						if dry {
-							fmt.Println("would delete", id)
-						}
-					}
-				}
-				what = strings.Join(ids, ", ")
+				return nil
 			}
 			if dry { // the checks, nothing written
+				if err := find(); errors.Is(err, errNoneClosed) {
+					return nil
+				} else if err != nil {
+					return err
+				}
 				unlinked, err := deleteTickets(s, ids, reason, force, true)
 				for _, u := range unlinked {
 					if strings.Contains(u, ": removed ") {
@@ -102,20 +114,26 @@ The monitor and the MCP server do not offer delete: an agent cannot delete ticke
 				fmt.Printf("dry run: %d ticket(s) would be deleted; nothing changed\n", len(ids))
 				return nil
 			}
-			msg := commitMsg("delete", what) + ": " + oneLine(reason)
-			if before != "" { // the subject counts them; the body names them, as many as git takes in one argument
-				body := ids
-				if len(body) > maxNamed {
-					body = append(slices.Clone(ids[:maxNamed]), fmt.Sprintf("and %d more", len(ids)-maxNamed))
-				}
-				msg += "\n\n" + strings.Join(body, "\n")
-			}
 			var unlinked []string
-			err = s.Mutate(msg, func() error {
+			err = s.MutateAs(func() (string, error) { // found under the lock: another gtix may be renaming tickets
+				if err := find(); err != nil {
+					return "", err
+				}
+				msg := commitMsg("delete", what) + ": " + oneLine(reason)
+				if before != "" { // the subject counts them; the body names them, as many as git takes in one argument
+					body := ids
+					if len(body) > maxNamed {
+						body = append(slices.Clone(ids[:maxNamed]), fmt.Sprintf("and %d more", len(ids)-maxNamed))
+					}
+					msg += "\n\n" + strings.Join(body, "\n")
+				}
 				var err error
 				unlinked, err = deleteTickets(s, ids, reason, force, false)
-				return err
+				return msg, err
 			})
+			if errors.Is(err, errNoneClosed) {
+				return nil
+			}
 			if err != nil {
 				return err
 			}
@@ -138,6 +156,9 @@ The monitor and the MCP server do not offer delete: an agent cannot delete ticke
 	c.Flags().BoolVar(&dry, "dry-run", false, "list what would be deleted, and what would refuse; change nothing")
 	return c
 }
+
+// errNoneClosed stops a delete --closed-before that selects no ticket; closedBefore said so.
+var errNoneClosed = errors.New("no ticket to delete")
 
 // closedBefore selects the closed tickets of the current view closed longer ago than age,
 // with all the labels, oldest first; with their titles and what the commit message says.
@@ -328,12 +349,15 @@ id, and its log says so.`,
 				id, err = args[0], nil // the exact id, also when live ones start with it
 			}
 			if err != nil {
-				if live, rerr := s.Resolve(args[0]); rerr == nil {
-					if _, ok := s.DeletedBefore(live); ok {
+				// by the id it has now: an old id of a live ticket asks for no deleted one
+				if live, merr := s.Matching(args[0]); merr == nil && len(live) == 1 {
+					if _, ok := s.DeletedBefore(live[0]); ok {
 						if as, err = s.NewID(); err == nil {
-							id = live
+							id = live[0]
 						}
 					}
+				} else if to := s.RenamedTo(args[0]); merr == nil && len(live) == 0 && len(to) > 0 {
+					err = fmt.Errorf("ticket %s was not deleted, it was renamed to %s", args[0], strings.Join(to, ", "))
 				}
 			}
 			if err != nil {
@@ -359,7 +383,7 @@ id, and its log says so.`,
 				}
 				msg := fmt.Sprintf("restored: deleted in %.7s by %s on %s", d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
 				if as != "" {
-					msg = fmt.Sprintf("restored as %s (%s is another ticket's now): deleted in %.7s by %s on %s", as, id, d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
+					msg = fmt.Sprintf("%s: deleted in %.7s by %s on %s", store.RestoredAs(as, id), d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
 				}
 				if d.Pending {
 					msg = "restored: deleted here before it was committed"

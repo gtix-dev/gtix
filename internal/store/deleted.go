@@ -78,31 +78,6 @@ func (s *Store) DeletedBefore(id string) (Deletion, bool) {
 	return d, true
 }
 
-// lastDeletion is the last commit that deleted ticket id, not counting renames.
-func (s *Store) lastDeletion(id string) (Deletion, bool, error) {
-	path := "tickets/" + id + ".md"
-	out, err := git(s.Root, "log", "-1", "--diff-filter=D", "--format=%H%x00%an%x00%aI%x00%s", "HEAD", "--", path)
-	if err != nil {
-		return Deletion{}, false, err
-	}
-	f := strings.Split(strings.TrimSpace(out), "\x00")
-	if len(f) != 4 {
-		return Deletion{}, false, nil
-	}
-	// git sees a rename only with both paths in view: one in the commit found is no deletion
-	st, err := git(s.Root, "diff-tree", "-r", "-M", "--name-status", "--no-commit-id", f[0], "--", "tickets/")
-	if err != nil {
-		return Deletion{}, false, err
-	}
-	for l := range strings.SplitSeq(st, "\n") {
-		if p := strings.Split(l, "\t"); len(p) == 3 && strings.HasPrefix(p[0], "R") && p[1] == path {
-			return Deletion{}, false, nil
-		}
-	}
-	when, _ := time.Parse(time.RFC3339, f[2])
-	return Deletion{Commit: f[0], Author: f[1], When: when, Subject: f[3]}, true, nil
-}
-
 // RenamedTo lists the live tickets whose log says they were renamed from id: restoring a
 // deleted id would then copy one of them, or id was renamed and never deleted. A log line
 // is no proof of when (clocks differ between clones), so it is a reason to ask, not to act.
