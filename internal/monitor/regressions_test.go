@@ -952,7 +952,7 @@ func TestReviewRoundSixteen(t *testing.T) {
 		t.Fatal("n did not ask")
 	}
 	m.act.ask.input = long
-	if v := ansi.Strip(m.View()); !strings.HasSuffix(v, "END█") {
+	if v := ansi.Strip(m.View()); !strings.HasSuffix(v, "END█  enter · esc cancel") {
 		t.Fatalf("the title being typed hides its end:\n%s", v[strings.LastIndex(v, "\n")+1:])
 	}
 	m.act.ask = nil

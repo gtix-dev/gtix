@@ -117,7 +117,11 @@ clone would bring the old tickets back, so older ones only read it and refuse to
 ## Removing tickets for good
 
 `gtix delete` removes tickets from the store, not from history: the ticket branch keeps
-every version, which is what `gtix restore` reads. To remove a ticket for good (a secret
+every version, which is what `gtix restore` reads. (A sync that makes one commit of the local
+ones (`gtix.squash`, on by default) adds two or more for tickets changed and then deleted in
+them: the tickets as they were last, and their deletion. It does not push a ticket created and
+deleted since the last sync, which cannot be restored afterwards. The first sync, and one
+with `gtix.squash false`, pushes every commit as it is.) To remove a ticket for good (a secret
 pasted into it, say), the ticket branch has to be rewritten; gtix does not do that itself.
 `gtix status` gives what the steps need: the branch (`<branch>`, `gtix` unless chosen at
 `init`), the store directory (`<store>`, usually `.git/gtix`) and, with a central
@@ -165,16 +169,16 @@ in the footer), and never guesses where data could be lost. It cleans up git sta
 its own crash: while it changes the store it keeps a marker in the worktree's git directory,
 and a rebase or lock found without that marker is somebody's own git work, which gtix
 leaves alone (and refuses to change tickets until the rebase is finished). In a store in
-`GTIX_DIR` it only puts back what its own sync left half made while following a rename, and
-not over other files you changed since: then it says how to do it. Wherever it puts files back,
-those with changes git does not have are first copied to `gtix-saved/` in the store's git
-directory, and it names them.
+`GTIX_DIR` it only puts back what its own sync left half made (never a rebase: finish or abort
+that yourself with git, also when a sync was killed in it), and not over other files you changed since: then it says how to do it. Before it puts files back after
+a crash, those that are not as a commit has them (your edits since, or what was half written) are
+copied to `gtix-saved/` in the store's git directory, and it names them.
 
 | Left behind | What happens |
 |-------------|--------------|
 | a sync killed in the middle of a rebase | the rebase is undone before the next change or sync, half-written files included; if that fails, nothing is changed |
 | a sync or `gtix ids short` killed while it made its commit or took in new ones | the store is put back as it was before the next change or sync; run it again |
-| git lock files (`index.lock`, `HEAD.lock`, the ref lock of the branch or of origin's) left by a crashed gtix | removed when older than a minute (a fresh one may belong to a running git: the change fails, and is retried later) |
+| git lock files (`index.lock` and any other in the store's git directory, the ref lock of the branch or of origin's) left by a crashed gtix | removed when older than a minute (a fresh one may belong to a running git: the change fails, and is retried later) |
 | files written but not committed | committed by the next change or sync |
 | a log line cut short, or not JSON | skipped and reported as a warning; the next entry is written on a line of its own |
 | a ticket file that does not parse (conflict markers, bad YAML) | skipped and listed under Warnings; `show` names the error |

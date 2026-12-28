@@ -62,14 +62,25 @@ func (s *Store) IDShape() (string, int) {
 // usedBefore tells whether a new short id would mean another ticket than its own: the store
 // has had the id (a deleted or renamed ticket, whose id restore and old notes still mean),
 // or one it starts with (an id given in full that no ticket has resolves to a ticket whose
-// id starts with it).
-func (s *Store) usedBefore(id string, used map[string]bool) bool {
+// id starts, or ends, with it). digits is the least hex digits of an id it may not start with.
+func (s *Store) usedBefore(id string, used map[string]bool, digits int) bool {
 	p, h, ok := hexID(id)
 	if !ok {
 		return used[id]
 	}
-	for n := 4; n <= len(h); n++ {
+	for n := digits; n <= len(h); n++ {
 		if used[p+"-"+h[:n]] {
+			return true
+		}
+	}
+	return endsUsed(id, "", used)
+}
+
+// endsUsed tells whether id ends with one the store has had (at least 4 characters), which
+// was (the id it had) did not: that old id, given in full, would be ambiguous from now on.
+func endsUsed(id, was string, used map[string]bool) bool {
+	for i := 1; i <= len(id)-4; i++ {
+		if used[id[i:]] && !strings.HasSuffix(was, id[i:]) {
 			return true
 		}
 	}
@@ -90,14 +101,11 @@ func (s *Store) everUsed() (map[string]bool, error) {
 	for _, id := range ids {
 		used[id] = true
 	}
-	if !s.Git {
-		return used, nil
-	}
-	seen, err := s.idsSeen()
+	h, err := s.history()
 	if err != nil {
 		return nil, err
 	}
-	for id := range seen {
+	for id := range h.Used {
 		used[id] = true
 	}
 	return used, nil
@@ -105,8 +113,8 @@ func (s *Store) everUsed() (map[string]bool, error) {
 
 // ShortPlan is how switching short ids on shortens the ids of the store: every id of the form
 // <prefix>-<hex> longer than n hex digits is cut to n, n the smallest (at least 4) that makes
-// no two tickets the same id and no id one the history has had (old ids keep meaning their
-// ticket). Other ids stay. It returns the renames and n.
+// no two tickets the same id and no id one the history has had, or one that ends with such an
+// id (old ids keep meaning their ticket). Other ids stay. It returns the renames and n.
 func (s *Store) ShortPlan() (map[string]string, int, error) {
 	ids, err := s.IDs()
 	if err != nil {
@@ -129,7 +137,7 @@ func (s *Store) ShortPlan() (map[string]string, int, error) {
 			to := id
 			if p, h, isHex := hexID(id); isHex && len(h) > n {
 				to = p + "-" + h[:n]
-				if used[to] {
+				if used[to] || endsUsed(to, id, used) {
 					ok = false
 					break
 				}
@@ -189,7 +197,12 @@ func (s *Store) ShortenIDs(by string, entry func(old, new string) ticket.Entry) 
 	if err := os.WriteFile(s.foldPath(), []byte(head+" "+head+"\n"), 0o644); err != nil {
 		return nil, err
 	}
-	defer os.Remove(s.foldPath())
+	stuck := false // not put back: the marker stays, and the next change tries again
+	defer func() {
+		if !stuck {
+			_ = os.Remove(s.foldPath())
+		}
+	}()
 	err = s.RenameMany(plan)
 	for _, old := range sortedKeys(plan) {
 		if err == nil {
@@ -217,6 +230,7 @@ func (s *Store) ShortenIDs(by string, entry func(old, new string) ticket.Entry) 
 			}
 		}
 		if perr := s.putBack(head); perr != nil {
+			stuck = true
 			return nil, fmt.Errorf("%w; and the store could not be put back to %s: %v", err, head, perr)
 		}
 		return nil, fmt.Errorf("nothing was changed: %w", err)

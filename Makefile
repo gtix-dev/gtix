@@ -1,4 +1,4 @@
-.PHONY: build test vet fmt install clean cover
+.PHONY: build test random vet fmt install clean cover
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 LDFLAGS := -X main.version=$(VERSION)
@@ -8,6 +8,13 @@ build:
 
 test:
 	go test -race ./...
+
+# random runs the tests that make up their commands (internal/cli/random_test.go) many times:
+# make random RUNS=1000 SEED=1
+RUNS ?= 200
+SEED ?= 1
+random:
+	GTIX_RANDOM=$(RUNS) GTIX_SEED=$(SEED) go test -count=1 -timeout 60m ./internal/cli -run TestRandom
 
 vet:
 	go vet ./...

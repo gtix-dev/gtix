@@ -38,6 +38,8 @@ func (s *Store) RenameTicket(old, new string) error {
 	if err != nil {
 		return err
 	}
+	log, _ := readRegular(s.path(old, ".jsonl"), maxLogSize)
+	withOrigin(t, log)
 	t.ID = new
 	if err := s.Put(t); err != nil {
 		return err
@@ -108,6 +110,8 @@ func (s *Store) RenameMany(plan map[string]string) error {
 		if err != nil {
 			return err
 		}
+		log, _ := readRegular(s.path(old, ".jsonl"), maxLogSize)
+		withOrigin(t, log)
 		t.ID = to
 		if err := s.Put(t); err != nil {
 			return err
@@ -192,13 +196,22 @@ func withTicket(line []byte, m map[string]json.RawMessage, to []byte) []byte {
 	return line
 }
 
+// beforeSettleCommit runs before the commit of settleCollision: tests die there.
+var beforeSettleCommit = func() {}
+
 // settleCollision squashes the unpushed commits into one, so that a rebase no longer replays
 // the commit that created the colliding ticket, and gives that ticket a new id in it. A
 // ticket created and deleted here since the last sync is in none of them: then nothing is
 // renamed, and the id it returns is "".
 func (s *Store) settleCollision(c *IDCollision) (string, error) {
 	if base, err := git(s.Root, "merge-base", "refs/heads/"+s.branch(), s.trackRef()); err == nil {
-		if _, err := git(s.Root, "reset", "-q", "--soft", strings.TrimSpace(base)); err != nil {
+		// should gtix die before the commit, the next change puts the branch and the files back
+		base, head := strings.TrimSpace(base), revParse(s.Root, "rev-parse", "HEAD")
+		if err := os.WriteFile(s.foldPath(), []byte(head+" "+base+"\n"), 0o644); err != nil {
+			return "", err
+		}
+		defer os.Remove(s.foldPath())
+		if _, err := git(s.Root, "reset", "-q", "--soft", base); err != nil {
 			return "", err
 		}
 	} else if _, err := git(s.Root, "update-ref", "-d", "refs/heads/"+s.branch()); err != nil {
@@ -214,5 +227,6 @@ func (s *Store) settleCollision(c *IDCollision) (string, error) {
 	if err := s.RenameTicket(c.ID, id); err != nil {
 		return "", err
 	}
+	beforeSettleCommit()
 	return id, s.commit(fmt.Sprintf("gtix: local changes; %s renamed to %s, its id was taken upstream", c.ID, id))
 }

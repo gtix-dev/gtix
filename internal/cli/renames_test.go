@@ -221,3 +221,236 @@ func TestCreateUnderAnOldIDSaysSoOnce(t *testing.T) {
 		t.Fatal("a parent that does not exist was taken")
 	}
 }
+
+// A deleted ticket is found by the ids it had before it was renamed.
+func TestShowAndRestoreADeletedTicketByAnOldID(t *testing.T) {
+	dir := repoWithStore(t)
+	a := strings.TrimSpace(first(gtix(t, dir, "create", "a")))
+	gtix(t, dir, "rename", a, "mid")
+	gtix(t, dir, "rename", "mid", "new")
+	gtix(t, dir, "delete", "new", "-r", "gone")
+	for _, id := range []string{a, "mid"} {
+		if _, _, err := gtixErr(t, dir, "show", id); err == nil || !strings.Contains(err.Error(), "ticket new was deleted") {
+			t.Fatalf("show %s: %v", id, err)
+		}
+	}
+	gtix(t, dir, "restore", a)
+	if out, _ := gtix(t, dir, "show", a); !strings.Contains(out, "new") {
+		t.Fatal(out)
+	}
+}
+
+// Of an id several tickets had, restore finds the deleted one, also when tickets renamed since
+// had it after, or one of the same import has it; a restored one is not restored twice.
+func TestRestoreOfAnIDManyTicketsHad(t *testing.T) {
+	for _, now := range []bool{true, false} { // another ticket has the id now, or none
+		t.Run(fmt.Sprint(now), func(t *testing.T) { restoreOfAnIDManyTicketsHad(t, now) })
+	}
+}
+
+func restoreOfAnIDManyTicketsHad(t *testing.T, now bool) {
+	dir := repoWithStore(t)
+	make := func(title, id string) {
+		x := strings.TrimSpace(first(gtix(t, dir, "create", title)))
+		gtix(t, dir, "rename", x, id)
+	}
+	p := strings.TrimSpace(first(gtix(t, dir, "create", "parent")))
+	make("deleted one", "x")
+	gtix(t, dir, "update", "x", "--parent", p)
+	gtix(t, dir, "delete", "x", p, "-r", "gone")
+	make("passed through", "x")
+	gtix(t, dir, "rename", "x", "z")
+	if now {
+		make("has it now", "x")
+	}
+	out, stderr := gtix(t, dir, "restore", "x")
+	if !strings.Contains(out, "deleted one") || strings.Contains(stderr, "note: x refers") || !strings.Contains(stderr, "refers to "+p) {
+		t.Fatalf("%q %q", out, stderr)
+	}
+	gtix(t, dir, "update", strings.Fields(strings.SplitAfter(stderr, "restored as ")[1])[0], "--title", "edited since")
+	if _, _, err := gtixErr(t, dir, "restore", "x"); err == nil {
+		t.Fatal("restored twice")
+	}
+
+	out, _, err := gtixErr(t, dir, "show", "x")
+	if now && !strings.Contains(out, "has it now") {
+		t.Fatalf("x is now\n%s", out)
+	}
+	if !now && (err == nil || !strings.Contains(err.Error(), "ticket x was renamed to") || !strings.Contains(err.Error(), "z")) {
+		t.Fatalf("x is two tickets' old id: %v\n%s", err, out)
+	}
+	file := filepath.Join(t.TempDir(), "i.json")
+	os.WriteFile(file, []byte(`[{"id":"i-1","title":"one","status":"open","type":"task","priority":2,"created":"2026-01-01T00:00:00Z","updated":"2026-01-01T00:00:00Z"},
+		{"id":"i-2","title":"two","status":"open","type":"task","priority":2,"created":"2026-01-01T00:00:00Z","updated":"2026-01-01T00:00:00Z"}]`), 0o644)
+	gtix(t, dir, "import", file)
+	gtix(t, dir, "delete", "i-1", "-r", "gone")
+	gtix(t, dir, "rename", "i-2", "i-1")
+	if out, _ := gtix(t, dir, "restore", "i-1"); !strings.Contains(out, "one") {
+		t.Fatal(out)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", "i-1"); err == nil {
+		t.Fatal("restored twice")
+	}
+}
+
+// ids short makes no id that ends with an old one, which then would be ambiguous.
+func TestIDsShortKeepsOldIDsThatWouldEndANewOne(t *testing.T) {
+	dir := repoWithStore(t)
+	a := strings.TrimSpace(first(gtix(t, dir, "create", "a")))
+	gtix(t, dir, "rename", a, "abcd")
+	gtix(t, dir, "rename", "abcd", "gt-zzzz")
+	b := strings.TrimSpace(first(gtix(t, dir, "create", "b")))
+	gtix(t, dir, "rename", b, "gt-abcd1111")
+	gtix(t, dir, "ids", "short", "--yes")
+	if out, _, err := gtixErr(t, dir, "show", "abcd"); err != nil || !strings.Contains(out, "gt-zzzz") {
+		t.Fatalf("%v %s", err, out)
+	}
+	if out, _, err := gtixErr(t, dir, "show", "gt-abcd1111"); err != nil || !strings.Contains(out, "gt-abcd1 ") {
+		t.Fatalf("%v %s", err, out)
+	}
+}
+
+// The old id of a deleted ticket means that ticket, also when others had its last id since.
+func TestAnOldIDMeansItsTicketWhenTheLastWasReused(t *testing.T) {
+	for _, then := range []string{"live", "deleted", "renamed"} {
+		t.Run(then, func(t *testing.T) {
+			dir := repoWithStore(t)
+			a := strings.TrimSpace(first(gtix(t, dir, "create", "ticket A")))
+			gtix(t, dir, "rename", a, "final")
+			gtix(t, dir, "delete", "final", "-r", "gone A")
+			b := strings.TrimSpace(first(gtix(t, dir, "create", "ticket B")))
+			gtix(t, dir, "rename", b, "final")
+			switch then {
+			case "deleted":
+				gtix(t, dir, "delete", "final", "-r", "gone B")
+			case "renamed":
+				gtix(t, dir, "rename", "final", "other")
+			}
+			if _, _, err := gtixErr(t, dir, "show", a); err == nil || !strings.Contains(err.Error(), "gone A") || !strings.Contains(err.Error(), "gtix restore "+a) {
+				t.Fatalf("show: %v", err)
+			}
+			if out, _ := gtix(t, dir, "restore", a); !strings.Contains(out, "ticket A") {
+				t.Fatalf("restored %s", out)
+			}
+			if out, _ := gtix(t, dir, "show", a); !strings.Contains(out, "ticket A") {
+				t.Fatal(out)
+			}
+			if _, _, err := gtixErr(t, dir, "restore", a); err == nil {
+				t.Fatal("restored twice")
+			}
+			if then == "deleted" {
+				if out, _ := gtix(t, dir, "restore", b); !strings.Contains(out, "ticket B") {
+					t.Fatalf("restored %s", out)
+				}
+			}
+		})
+	}
+}
+
+// Deleted, restored, edited and deleted again, a ticket comes back by an old id as it was last,
+// also when the restore gave it a new id or it was renamed in between.
+func TestRestoreByAnOldIDBringsTheLastVersion(t *testing.T) {
+	for _, between := range []string{"same id", "new id", "renamed"} {
+		t.Run(between, func(t *testing.T) {
+			dir := repoWithStore(t)
+			a := strings.TrimSpace(first(gtix(t, dir, "create", "ticket A")))
+			gtix(t, dir, "rename", a, "final")
+			gtix(t, dir, "delete", "final", "-r", "one")
+			if between == "new id" {
+				b := strings.TrimSpace(first(gtix(t, dir, "create", "ticket B")))
+				gtix(t, dir, "rename", b, "final")
+			}
+			gtix(t, dir, "restore", a)
+			gtix(t, dir, "update", a, "--title", "edited between")
+			gtix(t, dir, "log", a, "work between")
+			if between == "renamed" {
+				gtix(t, dir, "rename", a, "moved")
+			}
+			gtix(t, dir, "delete", a, "-r", "two")
+			if _, _, err := gtixErr(t, dir, "show", a); err == nil || !strings.Contains(err.Error(), ": two)") {
+				t.Fatalf("show: %v", err)
+			}
+			gtix(t, dir, "restore", a)
+			if out, _ := gtix(t, dir, "show", a); !strings.Contains(out, "edited between") || !strings.Contains(out, "work between") {
+				t.Fatalf("restored\n%s", out)
+			}
+			gtix(t, dir, "log", a, "last work")
+			t.Setenv("GTIX_DEFER_COMMIT", "1") // the delete waits for a commit
+			gtix(t, dir, "delete", a, "-r", "three")
+			gtix(t, dir, "restore", a)
+			if out, _ := gtix(t, dir, "show", a); !strings.Contains(out, "last work") {
+				t.Fatalf("restored a pending delete\n%s", out)
+			}
+		})
+	}
+}
+
+// A sync that makes one commit of the local ones keeps the last version of a ticket changed,
+// renamed and deleted in them, two of them under one id; one origin never
+// had is not pushed.
+func TestSyncKeepsTheLastVersionOfDeletedTickets(t *testing.T) {
+	dir := repoWithStore(t)
+	origin := t.TempDir()
+	for _, args := range [][]string{{"init", "-q", "--bare", origin}, {"-C", dir, "remote", "add", "origin", origin}} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("%v %s", err, out)
+		}
+	}
+	gtix(t, dir, "sync")
+	id := func(title string) string { return strings.TrimSpace(first(gtix(t, dir, "create", title))) }
+	a, b, c := id("ticket A"), id("ticket B"), id("ticket C")
+	gtix(t, dir, "sync")
+	for _, x := range []string{a, b} {
+		gtix(t, dir, "log", x, "last work on "+x)
+		gtix(t, dir, "rename", x, "xx-1")
+		gtix(t, dir, "delete", "xx-1", "-r", "gone")
+	}
+	secret := id("ticket secret")
+	gtix(t, dir, "delete", secret, "-r", "a mistake")
+	gtix(t, dir, "rename", c, "xx-1") // the id is a live ticket's at the end
+	gtix(t, dir, "sync")
+	if out, _ := exec.Command("git", "-C", origin, "log", "--all", "-p").Output(); strings.Contains(string(out), "ticket secret") || !strings.Contains(string(out), "last work on "+a) {
+		t.Fatalf("pushed:\n%s", out)
+	}
+	if out, _ := gtix(t, dir, "show", "xx-1"); !strings.Contains(out, "ticket C") {
+		t.Fatalf("live: %s", out)
+	}
+	for _, x := range []string{a, b} {
+		out, _ := gtix(t, dir, "restore", x)
+		if show, _ := gtix(t, dir, "show", strings.Fields(out)[1]); !strings.Contains(show, "last work on "+x) {
+			t.Fatalf("restored %s:\n%s", x, show)
+		}
+	}
+	gtix(t, dir, "sync")
+	if out, _ := gtix(t, dir, "sync"); !strings.Contains(out, "pushed 0") {
+		t.Fatalf("nothing new: %s", out)
+	}
+}
+
+func TestIDsJSONIsForReading(t *testing.T) {
+	dir := repoWithStore(t)
+	for _, how := range []string{"short", "long"} {
+		if out, _, err := gtixErr(t, dir, "ids", how, "--json", "--yes"); err == nil || out != "" {
+			t.Fatalf("ids %s --json: %v %s", how, err, out)
+		}
+	}
+}
+
+// The first id of a ticket goes with it through export and import.
+func TestExportAndImportKeepTheOrigin(t *testing.T) {
+	dir := repoWithStore(t)
+	x := strings.TrimSpace(first(gtix(t, dir, "create", "x")))
+	gtix(t, dir, "rename", x, "aa-1")
+	file := filepath.Join(t.TempDir(), "x.json")
+	gtix(t, dir, "export", "-A", "-f", "json", "-o", file)
+	to := repoWithStore(t)
+	gtix(t, to, "import", file)
+	if out, _ := gtix(t, to, "show", "aa-1", "--json"); !strings.Contains(out, `"origin": "`+x+`"`) {
+		t.Fatal(out)
+	}
+	bad := filepath.Join(t.TempDir(), "bad.json")
+	os.WriteFile(bad, []byte(`[{"id":"b-1","title":"b","status":"open","origin":"../x"}]`), 0o644)
+	if _, _, err := gtixErr(t, to, "import", bad); err == nil || !strings.Contains(err.Error(), "origin") {
+		t.Fatalf("%v", err)
+	}
+}

@@ -452,6 +452,6 @@ func (m *model) storeChange(s setting, value string) tea.Cmd {
 	}
 	m.act.ask = &ask{a: action{Transition: ticket.Transition{Name: string(verbIDs)}}, id: "short",
 		args:    []string{"ids", "short", "--yes"},
-		confirm: "short ids: syncs, shortens the ids of every ticket in this store (old ids keep working), syncs; other clones need this gtix version"}
+		confirm: "shorten every ticket id? syncs before and after; old ids keep working; other clones need this gtix version"}
 	return nil
 }

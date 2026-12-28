@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"gtix.dev/internal/ticket"
 )
@@ -171,6 +172,14 @@ func (m *model) actionKey(key string) (tea.Cmd, bool) {
 // askKey edits the reason of a pending action: enter runs it, esc cancels.
 func (m *model) askKey(k tea.KeyMsg) tea.Cmd {
 	q := m.act.ask
+	if q.confirm != "" { // nothing to type: y and n answer too, and q does not seem dead
+		switch k.String() {
+		case "y":
+			k = tea.KeyMsg{Type: tea.KeyEnter}
+		case "n", "q":
+			k = tea.KeyMsg{Type: tea.KeyEsc}
+		}
+	}
 	switch k.Type {
 	case tea.KeyEsc:
 		m.act.ask = nil
@@ -306,7 +315,8 @@ func (m *model) done(msg actDoneMsg) {
 func (m *model) askLine() string {
 	q := m.act.ask
 	if q.confirm != "" {
-		return trunc(sTitle.Render(q.confirm)+sDim.Render("  enter confirms · esc cancels"), m.w)
+		// the keys first: what is cut off at the edge must not be how to answer
+		return trunc(sWarn.Bold(true).Render("enter confirms · esc cancels")+"  "+sTitle.Render(q.confirm), m.w)
 	}
 	need := " · reason: "
 	head := q.a.Name + " " + q.id
@@ -316,7 +326,18 @@ func (m *model) askLine() string {
 			head += " under " + q.id
 		}
 	}
-	return typing(sTitle.Render(head)+need, q.input, "  enter "+q.a.Name+" · esc cancel", m.w)
+	label, hint := sTitle.Render(head)+need, "  enter "+q.a.Name+" · esc cancel"
+	if lipgloss.Width(label+q.input+"█"+hint) > m.w { // narrow: shorter, but still how to answer
+		hint = "  enter · esc cancel"
+	}
+	if lipgloss.Width(label+q.input+"█"+hint) > m.w && q.create && q.input == "" {
+		label = sTitle.Render(head) + ": "
+	}
+	// a long reason gives way to the keys: its end and the cursor show
+	if room := m.w - lipgloss.Width(hint); room >= 20 && lipgloss.Width(label+q.input+"█") > room {
+		return typing(label, q.input, "", room) + sDim.Render(hint)
+	}
+	return typing(label, q.input, hint, m.w)
 }
 
 // actionButtons are the actions the open ticket allows, as footer buttons.

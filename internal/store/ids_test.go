@@ -475,3 +475,23 @@ func TestSyncRetriesAFailedFollow(t *testing.T) {
 		t.Fatalf("ids %v", ids)
 	}
 }
+
+// A store without a format marker has none after ids short failed.
+func TestFailedShortenLeavesNoFormat(t *testing.T) {
+	s, _, _ := one(t)
+	if err := os.Remove(filepath.Join(s.Root, FormatFile)); err != nil {
+		t.Fatal(err)
+	}
+	out(t, s.Root, "commit", "-qam", "before markers")
+	head := revParse(s.Root, "rev-parse", "HEAD")
+	if err := errors.Join(os.WriteFile(s.foldPath(), []byte(head+" "+head+"\n"), 0o644), os.WriteFile(filepath.Join(s.Root, FormatFile), []byte("2\n"), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	crashed(t, s)
+	if err := s.recover(); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.format(); err != nil || v != 0 {
+		t.Fatalf("format %d %v", v, err)
+	}
+}

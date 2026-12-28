@@ -142,6 +142,11 @@ func (s *Store) Sync() (SyncResult, error) {
 				}
 				tip = revParse(s.Root, "rev-parse", "--verify", "-q", s.trackRef())
 			}
+			if st.Ahead > 0 {
+				if err := s.noteDeleted(); err != nil {
+					return res, err
+				}
+			}
 			if st.Behind > 0 && st.Ahead > 0 { // renames on one side that meet work on the other
 				if onto := revParse(s.Root, "merge-base", "HEAD", s.trackRef()); onto != "" {
 					if done, err := s.mergeRenames(&res, onto); err != nil {
@@ -169,6 +174,9 @@ func (s *Store) Sync() (SyncResult, error) {
 				if err := s.fastForward(); err != nil {
 					return res, err
 				}
+			}
+			if err := s.keepDeleted(); err != nil { // the next sync tries again
+				return res, fmt.Errorf("nothing pushed, as the last changes of deleted tickets could not be put into the history: %w", err)
 			}
 		}
 		ahead := s.Status().Ahead
@@ -211,6 +219,17 @@ func (s *Store) fastForward() error {
 	}
 	beforeFastForward()
 	_, err := git(s.Root, "merge", "-q", "--ff-only", s.trackRef())
+	if err == nil {
+		_ = os.Remove(s.foldPath())
+		return nil
+	}
+	perr := s.saveEdits(head)
+	if perr == nil {
+		perr = s.putBack(head)
+	}
+	if perr != nil { // the marker stays: the next change tries again
+		return fmt.Errorf("%w; and the store could not be put back to %s: %v", err, head, perr)
+	}
 	_ = os.Remove(s.foldPath())
 	return err
 }
@@ -267,7 +286,10 @@ func (s *Store) reportKept(res *SyncResult, kept []keptNote) {
 // lock) aborts the rebase, so a local commit is never dropped: only a replayed commit that
 // became empty is skipped.
 func (s *Store) rebase(res *SyncResult, kept *[]keptNote) error {
-	_, err := git(s.Root, "-c", "rebase.backend=merge", "rebase", "-q", s.trackRef())
+	// reapply: git otherwise drops a local commit whose change origin had once, also when it was
+	// taken back there (a ticket deleted in both clones, then restored in the other). Renames are gtix's
+	// to find (mergeRenames): git would take a deleted ticket and a new one like it for one
+	_, err := git(s.Root, "-c", "rebase.backend=merge", "rebase", "-q", "--reapply-cherry-picks", "-X", "find-renames=100%", s.trackRef())
 	abort := func(err error) error {
 		_, _ = git(s.Root, "rebase", "--abort")
 		return fmt.Errorf("rebase failed and was aborted, nothing was lost: %w", err)
@@ -365,7 +387,7 @@ func (s *Store) resolve(file string) (deleted string, err error) {
 		}
 	}
 	if !okOurs && !okTheirs { // renamed to two names, says git: the names have the files
-		_, err := git(s.Root, "rm", "-q", "-f", "--ignore-unmatch", "--", file)
+		_, err := git(s.Root, "--literal-pathspecs", "rm", "-q", "-f", "--ignore-unmatch", "--", file)
 		return "", err
 	}
 	var merged []byte
@@ -374,6 +396,8 @@ func (s *Store) resolve(file string) (deleted string, err error) {
 		merged = ours
 		if !okOurs {
 			merged = theirs
+		} else if file == FormatFile && okTheirs {
+			merged = newerFormat(ours, theirs)
 		}
 	case strings.HasSuffix(file, ".jsonl"):
 		merged = unionLines(ours, theirs)
@@ -388,7 +412,7 @@ func (s *Store) resolve(file string) (deleted string, err error) {
 		switch {
 		case errA != nil && errB != nil:
 			return "", fmt.Errorf("neither side parses: %v / %v", errA, errB)
-		case errA == nil && errB == nil && !a.Created.Equal(b.Created) && !sameTicket(a, b):
+		case errA == nil && errB == nil && (!a.Created.Equal(b.Created) && !sameTicket(a, b) || a.Created.Equal(b.Created) && s.twoOfAnImport(a.ID)):
 			return "", &IDCollision{ID: a.ID, Upstream: a.Title, Local: b.Title}
 		case errA != nil:
 			merged = theirs
@@ -397,14 +421,32 @@ func (s *Store) resolve(file string) (deleted string, err error) {
 		default:
 			merged = theirs
 		}
+		if errA == nil && errB == nil && a.Origin != b.Origin && (a.Origin == "" || b.Origin == "") { // one side renamed it, and back
+			t := a
+			if bytes.Equal(merged, theirs) {
+				t = b
+			}
+			t.Origin = a.Origin + b.Origin
+			if merged, err = rendered(t); err != nil {
+				return "", err
+			}
+		}
 	default:
 		return "", errors.New("not a ticket file")
 	}
 	if err := writeNew(filepath.Join(s.Root, file), merged); err != nil {
 		return "", err
 	}
-	_, err = git(s.Root, "add", "-f", "--", file)
+	_, err = git(s.Root, "--literal-pathspecs", "add", "-f", "--", file)
 	return deleted, err
+}
+
+// twoOfAnImport tells that the ticket with this id upstream and the one in the commit being
+// replayed, which have one creation time, are two tickets nonetheless.
+func (s *Store) twoOfAnImport(id string) bool {
+	up, err1 := s.traitsAt("HEAD", []string{id})
+	here, err2 := s.traitsAt("REBASE_HEAD", []string{id})
+	return err1 == nil && err2 == nil && len(up) == 1 && len(here) == 1 && !up[0].Created.IsZero() && !here[0].Created.IsZero() && !up[0].same(here[0])
 }
 
 // sameTicketDeleted tells a ticket deleted here, while upstream changed it, from a file git
@@ -542,7 +584,12 @@ func (s *Store) squash() (int, error) {
 	if err := os.WriteFile(s.foldPath(), []byte(head+" "+onto+"\n"), 0o644); err != nil {
 		return 0, err
 	}
-	defer os.Remove(s.foldPath())
+	stuck := false // not put back: the marker stays, and the next change tries again
+	defer func() {
+		if !stuck {
+			_ = os.Remove(s.foldPath())
+		}
+	}()
 	for _, l := range lines {
 		if err := s.addPending(l); err != nil {
 			_ = os.Remove(s.pendingPath())
@@ -554,9 +601,14 @@ func (s *Store) squash() (int, error) {
 		return 0, err
 	}
 	afterSquashReset()
+	if _, err := git(s.Root, "diff", "--cached", "--quiet", onto); err == nil {
+		_ = os.Remove(s.pendingPath()) // tickets created and deleted again: nothing is left to push
+		return 0, nil
+	}
 	if _, err := git(s.Root, "commit", "-q", "-m", batchMessage(lines)); err != nil {
 		_, rerr := git(s.Root, "reset", "-q", "--soft", head)
-		if rerr != nil { // the lines stay pending: the next commit takes the changes up
+		if rerr != nil { // the lines stay pending, should the marker not do
+			stuck = true
 			return 0, fmt.Errorf("%w; and the branch could not be put back to %s: %v", err, head, rerr)
 		}
 		_ = os.Remove(s.pendingPath())
@@ -579,7 +631,7 @@ func (s *Store) messages(onto string) ([]string, error) {
 	var lines []string
 	for _, m := range strings.Split(out, "\x00") {
 		for l := range strings.SplitSeq(strings.TrimSpace(m), "\n") {
-			if l = strings.TrimSpace(l); l != "" && !batchSubject.MatchString(l) {
+			if l = strings.TrimSpace(l); l != "" && !batchSubject.MatchString(l) && l != keptSubject && !strings.HasPrefix(l, deletedSubject) {
 				lines = append(lines, l)
 			}
 		}
@@ -602,7 +654,7 @@ func (s *Store) putBack(head string) error {
 	if _, err := git(s.Root, "reset", "-q", "--hard", head); err != nil {
 		return err
 	}
-	_, err := git(s.Root, "clean", "-qfx", "--", ":(glob)tickets/*.md", ":(glob)tickets/*.jsonl", IDsFile)
+	_, err := git(s.Root, "clean", "-qfx", "--", ":(glob)tickets/*.md", ":(glob)tickets/*.jsonl", IDsFile, FormatFile)
 	return err
 }
 

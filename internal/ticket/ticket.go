@@ -163,7 +163,8 @@ type Ticket struct {
 	Assignee   string    `yaml:"assignee,omitempty" json:"assignee,omitempty"`
 	Reviewer   string    `yaml:"reviewer,omitempty" json:"reviewer,omitempty"`
 	Branch     string    `yaml:"branch,omitempty" json:"branch,omitempty"`
-	Claim      string    `yaml:"claim,omitempty" json:"claim,omitempty"` // random token of the start that holds it
+	Claim      string    `yaml:"claim,omitempty" json:"claim,omitempty"`   // random token of the start that holds it
+	Origin     string    `yaml:"origin,omitempty" json:"origin,omitempty"` // the first id it had, once it has had another
 	Created    time.Time `yaml:"created" json:"created"`
 	Updated    time.Time `yaml:"updated" json:"updated"`
 	ClosedAt   time.Time `yaml:"closed_at,omitempty" json:"closed_at,omitzero"`
@@ -393,6 +394,7 @@ type JSON struct {
 	Reviewer    string     `json:"reviewer"`
 	Branch      string     `json:"branch"`
 	Claim       string     `json:"claim"`
+	Origin      string     `json:"origin"`
 	Created     time.Time  `json:"created"`
 	Updated     time.Time  `json:"updated"`
 	ClosedAt    *time.Time `json:"closed_at"`
@@ -404,7 +406,7 @@ type JSON struct {
 func (t *Ticket) JSON() JSON {
 	j := JSON{ID: t.ID, Title: t.Title, Status: t.Status, Type: t.Type, Priority: t.Priority,
 		Labels: t.Labels, Scope: t.Scope, Parent: t.Parent, Deps: t.Deps, Assignee: t.Assignee,
-		Reviewer: t.Reviewer, Branch: t.Branch, Claim: t.Claim, Created: t.Created, Updated: t.Updated,
+		Reviewer: t.Reviewer, Branch: t.Branch, Claim: t.Claim, Origin: t.Origin, Created: t.Created, Updated: t.Updated,
 		Acceptance: t.Acceptance, Description: t.Description}
 	if j.Labels == nil {
 		j.Labels = []string{}

@@ -54,6 +54,7 @@ always present.
   "reviewer": "",
   "branch": "main",
   "claim": "43a9fd462ce9",
+  "origin": "",
   "created": "2026-12-20T17:52:55.29Z",
   "updated": "2026-12-20T17:52:55.603Z",
   "closed_at": null,
@@ -77,6 +78,7 @@ always present.
 | `reviewer` | string | `""` | who approved or rejected it last |
 | `branch` | string | `""` | code branch it was created, then started, on |
 | `claim` | string | `""` | token of the start that holds it |
+| `origin` | string | `""` | the first id it had, once it has had another |
 | `created` | time | | |
 | `updated` | time | | time of the last change |
 | `closed_at` | time or `null` | `null` | when it was closed |

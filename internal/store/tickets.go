@@ -39,13 +39,17 @@ func (s *Store) NewID() (string, error) {
 			return "", err
 		}
 	}
-	for range 50 {
+	for i := range 50 {
+		least := 1
+		if i >= 40 { // hand-made ids of a few digits may leave no other
+			least = 4
+		}
 		b := make([]byte, (digits+1)/2)
 		if _, err := randRead(b); err != nil {
 			return "", err
 		}
 		id := prefix + "-" + hex.EncodeToString(b)[:digits]
-		if _, err := os.Stat(s.path(id, ".md")); errors.Is(err, fs.ErrNotExist) && !(short && s.usedBefore(id, used)) {
+		if _, err := os.Stat(s.path(id, ".md")); errors.Is(err, fs.ErrNotExist) && !(short && s.usedBefore(id, used, least)) {
 			return id, nil
 		}
 	}
@@ -96,6 +100,12 @@ func (s *Store) idFormat() (string, int) {
 // isRename tells the log entry a rename writes (gtix rename) from text logged by hand.
 func isRename(en ticket.Entry, from string) bool {
 	return en.Kind == ticket.KindUpdate && en.Msg == "renamed from "+from
+}
+
+// isAnyRename tells the log entry of a rename, whatever the old id.
+func isAnyRename(en ticket.Entry) bool {
+	old, ok := strings.CutPrefix(en.Msg, "renamed from ")
+	return ok && en.Kind == ticket.KindUpdate && ticket.ValidateID(old) == nil
 }
 
 // Get reads one ticket.
@@ -182,10 +192,11 @@ func (s *Store) Resolve(partial string) (string, error) {
 	case len(to) > 1:
 		return "", fmt.Errorf("ticket %s was renamed to %s", partial, strings.Join(to, ", "))
 	case len(to) == 1:
-		// last deleted in a commit, not renamed (a file gone since the last commit is no
-		// telling which): which ticket is meant is the user's to say
-		if d, gone := s.Deleted(partial); gone && !d.Pending {
-			return "", fmt.Errorf("ticket %s was renamed to %s, and another ticket that had the id since was deleted", partial, to[0])
+		// which ticket is meant is the user's to say
+		if gone, err := s.lost(func(g grave) bool { return slices.Contains(g.IDs, partial) }); err != nil {
+			return "", err
+		} else if len(gone) > 0 {
+			return "", fmt.Errorf("ticket %s was renamed to %s, and another ticket that had the id was deleted (%s, %q)", partial, to[0], gone[0].ID, ticket.Clean(gone[0].Title, false))
 		}
 		Notify(fmt.Sprintf("%s was renamed to %s", partial, to[0]))
 		return to[0], nil

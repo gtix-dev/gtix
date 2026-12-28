@@ -132,7 +132,7 @@ each box on Insights, shows the digit that jumps to it, as in `╭─(1)──�
 
 The header shows the scope: `◇ feature1 · 42 of 635` (`◇ all scopes` while the Scopes panel's All tickets is the view), or a hint when the branch
 is not bound. A scope whose tickets are all closed leaves the Scopes panel a day after its
-last activity (the Settings below change how long, or never); the panel's title says how many
+last activity, which a rename or a switch to short ids is not (the Settings below change how long, or never); the panel's title says how many
 it hides, `/` there still finds them, and the scope in view or the branch's always stays.
 
 ## Settings
@@ -152,7 +152,7 @@ screen says so when it does), and a flag given to `gtix mon` before both.
 | Layout at start (`layout`)               | auto, tabs, dashboard      | auto |
 | Update check (`gtix.updateCheck`; off: `GTIX_NO_UPDATE_CHECK=1`) | on, off | on |
 | Squash on sync (`gtix.squash`): one commit for the changes a sync pushes | on, off | on |
-| Short ids (this store): kept on the ticket branch for every clone, not in git config; on asks first, then runs `gtix ids short --yes` (syncs, shortens every ticket's id), off runs `gtix ids long` | off, on | off |
+| Short ids (this store): kept on the ticket branch for every clone, not in git config; on asks first (enter or `y` confirms; esc, `n` or `q` cancels), then runs `gtix ids short --yes` (syncs, shortens every ticket's id), off runs `gtix ids long` | off, on | off |
 | Invert scroll (`invertScroll`, `--invert-scroll`) | off, on           | off |
 
 `git config --global gtix.monitor.stale 2d` sets one by hand: durations take `d`, `h` and `m`.

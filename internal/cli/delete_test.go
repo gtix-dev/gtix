@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -271,8 +272,8 @@ func TestRestoreSeesRenamesAfterTheDelete(t *testing.T) {
 	}
 }
 
-// An id renamed away, reused and deleted later: restore asks for --force (a log line is no
-// proof of when), and then brings the deleted one back; show names the rename.
+// An id renamed away, reused and deleted later: show names both, restore brings the deleted one
+// back under a new id, as the id means the renamed one too, or with --force under its own.
 func TestRestoreAReusedID(t *testing.T) {
 	dir := repoWithStore(t)
 	id := func(out, _ string) string { return strings.TrimSpace(out) }
@@ -283,13 +284,18 @@ func TestRestoreAReusedID(t *testing.T) {
 	if _, _, err := gtixErr(t, dir, "show", "xx-1"); err == nil || !strings.Contains(err.Error(), "renamed to yy-1") {
 		t.Fatalf("show: %v", err)
 	}
-	if _, _, err := gtixErr(t, dir, "restore", "xx-1"); err == nil || !strings.Contains(err.Error(), "--force") {
-		t.Fatalf("restore without --force: %v", err)
-	}
 	gtix(t, dir, "restore", "xx-1", "--force")
-	show, _ := gtix(t, dir, "show", "xx-1")
-	if !strings.Contains(show, "second") {
+	if show, _ := gtix(t, dir, "show", "xx-1"); !strings.Contains(show, "second") {
 		t.Fatalf("restored the wrong ticket:\n%s", show)
+	}
+	gtix(t, dir, "delete", "xx-1", "-r", "again")
+	out, _ := gtix(t, dir, "restore", "xx-1")
+	as := strings.Fields(out)[1]
+	if as == "xx-1" || !strings.Contains(out, "second") {
+		t.Fatalf("restore without --force: %s", out)
+	}
+	if _, _, err := gtixErr(t, dir, "show", "xx-1"); err == nil || !strings.Contains(err.Error(), "yy-1") || !strings.Contains(err.Error(), as) {
+		t.Fatalf("show of an id two live tickets had: %v", err)
 	}
 }
 
@@ -566,5 +572,185 @@ func TestRestoreUnderANewIDWhenTaken(t *testing.T) {
 	}
 	if ids, _ := s.IDs(); len(ids) != 2 {
 		t.Fatalf("tickets %v", ids)
+	}
+}
+
+// What waits for a commit (the monitor's changes) is not lost with the ticket.
+func TestDeleteKeepsWhatWaitedForACommit(t *testing.T) {
+	for _, deferred := range []string{"", "1"} { // the delete itself, committed or not
+		dir := repoWithStore(t)
+		x := strings.TrimSpace(first(gtix(t, dir, "create", "x")))
+		t.Setenv("GTIX_DEFER_COMMIT", "1")
+		gtix(t, dir, "log", x, "waiting work")
+		gtix(t, dir, "rename", x, "moved")
+		t.Setenv("GTIX_DEFER_COMMIT", deferred)
+		gtix(t, dir, "delete", "moved", "-r", "gone")
+		gtix(t, dir, "restore", "moved")
+		if out, _ := gtix(t, dir, "show", "moved"); !strings.Contains(out, "waiting work") {
+			t.Fatalf("restored\n%s", out)
+		}
+		t.Setenv("GTIX_DEFER_COMMIT", "")
+	}
+}
+
+// A ticket deleted, restored under a new id, changed and deleted again comes back by its first
+// id as it was last.
+func TestRestoreByASharedIDBringsTheLastVersion(t *testing.T) {
+	dir := repoWithStore(t)
+	gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", "ticket A"))), "xx-1")
+	gtix(t, dir, "delete", "xx-1", "-r", "A first")
+	gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", "ticket B"))), "xx-1")
+	as := strings.Fields(first(gtix(t, dir, "restore", "xx-1")))[1]
+	gtix(t, dir, "update", as, "--title", "ticket A edited")
+	gtix(t, dir, "log", as, "work after restore")
+	gtix(t, dir, "delete", as, "-r", "A second")
+	out, _ := gtix(t, dir, "restore", "xx-1")
+	if show, _ := gtix(t, dir, "show", strings.Fields(out)[1]); !strings.Contains(show, "ticket A edited") || !strings.Contains(show, "work after restore") {
+		t.Fatalf("restored an older version:\n%s", show)
+	}
+}
+
+// Of two tickets deleted under one id the first is found too, once the last is back.
+func TestRestoreBothTicketsDeletedUnderAnID(t *testing.T) {
+	dir := repoWithStore(t)
+	for _, title := range []string{"ticket A", "ticket B"} {
+		gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", title))), "xx-1")
+		gtix(t, dir, "delete", "xx-1", "-r", "gone")
+	}
+	if out, _ := gtix(t, dir, "restore", "xx-1"); !strings.Contains(out, "ticket B") {
+		t.Fatalf("first restore: %s", out)
+	}
+	if out, _ := gtix(t, dir, "restore", "xx-1"); !strings.Contains(out, "ticket A") || strings.Contains(out, " xx-1 ") {
+		t.Fatalf("second restore: %s", out)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", "xx-1"); err == nil {
+		t.Fatal("a third restore")
+	}
+}
+
+// An id in no commit, as a sync made one commit of the create and the rename, still finds the
+// ticket once it is deleted.
+func TestOldIDInNoCommitFindsTheDeletedTicket(t *testing.T) {
+	dir := repoWithStore(t)
+	t.Setenv("GTIX_DEFER_COMMIT", "1")
+	old := strings.TrimSpace(first(gtix(t, dir, "create", "ticket A")))
+	gtix(t, dir, "rename", old, "bb-1")
+	t.Setenv("GTIX_DEFER_COMMIT", "")
+	gtix(t, dir, "log", "bb-1", "commits it all")
+	gtix(t, dir, "delete", "bb-1", "-r", "gone")
+	if _, _, err := gtixErr(t, dir, "show", old); err == nil || !strings.Contains(err.Error(), "bb-1 was deleted by") {
+		t.Fatalf("show: %v", err)
+	}
+	if out, _ := gtix(t, dir, "restore", old); !strings.Contains(out, "bb-1") {
+		t.Fatalf("restore: %s", out)
+	}
+}
+
+// An id two tickets were renamed from, one deleted since: show names both, restore finds the
+// deleted one.
+func TestAnIDOfALiveAndADeletedTicket(t *testing.T) {
+	dir := repoWithStore(t)
+	for _, n := range []string{"yy-1", "zz-1"} {
+		gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", "ticket "+n))), "xx-1")
+		gtix(t, dir, "rename", "xx-1", n)
+		if n == "yy-1" {
+			gtix(t, dir, "delete", n, "-r", "gone")
+		}
+	}
+	if _, _, err := gtixErr(t, dir, "show", "xx-1"); err == nil || !strings.Contains(err.Error(), "zz-1") || !strings.Contains(err.Error(), "yy-1") {
+		t.Fatalf("show: %v", err)
+	}
+	if out, _ := gtix(t, dir, "restore", "xx-1"); !strings.Contains(out, "yy-1") {
+		t.Fatalf("restore: %s", out)
+	}
+}
+
+// Tickets of one import with the same time and title are told apart by their first id, and a
+// ticket without a log is known after its title changed.
+func TestRestoreTellsTicketsOfAnImportApart(t *testing.T) {
+	dir := repoWithStore(t)
+	file := filepath.Join(t.TempDir(), "i.json")
+	one := `{"id":"%s","title":"same title","status":"open","type":"task","priority":2,"created":"2026-01-01T00:00:00Z","updated":"2026-01-01T00:00:00Z","description":"text of %[1]s","log":[]}`
+	os.WriteFile(file, []byte("["+fmt.Sprintf(one, "i-1")+","+fmt.Sprintf(one, "i-2")+"]"), 0o644)
+	gtix(t, dir, "import", file)
+	gtix(t, dir, "delete", "i-1", "-r", "gone")
+	if _, _, err := gtixErr(t, dir, "show", "i-1"); err == nil || !strings.Contains(err.Error(), "i-1 was deleted by") {
+		t.Fatalf("show: %v", err)
+	}
+	gtix(t, dir, "update", "i-2", "--title", "another title")
+	gtix(t, dir, "delete", "i-2", "-r", "gone")
+	for _, id := range []string{"i-1", "i-2"} {
+		gtix(t, dir, "restore", id)
+		if out, _ := gtix(t, dir, "show", id); !strings.Contains(out, "text of "+id) || id == "i-2" && !strings.Contains(out, "another title") {
+			t.Fatalf("restored as %s:\n%s", id, out)
+		}
+	}
+	gtix(t, dir, "delete", "i-1", "-r", "gone") // the other one gets its id
+	gtix(t, dir, "rename", "i-2", "i-1")
+	if out, _ := gtix(t, dir, "restore", "i-1"); !strings.Contains(out, "same title") {
+		t.Fatalf("restored %s", out)
+	}
+}
+
+// --force restores a copy of a ticket that is back, by an id it had before too, or though
+// another ticket has the id; never of one onto itself.
+func TestRestoreForceCopiesATicketThatIsBack(t *testing.T) {
+	dir := repoWithStore(t)
+	a := strings.TrimSpace(first(gtix(t, dir, "create", "ticket A")))
+	gtix(t, dir, "rename", a, "xx-1")
+	gtix(t, dir, "delete", "xx-1", "-r", "gone")
+	gtix(t, dir, "restore", "xx-1")
+	if out, _ := gtix(t, dir, "restore", a, "--force"); !strings.Contains(out, "ticket A") {
+		t.Fatalf("by an old id: %s", out)
+	}
+	if _, _, err := gtixErr(t, dir, "restore", "xx-1", "--force"); err == nil {
+		t.Fatal("copied a ticket that has its id")
+	}
+	b := strings.TrimSpace(first(gtix(t, dir, "create", "ticket B")))
+	gtix(t, dir, "delete", b, "-r", "gone")
+	gtix(t, dir, "rename", strings.TrimSpace(first(gtix(t, dir, "create", "ticket C"))), b)
+	gtix(t, dir, "restore", b)
+	if out, _ := gtix(t, dir, "restore", b, "--force"); !strings.Contains(out, "ticket B") {
+		t.Fatalf("with the id taken: %s", out)
+	}
+}
+
+// A ticket renamed back to an id it had is still the one deleted earlier under another.
+func TestRestoreATicketRenamedBack(t *testing.T) {
+	dir := repoWithStore(t)
+	a := strings.TrimSpace(first(gtix(t, dir, "create", "ticket A")))
+	gtix(t, dir, "rename", a, "bb-1")
+	gtix(t, dir, "delete", "bb-1", "-r", "first")
+	gtix(t, dir, "restore", "bb-1")
+	gtix(t, dir, "rename", "bb-1", a)
+	gtix(t, dir, "delete", a, "-r", "second")
+	if _, stderr := gtix(t, dir, "restore", a); strings.Contains(stderr, "other deleted tickets") {
+		t.Fatalf("names itself: %s", stderr)
+	}
+	for _, id := range []string{a, "bb-1"} {
+		if out, _, err := gtixErr(t, dir, "restore", id); err == nil {
+			t.Fatalf("restored twice by %s: %s", id, out)
+		}
+	}
+}
+
+// A ticket deleted in the commit that restores another of its import, which had the id once,
+// was deleted: not renamed to that.
+func TestDeletedInTheCommitThatRestoresAnother(t *testing.T) {
+	dir := repoWithStore(t)
+	file := filepath.Join(t.TempDir(), "i.json")
+	one := `{"id":"%s","title":"title of %[1]s","status":"open","type":"task","priority":2,"created":"2026-01-01T00:00:00Z","updated":"2026-01-01T00:00:00Z","log":[]}`
+	os.WriteFile(file, []byte("["+fmt.Sprintf(one, "i-1")+","+fmt.Sprintf(one, "i-2")+"]"), 0o644)
+	gtix(t, dir, "import", file)
+	gtix(t, dir, "rename", "i-1", "xx-1")
+	gtix(t, dir, "rename", "xx-1", "i-1")
+	gtix(t, dir, "delete", "i-1", "-r", "gone")
+	gtix(t, dir, "rename", "i-2", "xx-1")
+	t.Setenv("GTIX_DEFER_COMMIT", "1")
+	gtix(t, dir, "delete", "xx-1", "-r", "gone")
+	t.Setenv("GTIX_DEFER_COMMIT", "")
+	gtix(t, dir, "restore", "i-1")
+	if out, _ := gtix(t, dir, "restore", "i-2"); !strings.Contains(out, "title of i-2") {
+		t.Fatalf("restored %s", out)
 	}
 }

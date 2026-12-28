@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gtix.dev/internal/ticket"
@@ -50,11 +51,13 @@ type syncSide struct {
 //   - parent and deps mean the same tickets as on the side they come from.
 //
 // It does the same for a ticket without a log that one side deleted and the other logged on
-// (loggedAndDeleted), which a rebase takes for two changes that do not touch.
+// (loggedAndDeleted), which a rebase takes for two changes that do not touch; and for a
+// deleted ticket that both sides restored and that has two ids now (addedTwice).
 //
 // The local commits become one on top of origin's. It reports false, and does nothing, when no
-// rename meets work of the other side and there is no such ticket. Should gtix die before the commit, the next change
-// puts the store back (the fold marker); should a step fail, so does this.
+// rename meets work of the other side and there is no such ticket. Should gtix die before the
+// commit, the next change puts the store back (the fold marker); should a step fail, so does
+// this.
 func (s *Store) mergeRenames(res *SyncResult, onto string) (bool, error) {
 	up, here := &syncSide{rev: s.trackRef()}, &syncSide{rev: "HEAD"}
 	for _, side := range []*syncSide{up, here} {
@@ -83,8 +86,12 @@ func (s *Store) mergeRenames(res *SyncResult, onto string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
+	twice, err := s.addedTwice(onto, up, here)
+	if err != nil {
+		return false, err
+	}
 	bare := append(s.loggedAndDeleted(onto, up, here), s.loggedAndDeleted(onto, here, up)...)
-	if len(theirs)+len(ours)+len(bare) == 0 {
+	if len(theirs)+len(ours)+len(bare)+len(twice) == 0 {
 		return false, nil
 	}
 	head, track := revParse(s.Root, "rev-parse", "HEAD"), revParse(s.Root, "rev-parse", up.rev)
@@ -110,6 +117,9 @@ func (s *Store) mergeRenames(res *SyncResult, onto string) (bool, error) {
 	}
 	if len(bare) > 0 {
 		lines = append(lines, "gtix: kept, deleted in one clone and logged on in another: "+strings.Join(bare, ", "))
+	}
+	if len(twice) > 0 {
+		lines = append(lines, "gtix: one ticket each, restored in two clones under different ids: "+strings.Join(twice, ", "))
 	}
 	if err := s.writeMerged(head, track, want, files, up, batchMessage(lines)); err != nil {
 		return false, err
@@ -173,7 +183,7 @@ func (s *Store) loggedAndDeleted(onto string, deleter, logger *syncSide) []strin
 	for _, p := range sortedKeys(deleter.changed) {
 		id, ok := ticketPath(p)
 		log := "tickets/" + id + ".jsonl"
-		if !ok || p == log || deleter.changed[log] || !logger.changed[log] {
+		if !ok || p == log || deleter.renames[id] != "" || deleter.changed[log] || !logger.changed[log] {
 			continue
 		}
 		if has(onto, id+".md") && !has(onto, id+".jsonl") && !has(deleter.rev, id+".md") && has(logger.rev, id+".md") {
@@ -181,6 +191,56 @@ func (s *Store) loggedAndDeleted(onto string, deleter, logger *syncSide) []strin
 		}
 	}
 	return out
+}
+
+// addedTwice is the tickets both sides have and the last common commit has not, under two ids:
+// "<local> and <origin's>".
+func (s *Store) addedTwice(onto string, up, here *syncSide) ([]string, error) {
+	var ids [2][]string
+	var of [2]map[string]trait
+	for i, side := range []*syncSide{up, here} {
+		var changed []string
+		for _, p := range sortedKeys(side.changed) {
+			if id, ok := ticketPath(p); ok && strings.HasSuffix(p, ".md") {
+				changed = append(changed, id)
+			}
+		}
+		if len(changed) == 0 {
+			return nil, nil
+		}
+		old, err := s.traitsOf(onto, changed)
+		if err != nil {
+			return nil, err
+		}
+		if of[i], err = s.traitsOf(side.rev, changed); err != nil {
+			return nil, err
+		}
+		renamed := map[string]bool{}
+		for _, id := range side.renames {
+			renamed[id] = true
+		}
+		for _, id := range changed { // not those that were there, under whatever id
+			t, ok := of[i][id]
+			if ok && !t.same(old[id]) && !renamed[id] {
+				ids[i] = append(ids[i], id)
+			}
+		}
+	}
+	theirs := map[string][]string{} // by first id
+	for _, id := range ids[0] {
+		o := of[0][id].Origin
+		theirs[o] = append(theirs[o], id)
+	}
+	var out []string
+	for _, id := range ids[1] {
+		t := of[1][id]
+		for _, other := range theirs[t.Origin] {
+			if other != id && t.same(of[0][other]) {
+				out = append(out, id+" and "+other)
+			}
+		}
+	}
+	return out, nil
 }
 
 // ticketPath is the id in the path of a ticket's file or log.
@@ -255,6 +315,10 @@ func (s *Store) mergeTickets(res *SyncResult, onto string, up, here *syncSide) (
 			m.here, here.owner[id] = v, m
 			continue
 		}
+		if m := restored(up, here, v); m != nil { // in both clones, under two ids
+			m.here, here.owner[id] = v, m
+			continue
+		}
 		m := &merged{here: v}
 		here.owner[id] = m
 		all = append(all, m)
@@ -288,8 +352,11 @@ func (s *Store) mergeTickets(res *SyncResult, onto string, up, here *syncSide) (
 			note := m.here.id + " was deleted in another clone but changed here: kept"
 			res.Kept, notes = append(res.Kept, note), append(notes, note)
 		}
-		if m.up != nil && !(m.here != nil && m.base != nil && m.up.id == m.base.id && m.here.id != m.base.id) {
+		if m.up != nil && !m.renamedHere() {
 			m.id, taken[m.up.id] = m.up.id, true // origin's id, unless only this side renamed it
+			if m.base == nil && m.here != nil && m.here.id != m.up.id {
+				notes = append(notes, fmt.Sprintf("%s was restored in another clone too, as %s: it has that id now", m.here.id, m.up.id))
+			}
 		} else {
 			local = append(local, m)
 		}
@@ -333,6 +400,41 @@ func (s *Store) mergeTickets(res *SyncResult, onto string, up, here *syncSide) (
 		}
 	}
 	return want, notes, nil
+}
+
+// restored is the ticket v of this side that only origin has too, under another id: one the
+// last common commit does not have, or has as deleted.
+func restored(up, here *syncSide, v *version) *merged {
+	if v.t == nil {
+		return nil
+	}
+	mine, _ := traitOf(v.id, v.md, v.log)
+	for _, id := range sortedKeys(up.owner) {
+		m := up.owner[id]
+		if m.base != nil || m.here != nil || m.up.t == nil || !m.up.t.Created.Equal(v.t.Created) {
+			continue
+		}
+		if t, _ := traitOf(id, m.up.md, m.up.log); !t.same(mine) {
+			continue
+		}
+		if o := here.version(id); o == nil || !sameVersion(m.up, o) { // else that one is it
+			return m
+		}
+	}
+	return nil
+}
+
+// renamedHere tells that this side renamed the ticket and origin did not.
+func (m *merged) renamedHere() bool {
+	switch {
+	case m.here == nil || m.up == nil || m.here.id == m.up.id:
+		return false
+	case m.base != nil:
+		return m.up.id == m.base.id
+	}
+	_, mine := traitOf(m.here.id, m.here.md, m.here.log)
+	_, theirs := traitOf(m.up.id, m.up.md, m.up.log)
+	return slices.Contains(mine, m.up.id) && !slices.Contains(theirs, m.here.id)
 }
 
 func (x *syncSide) has(id string) bool {
@@ -386,7 +488,12 @@ func (x *syncSide) find(b *version) *version {
 // sameVersion tells two versions under one id from two tickets that got the same id. A file
 // that cannot be read is taken for the ticket its name says.
 func sameVersion(a, b *version) bool {
-	return a.t == nil || b.t == nil || a.t.Created.Equal(b.t.Created) || sameTicket(a.t, b.t)
+	if a.t == nil || b.t == nil {
+		return true
+	}
+	x, _ := traitOf(a.id, a.md, a.log)
+	y, _ := traitOf(b.id, b.md, b.log)
+	return x.same(y) || !x.Created.Equal(y.Created) && sameTicket(a.t, b.t)
 }
 
 // plain is the ticket file with the ids it refers to given by name, and none of its own: two
@@ -396,7 +503,7 @@ func (x *syncSide) plain(v *version, name func(*merged) string) ([]byte, error) 
 		return v.md, nil
 	}
 	t := *v.t
-	t.ID = "x"
+	t.ID, t.Origin = "x", ""
 	t.Parent, t.Deps = x.refs(v.t, name)
 	return t.Render()
 }
@@ -455,8 +562,17 @@ func (m *merged) merge(base, up, here *syncSide) (md, log []byte, both bool, err
 	}
 	if md = v.md; v.t != nil {
 		parent, deps := from.refs(v.t, func(o *merged) string { return o.id })
-		if v.t.ID != m.id || parent != v.t.Parent || !slices.Equal(deps, v.t.Deps) {
+		origin := v.t.Origin
+		for _, o := range []*version{m.up, m.here, m.base} { // a side that did not rename it has none
+			if origin == "" && o != nil && o.t != nil {
+				origin = o.t.Origin
+			}
+		}
+		if v.t.ID != m.id || parent != v.t.Parent || !slices.Equal(deps, v.t.Deps) || origin != v.t.Origin {
 			t := *v.t
+			if t.Origin = origin; t.ID != m.id {
+				withOrigin(&t, v.log)
+			}
 			t.ID, t.Parent, t.Deps = m.id, parent, deps
 			if md, err = rendered(&t); err != nil {
 				return nil, nil, both, err
@@ -512,13 +628,19 @@ func (s *Store) writeMerged(head, track string, want map[string][]byte, files ma
 	if err := os.WriteFile(s.foldPath(), []byte(head+" "+track+"\n"), 0o644); err != nil {
 		return err
 	}
-	defer os.Remove(s.foldPath())
+	stuck := false // not put back: the marker stays, and the next change tries again
+	defer func() {
+		if !stuck {
+			_ = os.Remove(s.foldPath())
+		}
+	}()
 	defer func() {
 		if err == nil {
 			return
 		}
 		err = fmt.Errorf("following the renames of another clone: %w", err)
 		if perr := s.putBack(head); perr != nil {
+			stuck = true
 			err = fmt.Errorf("%w; and the store could not be put back to %s: %v", err, head, perr)
 		}
 	}()
@@ -572,7 +694,7 @@ func (s *Store) writeMerged(head, track string, want map[string][]byte, files ma
 type branchFile struct{ mode, oid, text string }
 
 func (s *Store) branchFile(rev, p string) (*branchFile, error) {
-	out, err := git(s.Root, "ls-tree", "-z", "--full-tree", rev, "--", p)
+	out, err := git(s.Root, "--literal-pathspecs", "ls-tree", "-z", "--full-tree", rev, "--", p)
 	if err != nil || out == "" {
 		return nil, err
 	}
@@ -606,6 +728,10 @@ func (s *Store) mergeFiles(onto string, up, here *syncSide) (map[string]*branchF
 		case !up.changed[p]:
 			out[p] = l
 		case l == nil || u != nil && *l == *u:
+		case p == FormatFile && u != nil:
+			if string(newerFormat([]byte(u.text), []byte(l.text))) != u.text {
+				out[p] = l
+			}
 		case u == nil:
 			out[p] = l
 			notes = append(notes, p+" was deleted in another clone but changed here: kept")
@@ -626,6 +752,16 @@ func (s *Store) mergeFiles(onto string, up, here *syncSide) (map[string]*branchF
 		}
 	}
 	return out, notes, nil
+}
+
+// newerFormat is the format marker of the two with the higher version (up's when equal): what
+// needs it, shortened ids, is in the merged store too.
+func newerFormat(up, here []byte) []byte {
+	v := func(b []byte) int { n, _ := strconv.Atoi(strings.TrimSpace(string(b))); return n }
+	if v(here) > v(up) {
+		return here
+	}
+	return up
 }
 
 // mergeText merges two versions of a file made from base (nil: made twice); false when their
@@ -684,14 +820,13 @@ func (s *Store) writeFiles(files map[string]*branchFile) error {
 		if f.mode == "100755" {
 			perm = 0o755
 		}
-		var err error
-		if f.mode == "120000" {
-			err = os.Symlink(f.text, at)
-		} else {
-			err = os.WriteFile(at, []byte(f.text), perm)
-		}
-		if err != nil {
+		if err := os.WriteFile(at, []byte(f.text), perm); err != nil {
 			return err
+		}
+		if f.mode == "120000" { // a file with its target here, as everywhere in the store (core.symlinks)
+			if _, err := git(s.Root, "update-index", "--add", "--cacheinfo", f.mode+","+f.oid+","+p); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

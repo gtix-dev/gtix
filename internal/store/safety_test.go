@@ -410,3 +410,20 @@ func TestLastActivityIsTheAssignees(t *testing.T) {
 		t.Fatalf("open tickets: any activity counts, got %v", got)
 	}
 }
+
+// Renaming tickets, all of them with short ids, does not make finished or stalled work look
+// fresh.
+func TestARenameIsNoActivity(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, 1, d, 0, 0, 0, 0, time.UTC) }
+	sn := &Snapshot{Tickets: []*ticket.Ticket{
+		{ID: "gt-1", Status: ticket.Closed, Updated: day(1)},
+		{ID: "gt-2", Status: ticket.InProgress, Assignee: "ann", Updated: day(1)}},
+		Logs: map[string][]ticket.Entry{}}
+	for _, id := range []string{"gt-1", "gt-2"} {
+		sn.Logs[id] = []ticket.Entry{{TS: day(3), Ticket: id, Actor: "ann", Kind: "progress", Msg: "work"},
+			{TS: day(9), Ticket: id, Actor: "ann", Kind: ticket.KindUpdate, Msg: "renamed from gt-12345678"}}
+		if got := sn.LastActivity()[id]; !got.Equal(day(3)) {
+			t.Errorf("%s: %v", id, got)
+		}
+	}
+}

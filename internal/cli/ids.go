@@ -40,7 +40,8 @@ ids of that length (5 from 655 tickets, 6 from 10485), and never one the history
 also shortens the ids the store has, at once, to the fewest digits (at least 4) at which no
 two tickets, nor a ticket and an id the history has had, are the same: gt-1a2b3c4d5e becomes
 gt-1a2b. Ids of another form stay. It syncs first and after, shows what it will do and asks
-(--yes does not ask; --dry-run only shows). An old id keeps meaning its ticket in every
+(--yes does not ask; --dry-run only
+shows, for the store as it is here, without a sync). An old id keeps meaning its ticket in every
 command (gtix says what it was renamed to); text that mentions it is left as it is. Other
 clones need this gtix version or a newer one to sync afterwards: the store's format becomes
 2.
@@ -58,8 +59,14 @@ gtix ids long switches short ids off: new ids are long again. Nothing is renamed
 			if len(args) == 0 {
 				return showIDs(c.OutOrStdout(), s, asJSON)
 			}
+			if asJSON {
+				return errors.New("--json is for gtix ids alone, which says how ids are made")
+			}
 			switch args[0] {
 			case "long":
+				if s.Git && s.Repo == "" && s.ShortIDs() {
+					return errors.New("the switch is the store's for every clone: run it in a repository whose store gtix keeps, not in a GTIX_DIR one")
+				}
 				if !s.ShortIDs() {
 					fmt.Fprintln(c.OutOrStdout(), "short ids are off already")
 					return nil
@@ -76,7 +83,7 @@ gtix ids long switches short ids off: new ids are long again. Nothing is renamed
 			return fmt.Errorf("gtix ids takes short or long, not %q", args[0])
 		},
 	}
-	c.Flags().BoolVar(&asJSON, "json", false, "print as JSON")
+	c.Flags().BoolVar(&asJSON, "json", false, "print as JSON (without short or long)")
 	c.Flags().Bool("yes", false, "short: do not ask")
 	c.Flags().Bool("dry-run", false, "short: only show what it would do")
 	return c
@@ -98,7 +105,11 @@ func showIDs(w io.Writer, s *store.Store, asJSON bool) error {
 		fmt.Fprintf(w, "short ids: on (this store): new ids get %d hex digits (%s-%s), more as the store grows\n", digits, prefix, strings.Repeat("x", digits))
 		return nil
 	}
-	fmt.Fprintf(w, "short ids: off: new ids get %d hex digits (%s-%s); gtix ids short switches them on\n", digits, prefix, strings.Repeat("x", digits))
+	how := "gtix ids short switches them on"
+	if s.Repo == "" {
+		how = "short ones need a store gtix keeps in git, not a GTIX_DIR or plain one"
+	}
+	fmt.Fprintf(w, "short ids: off: new ids get %d hex digits (%s-%s); %s\n", digits, prefix, strings.Repeat("x", digits), how)
 	return nil
 }
 

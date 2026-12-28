@@ -107,6 +107,20 @@ func TestMonitorShortIDsSetting(t *testing.T) {
 	if v := ansi.Strip(m.View()); m.act.ask == nil || !strings.Contains(v, "enter confirms") || len(ran) != 0 {
 		t.Fatalf("not asked: ran %v\n%s", ran, v)
 	}
+	for _, w := range []int{40, 80, 100, 150} { // how to answer is never what is cut off
+		m.Update(tea.WindowSizeMsg{Width: w, Height: 40})
+		if v := ansi.Strip(m.View()); !strings.Contains(v, "enter confirms · esc cancels") {
+			t.Fatalf("no telling how to answer at width %d:\n%s", w, v)
+		}
+	}
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	for _, k := range []string{"n", "q"} {
+		run(keyNamed(k))
+		if m.act.ask != nil || len(ran) != 0 || !m.set.on {
+			t.Fatalf("%s: ran %v, settings %v", k, ran, m.set.on)
+		}
+		run(keyNamed("enter"))
+	}
 	run(keyNamed("x")) // typing does nothing here
 	if m.act.ask.input != "" {
 		t.Fatalf("typed into a confirmation: %q", m.act.ask.input)

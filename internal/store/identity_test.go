@@ -396,7 +396,7 @@ func TestMergeRenamesKeepsOtherFiles(t *testing.T) {
 
 // What gtix keeps of the ids of the history is right after commits it knew were replaced, is
 // extended by later ones, and a damaged file is not believed.
-func TestIDsSeenFollowsTheHistory(t *testing.T) {
+func TestHistoryKeptFollowsTheHistory(t *testing.T) {
 	a, _, inA, _ := three(t)
 	inA()
 	del := func(id string) {
@@ -418,7 +418,7 @@ func TestIDsSeenFollowsTheHistory(t *testing.T) {
 	if d, ok := a.Deleted("rp-3"); !ok || d.Subject != "gtix: delete rp-3" {
 		t.Fatalf("%v %+v", ok, d)
 	}
-	path := filepath.Join(a.adminDir(), seenFile)
+	path := filepath.Join(a.adminDir(), historyFile)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -427,7 +427,7 @@ func TestIDsSeenFollowsTheHistory(t *testing.T) {
 		if err := os.WriteFile(path, []byte(bad), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		seenCache.root = ""
+		historyCache.root = ""
 		if _, ok := a.Deleted("rp-2"); !ok {
 			t.Fatalf("believed %q", bad)
 		}
@@ -597,7 +597,7 @@ func TestRecoverInAGtixDirKeepsTheOwnersEdits(t *testing.T) {
 	}
 	// a ticket edited since, and one made by hand, are put aside
 	edited, _ := os.ReadFile(d.path("rp-1", ".md"))
-	for id, text := range map[string]string{"rp-1": string(edited) + "\nowner's words\n", "rp-9": "by hand"} {
+	for id, text := range map[string]string{"rp-1": string(edited) + "\nowner's words\n", "rp-9": "by hand", "rp-2": "---\n", "rp-3": ""} { // and shortened or emptied
 		if err := os.WriteFile(d.path(id, ".md"), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -608,7 +608,7 @@ func TestRecoverInAGtixDirKeepsTheOwnersEdits(t *testing.T) {
 	if x, _ := os.ReadFile(mine); string(x) != "edits" {
 		t.Fatal("an untracked file of the owner's is gone")
 	}
-	for id, text := range map[string]string{"rp-1": "owner's words", "rp-9": "by hand"} {
+	for id, text := range map[string]string{"rp-1": "owner's words", "rp-9": "by hand", "rp-2": "---\n", "rp-3": ""} {
 		found, _ := filepath.Glob(filepath.Join(d.adminDir(), savedDir, "*", "tickets", id+".md"))
 		if len(found) != 1 {
 			t.Fatalf("%s saved: %v", id, found)
@@ -691,24 +691,25 @@ func TestMergeRenamesKeepsAFileOneSideDeleted(t *testing.T) {
 	}
 }
 
-// The lock a killed fetch leaves on origin's ref does not stop every later sync.
-func TestStaleLockOfAFetchIsRemoved(t *testing.T) {
+// The locks a killed fetch or rebase leaves do not stop every later sync.
+func TestStaleLocksOfASyncAreRemoved(t *testing.T) {
 	a, _, inA, _ := three(t)
 	inA()
-	lock := filepath.Join(a.refsDir(), "refs", "remotes", a.trackRef()+".lock")
-	if err := os.WriteFile(lock, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
+	locks := []string{filepath.Join(a.refsDir(), "refs", "remotes", a.trackRef()+".lock"), filepath.Join(a.adminDir(), "CHERRY_PICK_HEAD.lock")}
 	old := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(lock, old, old); err != nil {
-		t.Fatal(err)
+	for _, lock := range locks {
+		if err := errors.Join(os.WriteFile(lock, nil, 0o644), os.Chtimes(lock, old, old)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(a.adminDir(), busyFile), []byte("1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	mustSync(t, a)
-	if _, err := os.Stat(lock); err == nil {
-		t.Fatal("the lock stayed")
+	for _, lock := range locks {
+		if _, err := os.Stat(lock); err == nil {
+			t.Fatal("the lock stayed: " + lock)
+		}
 	}
 }
 
@@ -765,6 +766,11 @@ func TestSyncKeepsATicketWithoutALogLoggedOnAndDeleted(t *testing.T) {
 	}
 }
 
+func plain(p string) bool {
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode().IsRegular()
+}
+
 // The mode of a branch's file comes along in a merge, and a file may take a directory's place.
 func TestMergeRenamesKeepsModesOfOtherFiles(t *testing.T) {
 	a, b, inA, inB := three(t)
@@ -779,11 +785,12 @@ func TestMergeRenamesKeepsModesOfOtherFiles(t *testing.T) {
 	mustSync(t, b)
 	if err := b.Mutate("gtix: mine", func() error {
 		return errors.Join(os.WriteFile(filepath.Join(b.Root, "script.sh"), []byte("s\n"), 0o755), os.Symlink("tool", filepath.Join(b.Root, "link")),
-			os.Chmod(filepath.Join(b.Root, "tool"), 0o755), os.RemoveAll(filepath.Join(b.Root, "d")), os.WriteFile(filepath.Join(b.Root, "d"), []byte("file\n"), 0o644))
+			os.Chmod(filepath.Join(b.Root, "tool"), 0o755), os.RemoveAll(filepath.Join(b.Root, "d")), os.WriteFile(filepath.Join(b.Root, "d"), []byte("file\n"), 0o644),
+			os.WriteFile(filepath.Join(b.Root, ":odd"), []byte("name\n"), 0o644), os.WriteFile(filepath.Join(b.Root, ":(glob)x"), []byte("name\n"), 0o644))
 	}); err != nil {
 		t.Fatal(err)
 	}
-	want, _ := git(b.Root, "ls-tree", "HEAD", "script.sh", "link", "d")
+	want, _ := git(b.Root, "--literal-pathspecs", "ls-tree", "HEAD", "script.sh", "link", "d", ":odd", ":(glob)x")
 	note(t, b, "rp-1", "mine")
 	inA()
 	if err := a.Mutate("gtix: tool", func() error { return os.WriteFile(filepath.Join(a.Root, "tool"), []byte("1\n2\n3\n4\nfive\n"), 0o644) }); err != nil {
@@ -793,10 +800,187 @@ func TestMergeRenamesKeepsModesOfOtherFiles(t *testing.T) {
 	mustSync(t, a)
 	inB()
 	mustSync(t, b)
-	got, _ := git(b.Root, "ls-tree", "HEAD", "script.sh", "link", "d")
+	got, _ := git(b.Root, "--literal-pathspecs", "ls-tree", "HEAD", "script.sh", "link", "d", ":odd", ":(glob)x")
 	tool, _ := git(b.Root, "ls-tree", "HEAD", "tool")
 	text, _ := git(b.Root, "show", "HEAD:tool")
-	if got != want || strings.Count(got, "\n") != 3 || !strings.HasPrefix(tool, "100755") || !strings.Contains(text, "five") {
+	if got != want || strings.Count(got, "\n") != 5 || !plain(filepath.Join(b.Root, "link")) || !strings.HasPrefix(tool, "100755") || !strings.Contains(text, "five") {
 		t.Fatalf("got\n%swant\n%stool %s%s", got, want, tool, text)
+	}
+}
+
+// Shortened ids need format 2: a sync with a clone that wrote the format of a store without a
+// marker keeps it, merged ticket by ticket or rebased.
+func TestSyncNeverLowersTheFormat(t *testing.T) {
+	for _, shorten := range []bool{true, false} {
+		t.Run(fmt.Sprintf("tickets renamed %v", shorten), func(t *testing.T) {
+			a, b, inA, inB := three(t)
+			inA()
+			if shorten {
+				addTicket(t, a, "gt-aaaa111111", "long")
+			}
+			if err := os.Remove(filepath.Join(a.Root, FormatFile)); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := git(a.Root, "add", "-A"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := git(a.Root, "commit", "-q", "-m", "before markers"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := git(a.Root, "push", "-q", "origin", "HEAD"); err != nil {
+				t.Fatal(err)
+			}
+			inB()
+			if _, err := git(b.Root, "pull", "-q", "--ff-only", "origin", b.branch()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := b.ShortenIDs("x", func(o, n string) ticket.Entry {
+				return ticket.Entry{TS: time.Now().UTC(), Ticket: n, Actor: "b", Kind: ticket.KindUpdate, Msg: "renamed from " + o}
+			}); err != nil {
+				t.Fatal(err)
+			}
+			inA()
+			if shorten {
+				note(t, a, "gt-aaaa111111", "work")
+			}
+			note(t, a, "rp-1", "work")
+			mustSync(t, a)
+			inB()
+			mustSync(t, b)
+			if v, err := b.format(); err != nil || v != ShortFormat || !b.ShortIDs() {
+				t.Fatalf("format %d %v, short ids %v", v, err, b.ShortIDs())
+			}
+		})
+	}
+}
+
+// A new short id does not start with an old one of a few digits either, unless nothing is left.
+func TestNewShortIDsAndOldOnesOfFewDigits(t *testing.T) {
+	s, _, _ := one(t)
+	if err := s.SetShortIDs(true); err != nil {
+		t.Fatal(err)
+	}
+	used := map[string]bool{"gt-a": true}
+	if !s.usedBefore("gt-a299", used, 1) || s.usedBefore("gt-b299", used, 1) || s.usedBefore("gt-a299", used, 4) {
+		t.Fatal("gt-a")
+	}
+	if err := s.Mutate("old ids", func() error {
+		for i := range 16 {
+			if err := s.Append(ticket.Entry{TS: time.Now().UTC(), Ticket: "rp-1", Actor: "a", Kind: ticket.KindUpdate, Msg: fmt.Sprintf("renamed from rp-%x", i)}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if id, err := s.NewID(); err != nil {
+		t.Fatal(id, err)
+	}
+}
+
+// A ticket renamed in two clones keeps its first id whichever clock is behind.
+func TestOriginSurvivesClocksThatDiffer(t *testing.T) {
+	a, b, inA, inB := three(t)
+	inA()
+	renameIn(t, a, "rp-1", "aa-1")
+	mustSync(t, a)
+	inB()
+	mustSync(t, b)
+	if err := b.Mutate("gtix: rename", func() error {
+		if err := b.RenameTicket("aa-1", "bb-1"); err != nil {
+			return err
+		}
+		return b.Append(ticket.Entry{TS: time.Now().UTC().Add(-time.Hour), Ticket: "bb-1", Actor: "b", Kind: ticket.KindUpdate, Msg: "renamed from aa-1"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	inA()
+	note(t, a, "aa-1", "work")
+	mustSync(t, a)
+	inB()
+	mustSync(t, b)
+	if x, err := b.Get("bb-1"); err != nil || x.Origin != "rp-1" || !hasEntry(t, b, "bb-1", "work") {
+		t.Fatalf("%+v %v", x, err)
+	}
+	for _, id := range []string{"rp-1", "aa-1"} {
+		if d, ok := b.Deleted(id); ok {
+			t.Fatalf("%s taken for deleted: %+v", id, d)
+		}
+	}
+}
+
+// Two tickets of one import, alike but for their ids: one restored under a new id and the
+// other deleted are not one renamed, to gtix or to git.
+func TestSyncTellsTicketsOfAnImportApart(t *testing.T) {
+	a, b, inA, inB := three(t)
+	inA()
+	at := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
+	body := strings.Repeat("the same words\n", 20)
+	if err := a.Mutate("gtix: import", func() error {
+		return errors.Join(a.Put(&ticket.Ticket{ID: "i-1", Title: "same", Description: body + "one", Status: ticket.Open, Type: "task", Created: at, Updated: at}),
+			a.Put(&ticket.Ticket{ID: "i-2", Title: "same", Description: body + "two", Status: ticket.Open, Type: "task", Created: at, Updated: at}))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mustSync(t, a)
+	renameIn(t, a, "i-1", "xx-1")
+	remove(t, a, "xx-1")
+	renameIn(t, a, "i-2", "xx-1")
+	mustSync(t, a)
+	inB()
+	mustSync(t, b)
+	inA()
+	if err := a.Mutate("gtix: restore", func() error {
+		if _, err := a.RestoreAs("i-1", "yy-1"); err != nil {
+			return err
+		}
+		return a.Append(ticket.Entry{TS: at, Ticket: "yy-1", Actor: "a", Kind: ticket.KindUpdate, Msg: RestoredAs("yy-1", "xx-1")})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	remove(t, a, "xx-1")
+	mustSync(t, a)
+	inB()
+	change(t, b, "xx-1", func(x *ticket.Ticket) { x.Title = "two edited" })
+	mustSync(t, b)
+	for id, want := range map[string]string{"yy-1": "one", "xx-1": "two"} {
+		if x, err := b.Get(id); err != nil || !strings.HasSuffix(x.Description, want) {
+			t.Fatalf("%s: %+v %v", id, x, err)
+		}
+	}
+}
+
+// A ticket edited here whose id another one of its import has upstream now is not that one.
+func TestSyncKeepsATicketWhoseIDItsTwinTook(t *testing.T) {
+	a, b, inA, inB := three(t)
+	inA()
+	at := time.Now().UTC().Truncate(time.Second).Add(-time.Hour) // not that of rp-1
+	if err := a.Mutate("gtix: import", func() error {
+		return errors.Join(a.Put(&ticket.Ticket{ID: "i-1", Title: "one", Status: ticket.Open, Type: "task", Created: at, Updated: at}),
+			a.Put(&ticket.Ticket{ID: "i-2", Title: "two", Status: ticket.Open, Type: "task", Created: at, Updated: at}))
+	}); err != nil {
+		t.Fatal(err)
+	}
+	mustSync(t, a)
+	inB()
+	mustSync(t, b)
+	inA()
+	remove(t, a, "i-2")
+	renameIn(t, a, "i-1", "i-2")
+	mustSync(t, a)
+	inB()
+	change(t, b, "i-2", func(x *ticket.Ticket) { x.Title = "two edited" })
+	mustSync(t, b)
+	var titles []string
+	ids, _ := b.IDs()
+	for _, id := range ids {
+		if x, err := b.Get(id); err == nil && x.Created.Equal(at) {
+			titles = append(titles, x.Title)
+		}
+	}
+	slices.Sort(titles)
+	if !slices.Equal(titles, []string{"one", "two edited"}) {
+		t.Fatalf("%q", titles)
 	}
 }

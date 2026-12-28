@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -398,5 +399,110 @@ func TestSyncOfABranchNamedTickets(t *testing.T) {
 	mustSync(t, s)
 	if x := out(t, s.Root, "ls-remote", "origin", "refs/heads/tickets"); !strings.HasPrefix(x, out(t, s.Root, "rev-parse", "HEAD")) {
 		t.Fatalf("on origin: %q", x)
+	}
+}
+
+// A change that fails and cannot be put back either is put back by the next one, not committed.
+func TestWhatCouldNotBePutBackIsPutBackLater(t *testing.T) {
+	lock := func(s *Store) string { return filepath.Join(s.adminDir(), "index.lock") }
+	after := func(t *testing.T, s *Store, head string) {
+		t.Helper()
+		if err := s.Mutate("too early", func() error { return nil }); err == nil {
+			t.Fatal("changed while git may still run")
+		}
+		old := time.Now().Add(-2 * time.Minute)
+		os.Chtimes(lock(s), old, old)
+		if err := s.Mutate("next", func() error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if now := revParse(s.Root, "rev-parse", "HEAD"); now != head || out(t, s.Root, "status", "--porcelain") != "" {
+			t.Fatalf("HEAD %s, was %s; status %q", now, head, out(t, s.Root, "status", "--porcelain"))
+		}
+	}
+	t.Run("ids short", func(t *testing.T) {
+		s, _, _ := one(t)
+		addTicket(t, s, "gt-aaaa111111", "a")
+		head := revParse(s.Root, "rev-parse", "HEAD")
+		prev := beforeShortCommit
+		t.Cleanup(func() { beforeShortCommit = prev })
+		beforeShortCommit = func() error { return errors.Join(errors.New("boom"), os.WriteFile(lock(s), nil, 0o644)) }
+		if _, err := s.ShortenIDs("x", func(o, n string) ticket.Entry {
+			return ticket.Entry{Ticket: n, Kind: ticket.KindUpdate, Msg: "renamed from " + o}
+		}); err == nil {
+			t.Fatal("no error")
+		}
+		beforeShortCommit = prev
+		after(t, s, head)
+	})
+	t.Run("fast-forward", func(t *testing.T) {
+		a, b, inA, inB := three(t)
+		inA()
+		note(t, a, "rp-1", "from a")
+		mustSync(t, a)
+		inB()
+		head := revParse(b.Root, "rev-parse", "HEAD")
+		beforeFastForward = func() { // fails with files half checked out
+			os.WriteFile(b.path("rp-7", ".md"), nil, 0o644)
+			os.WriteFile(lock(b), nil, 0o644)
+		}
+		_, err := b.Sync()
+		beforeFastForward = func() {}
+		if err == nil {
+			t.Fatal("no error")
+		}
+		after(t, b, head)
+		mustSync(t, b)
+		sameTree(t, a, b)
+	})
+	t.Run("merge of renames", func(t *testing.T) {
+		a, b, inA, inB := three(t)
+		inA()
+		renameIn(t, a, "rp-1", "q")
+		mustSync(t, a)
+		inB()
+		note(t, b, "rp-1", "mine")
+		head := revParse(b.Root, "rev-parse", "HEAD")
+		beforeMergeCommit = func() error { return errors.Join(errors.New("boom"), os.WriteFile(lock(b), nil, 0o644)) }
+		_, err := b.Sync()
+		beforeMergeCommit = func() error { return nil }
+		if err == nil {
+			t.Fatal("no error")
+		}
+		after(t, b, head)
+	})
+}
+
+// gtix dying while it gives a local ticket a new id leaves the store as it was.
+func TestCollisionGtixDiedInIsUndone(t *testing.T) {
+	a, b, inA, inB := three(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	add := func(s *Store, title string, at time.Time) {
+		put(t, s, &ticket.Ticket{ID: "rp-9", Title: title, Status: ticket.Open, Type: "task", Created: at, Updated: at}, ticket.Entry{TS: at, Ticket: "rp-9", Actor: "x", Kind: ticket.KindCreate, Msg: title})
+	}
+	inA()
+	add(a, "of a", now)
+	mustSync(t, a)
+	inB()
+	add(b, "of b", now.Add(time.Second))
+	var marker []byte
+	beforeSettleCommit = func() { marker, _ = os.ReadFile(b.foldPath()); panic("killed") }
+	func() {
+		defer func() { beforeSettleCommit = func() {}; _ = recover() }()
+		_, _ = b.Sync()
+	}()
+	if len(marker) == 0 {
+		t.Fatal("no marker")
+	}
+	os.WriteFile(b.foldPath(), marker, 0o644) // the panic took it away; a kill does not
+	crashed(t, b)
+	if err := b.Mutate("next", func() error { return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if ids, _ := b.IDs(); !slices.Equal(ids, []string{"rp-1", "rp-2", "rp-3", "rp-9"}) {
+		t.Fatalf("tickets %v", ids)
+	}
+	mustSync(t, b)
+	if ids, _ := b.IDs(); len(ids) != 5 {
+		t.Fatalf("tickets %v", ids)
 	}
 }

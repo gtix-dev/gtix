@@ -21,13 +21,19 @@ type Snapshot struct {
 }
 
 // LastActivity maps each ticket to the time of its newest log entry or update; for work in
-// progress, to its assignee's last entry.
+// progress, to its assignee's last entry. A rename is no activity: gtix ids short renames every
+// ticket at once, finished and forgotten ones too.
 func (sn *Snapshot) LastActivity() map[string]time.Time {
 	m := make(map[string]time.Time, len(sn.Tickets))
 	for _, t := range sn.Tickets {
 		m[t.ID] = t.Updated
-		if l := sn.Logs[t.ID]; len(l) > 0 && l[len(l)-1].TS.After(m[t.ID]) {
-			m[t.ID] = l[len(l)-1].TS
+		for _, e := range slices.Backward(sn.Logs[t.ID]) {
+			if !isAnyRename(e) {
+				if e.TS.After(m[t.ID]) {
+					m[t.ID] = e.TS
+				}
+				break
+			}
 		}
 		if t.Status != ticket.InProgress || t.Assignee == "" {
 			continue
@@ -36,7 +42,7 @@ func (sn *Snapshot) LastActivity() map[string]time.Time {
 		// others (re-parenting, labels) do not show that anyone still works on it.
 		var own time.Time
 		for _, e := range sn.Logs[t.ID] {
-			if (e.Actor == t.Assignee || e.To == ticket.InProgress) && e.TS.After(own) {
+			if (e.Actor == t.Assignee || e.To == ticket.InProgress) && !isAnyRename(e) && e.TS.After(own) {
 				own = e.TS
 			}
 		}

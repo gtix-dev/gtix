@@ -11,7 +11,7 @@ and the agent integration have pages of their own (see the [README](../README.md
 | Area      | Commands |
 |-----------|----------|
 | Store     | `init` (`--repo`, `--branch`, `--shared`), `sync` (then what came in for you; `--json`), `status`, `import <file>` (`--from gtix\|github`), `export` (`-f json\|md\|html`, `-o file`) |
-| Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `delete <id>... -r why` (one commit; refuses tickets referred to or being worked on unless `--force`; not in the monitor or MCP; `--closed-before 90d [-l label] -r why` instead: the scope's closed tickets closed longer ago (`d`, `w`, or Go's `h`, `m`, `s`; `-A` every scope; one without a known close time is skipped); `--dry-run` lists what would go and what would refuse, without `-r`), `restore <id> [-r why] [--force]` (a deleted ticket and its log back from history, also before the delete was committed; `show` of a deleted id points to it; refuses, without `--force`, an id a live ticket says it was renamed from; when another ticket has the id now, it comes back under a new id), `ids [short\|long]` (new ids short or long; short also shortens the store's ids), `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
+| Tickets   | `create <title>`, `update <id>...` (several: one commit; `--log`, `--add-label`, `--rm-label`, `--branch`), `edit <id>`, `rename <id> <new-id>`, `delete <id>... -r why` (one commit; refuses tickets referred to or being worked on unless `--force`; not in the monitor or MCP; `--closed-before 90d [-l label] -r why` instead: the scope's closed tickets closed longer ago (`d`, `w`, or Go's `h`, `m`, `s`; `-A` every scope; one without a known close time is skipped); `--dry-run` lists what would go and what would refuse, without `-r`), `restore <id> [-r why] [--force]` (a deleted ticket and its log back from history, also before the delete was committed; `show` of a deleted id points to it; refuses, without `--force`, an id a live ticket says it was renamed from; when another ticket has the id now, or had it since, it comes back under a new id), `ids [short\|long]` (new ids short or long; short also shortens the store's ids), `dep add/rm <id> <dep>...`, `defer`/`undefer <id>...`, `link <id> <commit\|PR\|url>...` |
 | Workflow  | `start`, `claim` (sync + start + sync), `stop`, `log <id> <msg> -k kind`, `handoff`, `review`, `approve`, `reject`, `close`, `reopen` |
 | Agents    | `context` (your work, its last handoff, what to review, what is next; `--check-handoff` exits 1 when one is due), `agents` (print the instructions for AGENTS.md / CLAUDE.md), `agents --write` (into AGENTS.md and CLAUDE.md, between markers), `mcp` (an MCP server over stdio) |
 | Queries   | `search <words>` (any status and scope; description and log too), `next`, `ready`, `blocked`, `critical-path`, `approvable`, `list` (`-c` with closed), `show <id>` (`-n 0` whole log, `--full` long entries), `query` (all as JSON) |
@@ -77,13 +77,18 @@ Ids can be abbreviated to any unique prefix or suffix. `gtix ids` says how new i
 `gtix ids short` switches the store to short ids for every clone: new ids get 4 hex digits
 (one more each time the tickets reach 1/100 of the ids of that length), and the ids the store
 has are shortened at once to the fewest digits at which none clash (`gt-1a2b3c4d5e` becomes
-`gt-1a2b`), after a sync and a question (`--yes`, `--dry-run`); other clones need this gtix
+`gt-1a2b`), after a sync and a question (`--yes` skips it; `--dry-run` shows the plan for the store as it is here, without a sync); other clones need this gtix
 version or a newer one to sync afterwards. `gtix ids long` switches back for new ids, without
-renaming. An id a ticket had before `gtix rename` (or `ids short`)
+renaming. The switch
+is not for a store in `GTIX_DIR` or a plain directory; a `GTIX_DIR` checkout of a store with
+short ids makes short ones too. An id a ticket had before `gtix rename` (or `ids short`)
 still works in every command (and the MCP tools): it acts on the renamed ticket and says so on
 stderr (`gtix: gt-1a2b3c4d5e was renamed to gt-1a2b`), so agents and notes keep their old ids;
 an id two tickets were renamed from, one also deleted later, or one that is part of another
 ticket's id, is named rather than guessed.
+Once the renamed ticket is deleted, `show` and `restore` still find it by any id it had; of
+several deleted tickets that had the id, the last one deleted under it, and the others are
+named (which was last is not known of those deleted between two syncs that sync made one commit of).
 `gtix sync` follows renames made in another clone: local changes to a renamed ticket, or to
 tickets that refer to it, move to the new id (the local commits then become one commit). The
 reading commands (`list`, `show`, `ready`, `next`, `query`, ...) take `--json`.
@@ -130,5 +135,6 @@ update check; also git config `gtix.updateCheck false`). `git config gtix.squash
 
 Give every agent its own `GTIX_ACTOR`, so the log and the board tell them apart. (Two agents
 under one name still cannot both win a `claim`: every start draws its own claim token.)
-Ids are `<prefix>-` plus 10 random hex digits, so clones that work offline do not collide;
+Ids are `<prefix>-` plus random hex digits, as many as the store's ids have (10 in a new store), or
+few with short ids on, so clones that work offline rarely collide;
 if they ever do, `sync` gives the local ticket a new id instead of merging two tickets into one.

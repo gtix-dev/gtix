@@ -114,6 +114,12 @@ The monitor and the MCP server do not offer delete: an agent cannot delete ticke
 				fmt.Printf("dry run: %d ticket(s) would be deleted; nothing changed\n", len(ids))
 				return nil
 			}
+			// restore brings back what was committed: changes waiting for a commit go first
+			if s.Git {
+				if _, err := s.Commit(); err != nil {
+					return fmt.Errorf("nothing deleted, as the changes waiting for a commit could not be committed: %w", err)
+				}
+			}
 			var unlinked []string
 			err = s.MutateAs(func() (string, error) { // found under the lock: another gtix may be renaming tickets
 				if err := find(); err != nil {
@@ -332,95 +338,88 @@ deleted.
 
 References other tickets had to it, removed by delete --force, are not restored: add them
 again with gtix update --parent or gtix dep add. gtix check lists the parent and dependencies
-of the restored ticket that are gone meanwhile. When a live ticket was renamed from the id
-(its log says so), restore refuses, as it would copy that ticket; --force restores anyway,
-and takes the exact id given also when live ids start with it. When another ticket has the
-id now (renamed onto it, as shortening ids may do), the deleted one comes back under a new
-id, and its log says so.`,
+of the restored ticket that are gone meanwhile. An id the ticket had before it was renamed
+will do too; of several deleted tickets that had the id, the last one deleted under it comes
+back first, and the others are named. When another ticket has the id now, or was renamed from
+it, the deleted one comes back under a new id, and its log says so; with --force it takes its
+id back when no ticket has it now. --force also takes the exact id given when live ids start
+with it, and restores a copy of a ticket that was deleted and is back under another id.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
 			s, err := open()
 			if err != nil {
 				return err
 			}
-			as := "" // a new id, when a live ticket has the deleted one's (renamed onto it)
-			id, err := s.ResolveDeleted(args[0])
-			if _, ok := s.Deleted(args[0]); err != nil && force && ok {
-				id, err = args[0], nil // the exact id, also when live ones start with it
-			}
-			if err != nil {
-				// by the id it has now: an old id of a live ticket asks for no deleted one
-				if live, merr := s.Matching(args[0]); merr == nil && len(live) == 1 {
-					if _, ok := s.DeletedBefore(live[0]); ok {
-						if as, err = s.NewID(); err == nil {
-							id = live[0]
-						}
-					}
-				} else if to := s.RenamedTo(args[0]); merr == nil && len(live) == 0 && len(to) > 0 {
-					err = fmt.Errorf("ticket %s was not deleted, it was renamed to %s", args[0], strings.Join(to, ", "))
-				}
-			}
-			if err != nil {
-				return err
-			}
-			if to := s.RenamedTo(id); len(to) > 0 && !force && as == "" {
-				return fmt.Errorf("%s was renamed to %s (its log says so): restoring %s would copy it; --force restores the deleted %s anyway",
-					id, strings.Join(to, ", "), id, id)
-			}
 			var t *ticket.Ticket
-			to := id
-			if as != "" {
-				to = as
-			}
-			what := id
-			if as != "" {
-				what = id + " as " + as
-			}
-			err = s.Mutate(commitMsg("restore", what), func() error {
-				d, err := s.RestoreAs(id, to)
-				if err != nil {
-					return err
+			var d store.Deletion
+			as, taken := "", ""
+			err = s.MutateAs(func() (string, error) { // found under the lock: another gtix may be renaming tickets
+				var err error
+				if d, err = s.ResolveDeleted(args[0], force); err != nil {
+					return "", err
 				}
-				msg := fmt.Sprintf("restored: deleted in %.7s by %s on %s", d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
-				if as != "" {
-					msg = fmt.Sprintf("%s: deleted in %.7s by %s on %s", store.RestoredAs(as, id), d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
+				// under a new id, when its own means another ticket now
+				as = d.ID
+				if s.Exists(d.ID) {
+					taken = "is another ticket's id now"
+				} else if len(s.RenamedTo(d.ID)) > 0 && !force {
+					taken = "was another ticket's id too"
 				}
+				what := d.ID
+				if taken != "" {
+					if as, err = s.NewID(); err != nil {
+						return "", err
+					}
+					what += " as " + as
+				}
+				if err := s.RestoreDeleted(d, as); err != nil {
+					return "", err
+				}
+				how := fmt.Sprintf("deleted in %.7s by %s on %s", d.Commit, d.Author, d.When.UTC().Format("2006-01-02"))
 				if d.Pending {
-					msg = "restored: deleted here before it was committed"
+					how = "deleted here before it was committed"
+				}
+				msg := "restored: " + how
+				if as != d.ID {
+					msg = store.RestoredAs(as, d.ID) + ": " + how
 				}
 				if r := strings.TrimSpace(reason); r != "" {
 					msg += ": " + r
 				}
-				if t, err = s.Get(to); err != nil {
-					return err
+				if t, err = s.Get(as); err != nil {
+					return "", err
 				}
-				return s.Append(entry(to, ticket.KindUpdate, msg))
+				return commitMsg("restore", what), s.Append(entry(as, ticket.KindUpdate, msg))
 			})
 			if err != nil {
 				return err
 			}
-			if as != "" {
-				fmt.Fprintf(os.Stderr, "gtix: %s is another ticket's id now: the deleted one is restored as %s\n", id, as)
+			if taken != "" {
+				fmt.Fprintf(os.Stderr, "gtix: %s %s: the deleted one is restored as %s\n", d.ID, taken, as)
 			}
 			fmt.Println(render.Line(t))
 			for _, ref := range append([]string{t.Parent}, t.Deps...) {
 				if ref != "" && !s.Exists(ref) {
-					fmt.Fprintf(os.Stderr, "gtix: note: %s refers to %s, which is gone: gtix check lists the fix\n", id, ref)
+					fmt.Fprintf(os.Stderr, "gtix: note: %s refers to %s, which is gone: gtix check lists the fix\n", t.ID, ref)
 				}
 			}
 			return nil
 		},
 	}
 	c.Flags().StringVarP(&reason, "reason", "r", "", "why (recorded in the log)")
-	c.Flags().BoolVar(&force, "force", false, "restore even when a live ticket says it was renamed from this id")
+	c.Flags().BoolVar(&force, "force", false, "under its own id though a live ticket was renamed from it, or as a copy of a ticket that is back")
 	return c
 }
 
-// deletedError says that ticket id was deleted, when and by whom, and how to bring it back.
-func deletedError(id string, d store.Deletion) error {
+// deletedError says that a ticket was deleted, when and by whom, and how to bring it back.
+func deletedError(d store.Deletion) error {
+	id, by := d.ID, d.ID
+	if d.Before != "" {
+		by = d.Before
+	}
 	if d.Pending {
-		return fmt.Errorf("ticket %s was deleted here, not committed yet; gtix restore %s brings it back", id, id)
+		return fmt.Errorf("ticket %s was deleted here, not committed yet; gtix restore %s brings it back", id, by)
 	}
 	return fmt.Errorf("ticket %s was deleted by %s on %s (%.7s: %s); gtix restore %s brings it back",
-		id, d.Author, d.When.UTC().Format("2006-01-02"), d.Commit, d.Subject, id)
+		id, d.Author, d.When.UTC().Format("2006-01-02"), d.Commit, d.Subject, by)
 }

@@ -206,6 +206,11 @@ func validateImport(it *ImportTicket) error {
 	if err := ticket.ValidateID(t.ID); err != nil {
 		return err
 	}
+	if t.Origin != "" {
+		if err := ticket.ValidateID(t.Origin); err != nil {
+			return fmt.Errorf("origin: %w", err)
+		}
+	}
 	if _, err := ticket.ParseStatus(string(t.Status)); err != nil {
 		return err
 	}

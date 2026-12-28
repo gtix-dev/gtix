@@ -440,7 +440,7 @@ func editCmd() *cobra.Command {
 				if !t.Updated.Equal(before.Updated) {
 					return nil, errRaced
 				}
-				after.ID = t.ID // renamed meanwhile, perhaps
+				after.ID, after.Origin = t.ID, t.Origin // renamed meanwhile, perhaps; neither is the editor's
 				*t = *after
 				return []ticket.Entry{entry(t.ID, ticket.KindUpdate, "edited")}, nil
 			})

@@ -141,23 +141,28 @@ func (s *Store) busy() func() {
 	}
 	_ = os.WriteFile(p, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644)
 	return func() {
-		// A git child that died leaves its lock, a failed abort its rebase: keep the marker,
+		// A git child that died leaves its lock, a failed abort its rebase, a change that could
+		// not be put back the fold marker: keep the marker,
 		// so the next change cleans them up.
-		if !s.rebasing() && !slices.ContainsFunc(s.gitLocks(), exists) {
+		if !s.rebasing() && !exists(s.foldPath()) && !slices.ContainsFunc(s.gitLocks(), exists) {
 			_ = os.Remove(p)
 		}
 	}
 }
 
-// gitLocks are the lock files git takes while committing and syncing in the store worktree.
+// gitLocks are the lock files git takes while committing and syncing in the store worktree: any
+// in its own git directory (index, HEAD, and one for each name a rebase writes), and those of
+// the branch and of origin's.
 func (s *Store) gitLocks() []string {
-	admin := s.adminDir()
-	return []string{
-		filepath.Join(admin, "index.lock"), filepath.Join(admin, "HEAD.lock"),
-		filepath.Join(admin, "ORIG_HEAD.lock"), filepath.Join(admin, "REBASE_HEAD.lock"), filepath.Join(admin, "AUTO_MERGE.lock"), // a rebase
+	own, _ := filepath.Glob(filepath.Join(globEscape(s.adminDir()), "*.lock"))
+	return append(own,
 		filepath.Join(s.refsDir(), "refs", "heads", s.branch()+".lock"),
-		filepath.Join(s.refsDir(), "refs", "remotes", s.trackRef()+".lock"), // a fetch or push killed
-	}
+		filepath.Join(s.refsDir(), "refs", "remotes", s.trackRef()+".lock"))
+}
+
+// globEscape is path as a pattern that matches only it.
+func globEscape(path string) string {
+	return strings.NewReplacer(`\`, `\\`, "*", `\*`, "?", `\?`, "[", `\[`).Replace(path)
 }
 
 // recover clears what a crashed gtix left in the hidden store worktree, before the next
@@ -168,6 +173,18 @@ func (s *Store) gitLocks() []string {
 // anything until it is finished. Stores in GTIX_DIR belong to their owners and are left as
 // they are.
 func (s *Store) recover() error {
+	if err := s.recoverAll(); err != nil {
+		return err
+	}
+	// a sync cut short after it made one commit of the local ones: finish what it noted, before
+	// another change (a restore) goes by the history
+	if err := s.keepDeleted(); err != nil {
+		return fmt.Errorf("nothing changed, as the last changes of deleted tickets, which an interrupted sync left, could not be put into the history: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) recoverAll() error {
 	if s.Repo == "" { // GTIX_DIR: the owner's repository, only never change it mid-rebase
 		if s.rebasing() {
 			return fmt.Errorf("a rebase is in progress in %s: finish it first", s.Root)
@@ -189,12 +206,12 @@ func (s *Store) recover() error {
 			}
 		}
 		if s.rebasing() {
-			err := errors.New("a git lock is too fresh to tell whether git still runs")
+			err := errors.New("a git lock is too fresh to tell whether git still runs; retry in a minute")
 			if clean {
 				err = s.dropRebase()
 			}
 			if err != nil || s.rebasing() {
-				return fmt.Errorf("an interrupted sync left a rebase in %s that could not be aborted yet (retry in a minute): %v", s.Root, err)
+				return fmt.Errorf("an interrupted sync left a rebase in %s that could not be aborted yet: %v", s.Root, err)
 			}
 			Notify("aborted a sync that was interrupted while rebasing; run `gtix sync` again")
 		}
@@ -223,7 +240,7 @@ func (s *Store) dropRebase() error {
 		name = s.rebasedBranch()
 	}
 	if name == "" {
-		return errors.New("the rebase does not say which branch it is of")
+		return fmt.Errorf("it does not say which branch it is of: run `git -C %s symbolic-ref HEAD refs/heads/<ticket branch>` and try again", s.Root)
 	}
 	s.Branch = name
 	branch := "refs/heads/" + name
@@ -285,9 +302,9 @@ func (s *Store) ownersEdit(head string) (string, error) {
 const savedDir = "gtix-saved"
 
 // saveEdits copies the files that putting the store back to commit head would lose, before it
-// does: somebody may have edited them since gtix died. Not those git has the text of, nor the
-// start of such a text (git or gtix was killed writing it), nor files with a rebase's conflict
-// marks. What gtix had merged and not committed yet may be among the copies.
+// does: somebody may have edited them since gtix died. Only a file as a commit at hand has it
+// is git's work for certain; what git or gtix had half written cannot be told from an edit, so
+// it is among the copies.
 func (s *Store) saveEdits(head string) error {
 	files, err := s.uncommitted()
 	if err != nil {
@@ -297,22 +314,16 @@ func (s *Store) saveEdits(head string) error {
 	var saved []string
 	for _, p := range sortedKeys(files) {
 		text, err := os.ReadFile(filepath.Join(s.Root, p))
-		if err != nil || strings.Contains(files[p], "U") || files[p] == "AA" { // deleted, or in conflict
+		if err != nil { // deleted: nothing to copy
 			continue
 		}
 		_, isTicket := ticketPath(p)
 		if files[p] == "??" && !isTicket && p != IDsFile && revParse(s.Root, "rev-parse", "--verify", "-q", head+":"+p) == "" {
 			continue // stays where it is
 		}
-		if oid, err := git(s.Root, "hash-object", "--", p); err == nil {
-			if _, err := git(s.Root, "cat-file", "-e", strings.TrimSpace(oid)); err == nil && len(text) > 0 {
-				continue
-			}
-		}
-		if slices.ContainsFunc([]string{head, "HEAD", s.trackRef()}, func(rev string) bool {
-			was, err := git(s.Root, "cat-file", "blob", rev+":"+p)
-			return err == nil && strings.HasPrefix(was, string(text))
-		}) || len(text) == 0 {
+		if oid := revParse(s.Root, "hash-object", "--", p); oid != "" && slices.ContainsFunc([]string{head, "HEAD", s.trackRef(), "REBASE_HEAD"}, func(rev string) bool {
+			return revParse(s.Root, "rev-parse", "--verify", "-q", rev+":"+p) == oid
+		}) {
 			continue
 		}
 		to := filepath.Join(dir, p)

@@ -35,7 +35,7 @@ func cleanAll(xs []string) {
 
 // Clean applies Clean to every text field of a ticket.
 func (t *Ticket) Clean() {
-	for _, f := range []*string{&t.ID, &t.Title, &t.Scope, &t.Parent, &t.Assignee, &t.Reviewer, &t.Branch, &t.Claim} {
+	for _, f := range []*string{&t.ID, &t.Title, &t.Scope, &t.Parent, &t.Assignee, &t.Reviewer, &t.Branch, &t.Claim, &t.Origin} {
 		*f = Clean(*f, false)
 	}
 	t.Type = Type(Clean(string(t.Type), false))

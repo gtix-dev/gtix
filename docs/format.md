@@ -1,10 +1,11 @@
-# gtix storage format, version 1
+# gtix storage format, versions 1 and 2
 
 This document describes how gtix keeps tickets on disk and in git, precisely enough to
 write a tool that reads and writes the same stores. Everything here is taken from the code;
 the Go names in brackets say where to look (`internal/store`, `internal/ticket`).
 
-The format version is **1** (`store.FormatVersion`). The JSON that the commands print with
+The format version is **1** (`store.DefaultFormat`), or **2** (`store.ShortFormat`) once `gtix
+ids short` shortened the store's ids; the newest this gtix knows is 2 (`store.FormatVersion`). The JSON that the commands print with
 `--json` is a separate contract, described in [json.md](json.md).
 
 ## 1. Where the store lives
@@ -115,9 +116,9 @@ files: `gtix-pending` (section 6), `gtix-saved/` (copies of files a recovery put
 sync, shown by `gtix status`), `gtix-busy` (a crash marker: while it exists, the next
 change clears stale git locks older than a minute and aborts an interrupted rebase) and
 `gtix-fold` (the commit a sync that makes one commit of the local ones, or `gtix ids short`,
-started from: after a crash the next change resets the store to it) and `gtix-ids-seen` (a
-cache: every id a commit up to the one named in its first line had, with the last commit
-that deleted it; without it the history is read again).
+started from: after a crash the next change resets the store to it) and `gtix-keep`
+(the deleted tickets a running sync has yet to put into the history) and `gtix-history` (a
+cache: every id a commit had, and the deleted tickets with the ids they had; without it the history is read again).
 
 ### 2.1 Reading rules
 
@@ -144,10 +145,13 @@ that deleted it; without it the history is read again).
 - With short ids on (`.gtix-ids`), the hex part has the fewest digits, at least 4, whose
   ids number at least 100 times the tickets plus one (`ShortDigits`: 4 up to 654 tickets, 5
   up to 10484, 6 up to 167771), and an id the store has had (in the branch's history, or as
-  the old id in a log's `renamed from`) is not made again.
+  the old id in a log's `renamed from`) is not made again, nor one that
+  starts with it (one of fewer than 4 digits only while others are found), or ends with it when it
+  has 4 characters or more.
 - Switching short ids on (`gtix ids short`) renames, in one commit, every id
   `<prefix>-<hex>` (lower-case hex, more than n digits) to its first n digits, n the smallest
-  from 4 at which no two ids, nor an id and one the store has had, are the same. Each
+  from 4 at which no two ids, nor an id and one the store has had, are the same, and no id
+  comes to end with one the store has had (of 4 characters or more). Each
   renamed ticket's log gets an `update` entry `renamed from <old id>`, as `gtix rename`
   writes; the commit also writes `.gtix-ids` and format 2.
 - Commands accept a unique prefix or suffix of an id. An id no ticket has resolves to the
@@ -206,6 +210,7 @@ readers must accept any order and any valid YAML.
 | `reviewer` | string | no | who approved or rejected it last |
 | `branch` | string | no | code branch where it was created, then where work started |
 | `claim` | string | no | 12 hex digits drawn by each start; tells two starts apart (section 7.2) |
+| `origin` | string | no | the first id the ticket had; written when it first gets another one, never changed after. With `created` it tells one ticket from all others, whatever its id and log (sections 6 and 7) |
 | `created` | timestamp | yes | creation time |
 | `updated` | timestamp | yes | time of the last change; decides sync conflicts |
 | `closed_at` | timestamp | no | when it was closed; absent while not closed (cleared by reopen) |
@@ -302,10 +307,12 @@ no meaning for readers.
 `gtix delete` removes the ticket files (`<id>.md` and `<id>.jsonl`) in one commit,
 `gtix: delete <ids> by <actor>: <reason>`; a bulk delete (`--closed-before`) says
 `delete <n> ticket(s) closed before <time> [labeled ...]` and names the ids in the body. The
-history of the ticket branch is the archive: `gtix restore <id>` finds the last commit that
-deleted `tickets/<id>.md` (one that renamed the ticket, by the rule of section 7.4, did not
-delete it) and writes both files back from its parent, or from `HEAD` when the delete is
-still pending. Restore goes by the files a commit deleted, not by its message, which `show`
+history of the ticket branch is the archive: `gtix restore <id>` finds the
+deleted ticket that had the id, whichever of its ids that is, and writes both files back from
+the parent of the commit that deleted it last, or from `HEAD` when the delete is still pending.
+A commit that renamed the ticket (the rule of section 7.4) did not delete it. Versions are
+one ticket's when `created` and the first id (`origin`) are the same.
+Restore goes by the files a commit deleted, not by its message, which `show`
 of a deleted id quotes for people.
 
 With `GTIX_DEFER_COMMIT=1` (the monitor sets it for the commands it runs) the change is
@@ -342,11 +349,11 @@ lines). When the rebase still stops on conflicted files, each is resolved by `re
 
 | file | result |
 |---|---|
-| a file outside `tickets/` | upstream's version (or the side that has it) |
+| a file outside `tickets/` | upstream's version (or the side that has it); of `.gtix-format` the higher version |
 | `tickets/<id>.jsonl` | the union of both sides' distinct non-empty lines (the order of the fields and `ticket` do not tell lines apart), sorted by `ts`; if any line does not parse, the lines are kept in their raw order instead |
 | `tickets/<id>.md` or `.jsonl` deleted on one side, changed on the other | the surviving side, and its other file from that side too (a change to the log alone keeps the ticket); the sync reports `<id> was deleted here but changed in another clone: kept` (or `deleted in another clone but changed here`). A delete that meets no change reaches every clone |
 | `tickets/<id>.md` where only one side parses | the side that parses |
-| `tickets/<id>.md`, both parse, different `created` and not the same ticket | an **id collision** (7.3) |
+| `tickets/<id>.md`, both parse, different `created` and not the same ticket, or the same `created` and another first id (4, `origin`) | an **id collision** (7.3) |
 | `tickets/<id>.md`, upstream holds a competing claim | upstream (7.2) |
 | `tickets/<id>.md` otherwise | the side with the newer `updated`; upstream on a tie |
 
@@ -365,7 +372,8 @@ and follows the newer-`updated` rule.
 ### 7.3 Id collisions
 
 Two tickets are "the same ticket" when `title`, `description` and `type` are equal (one
-import run in two clones); then the newer-`updated` rule applies. Otherwise sync squashes
+import run in two clones); then the newer-`updated` rule applies. Two with the same `created`
+are two tickets when their first ids (`origin`) differ, whatever their text. For two different tickets sync squashes
 the unpushed local commits into one (soft reset to the merge base, or a fresh start when
 the histories have no common commit), gives the **local** ticket a new id
 (`Store.NewID`), renames its files, sets `ticket` in its log lines, rewrites `parent` and
@@ -375,14 +383,15 @@ sync). The result reports `renamed <old> → <new>`.
 ### 7.4 Renames
 
 A side renamed ticket x to y between the last common commit and its own when y's log has the
-`update` entry `renamed from x` (or `restored as y (x is another ticket's now)...`) and y's file
-now has the `created` of x's file then; `title`
-decides between tickets with the same `created` (`renamesIn`). A chain counts as one rename,
+`update` entry `renamed from x` (or `restored as y (x is another ticket's now)...`) and both are one
+ticket: the same `created` and first id (`origin`; without it the first old id the log names, else its
+id) (`renamesIn`). A chain counts as one rename,
 and x may be another ticket's id now (two ids swapped). git's rename detection is not used.
 
 When a renamed ticket was also changed on the other side, or a ticket changed there refers to
 its old or new id, sync does not rebase. Nor does it when one side deleted a ticket that had no
-log yet (an imported one) and the other logged on it: to git those are changes to two files. It compares the last common commit, upstream and the
+log yet (an imported one) and the other logged on it: to git those are changes to two files. Nor when both sides restored one deleted
+ticket and it has two ids now: it stays one ticket. It compares the last common commit, upstream and the
 local branch ticket by ticket, whatever ids a ticket has in the three, and commits the result
 as one commit on top of upstream, its message naming every local change and the renames:
 
@@ -393,29 +402,38 @@ as one commit on top of upstream, its message naming every local change and the 
 - log: the union, as in 7.1. `parent` and `deps`: the same tickets as on the side the file
   comes from, by their ids now.
   A ticket whose only change on one side is such a reference, deleted on the other, stays deleted.
+- `.gtix-format`: the higher version of the two, as in 7.1.
 - other files of the branch: the side that changed them; when both did, merged as text, or
   upstream's version (the sync says so) where the changes clash. A file deleted on one side
   and changed on the other stays.
 
+### 7.5 Deleted tickets
+
+One commit made of the local ones (squashed, or by 7.2 to 7.4) says of a ticket changed or
+renamed and then deleted in them only that it is gone. For each such ticket that upstream had
+before, sync commits on top its files as they were last, under its last id, and then their
+removal; when another ticket has that id, its files are removed in a commit before and put back
+in one after. The tree at the end is the same. The tickets are noted in `gtix-keep` first, and
+a sync cut short is completed by the next change. Tickets upstream never had are left out.
+
 ## 8. The format marker
 
-[`FormatFile`, `FormatVersion`, `ErrNewerFormat`, `Store.format`, `Store.writable`]
+[`FormatFile`, `FormatVersion`, `DefaultFormat`, `ShortFormat`, `ErrNewerFormat`, `Store.format`, `Store.writable`]
 
-`.gtix-format` holds the decimal format version and a newline, currently `1`.
+`.gtix-format` holds the decimal format version and a newline: `1`, or `2` in a
+store whose ids were shortened (`gtix ids short`). The files are the same in both; 2 keeps out
+versions of gtix that do not follow renames.
 
 - **Missing**: the store predates the marker and is version 1. gtix writes the marker with
   its next change.
-- **Equal** to the version gtix knows: normal operation.
+- **Up to** the version gtix knows: normal operation.
 - **Higher** than the version gtix knows: gtix still reads and lists tickets, but every
   change and `gtix sync` fail with "this store uses a newer format than this gtix knows
-  (format N, this gtix knows 1): upgrade gtix to change tickets here". An old binary on one
+  (format N, this gtix knows 2): upgrade gtix to change tickets here". An old binary on one
   machine therefore cannot damage a store that a newer gtix has upgraded.
 - **Not a number, or below 1** (there is no version below 1): every change fails with
   `.gtix-format: "<text>" is not a format version`.
 
-A future format 2 will write `2` into the marker when it first changes a store; gtix 1
-binaries then stop writing to it.
-
-What may change **within** version 1: new optional frontmatter keys and new log entry
+What may change **within** a version: new optional frontmatter keys and new log entry
 keys and kinds, which older readers ignore and older
 writers keep (section 4).

@@ -30,9 +30,8 @@ func showCmd() *cobra.Command {
 				if len(s.RenamedTo(args[0])) > 0 { // renamed, not deleted: err says to what
 					return err
 				}
-				if gone, rerr := s.ResolveDeleted(args[0]); rerr == nil {
-					d, _ := s.Deleted(gone)
-					return deletedError(gone, d)
+				if d, rerr := s.ResolveDeleted(args[0], false); rerr == nil {
+					return deletedError(d)
 				}
 				return err
 			}

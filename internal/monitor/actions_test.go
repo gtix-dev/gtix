@@ -12,6 +12,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"gtix.dev/internal/store"
@@ -483,5 +484,29 @@ func TestIDListNewestFirst(t *testing.T) {
 	}
 	if !slices.Equal(ids, []string{"a", "b", "c"}) {
 		t.Fatalf("the list changed: %v", ids)
+	}
+}
+
+// Whatever the monitor asks, how to answer is on the screen at the usual widths.
+func TestEveryQuestionSaysHowToAnswer(t *testing.T) {
+	asks := map[string]*ask{
+		"new ticket":            {a: action{Transition: ticket.Transition{Name: string(verbCreate), NeedsReason: true}}, create: true},
+		"new ticket in an epic": {a: action{Transition: ticket.Transition{Name: string(verbCreate), NeedsReason: true}}, create: true, id: "gt-1a2b3c4d5e"},
+	}
+	for _, a := range actions {
+		asks[a.Name] = &ask{a: a, id: "gt-1a2b3c4d5e"}
+	}
+	for name, q := range asks {
+		for _, w := range []int{40, 50, 60, 80, 120} {
+			for _, text := range []string{"", "a reason", strings.Repeat("a long reason ", 12) + "end"} {
+				m := &model{w: w, h: 30}
+				q.input = text
+				m.act.ask = q
+				l := ansi.Strip(m.askLine())
+				if !strings.Contains(l, "enter ") || !strings.Contains(l, "esc cancel") || lipgloss.Width(l) > w || text != "" && !strings.Contains(l, text[len(text)-1:]+"█") {
+					t.Errorf("%s at %d columns: %q", name, w, l)
+				}
+			}
+		}
 	}
 }
