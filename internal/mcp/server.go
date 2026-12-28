@@ -217,7 +217,8 @@ change for it, also when the user names the work without its id (find it with se
 ticket fits substantive work, create one first. Log each decision, result and blocker when it
 happens, not at the end. Write a handoff before you stop with work unfinished, and submit
 finished work with review; someone else approves it. Only questions and trivial edits need no
-ticket. Sync after changes so other clones see them.`
+ticket. Sync after changes so other clones see them. In a repository without a remote, claim and
+sync fail: run ` + "`gtix start <id>`" + ` in a shell to take a ticket.`
 
 // result is a tools/call answer: text for the model, and whether it reports a failure.
 func result(text string, isError bool, more ...string) map[string]any {

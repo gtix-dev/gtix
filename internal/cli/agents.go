@@ -41,6 +41,7 @@ Before your first change for a ticket, run ` + "`gtix claim <id>`" + `, also whe
 without its id (find it with ` + "`gtix search`" + `). If no ticket fits substantive work, create one first.
 Log each decision, result and blocker when it happens, not at the end. After a context summary,
 run ` + "`gtix context`" + ` again. Only questions and trivial edits need no ticket.
+In a repository without a remote, use ` + "`gtix start <id>`" + ` instead of claim.
 
 The commands:
 
