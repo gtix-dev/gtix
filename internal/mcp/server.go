@@ -212,9 +212,12 @@ func (s *Server) call(ctx context.Context, req request, notification bool) (any,
 // Instructions tell the client what the server is for; clients may show them to the model.
 const Instructions = `gtix is the ticket tracker of this repository: tickets with their history live in git.
 Start with the context tool (your work in progress, its last handoff, what awaits your review,
-what is next). Claim a ticket before working on it, log progress and decisions, write a
-handoff before you stop with work unfinished, and submit finished work with review; someone
-else approves it. Sync after changes so other clones see them.`
+what is next), and call it again after a context summary. Claim the ticket before your first
+change for it, also when the user names the work without its id (find it with search); if no
+ticket fits substantive work, create one first. Log each decision, result and blocker when it
+happens, not at the end. Write a handoff before you stop with work unfinished, and submit
+finished work with review; someone else approves it. Only questions and trivial edits need no
+ticket. Sync after changes so other clones see them.`
 
 // result is a tools/call answer: text for the model, and whether it reports a failure.
 func result(text string, isError bool, more ...string) map[string]any {

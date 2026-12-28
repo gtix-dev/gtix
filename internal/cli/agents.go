@@ -21,7 +21,7 @@ import (
 const (
 	agentsStart   = "<!-- gtix-agent-instructions:start -->"
 	agentsEnd     = "<!-- gtix-agent-instructions:end -->"
-	agentsVersion = "<!-- gtix-agent-instructions:version=6 -->"
+	agentsVersion = "<!-- gtix-agent-instructions:version=7 -->"
 )
 
 const agentsText = `## Working with gtix
@@ -37,7 +37,12 @@ on low-priority or put-off work, stale work, broken references), each with the c
 fix it. Fix the issues marked safe; propose the others to the user (closing, re-prioritizing or
 re-parenting someone's work is their decision) rather than applying them on your own.
 
-Use your judgment about how much tracking the task needs. For substantive work:
+Before your first change for a ticket, run ` + "`gtix claim <id>`" + `, also when the user names the work
+without its id (find it with ` + "`gtix search`" + `). If no ticket fits substantive work, create one first.
+Log each decision, result and blocker when it happens, not at the end. After a context summary,
+run ` + "`gtix context`" + ` again. Only questions and trivial edits need no ticket.
+
+The commands:
 
 - ` + "`gtix claim <id>`" + ` takes a ticket (sync, start, sync) so no other agent works on it too.
 - ` + "`gtix log <id> \"...\"`" + ` records progress; ` + "`-k decision`" + `, ` + "`-k blocker`" + ` or ` + "`-k result`" + ` for the others.
