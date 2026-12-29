@@ -161,7 +161,7 @@ func TestRenameDeleteAndEditOfATicketRenamedMeanwhile(t *testing.T) {
 			want := []string{"now"}
 			if cmd == "edit" {
 				started, saved := filepath.Join(t.TempDir(), "started"), filepath.Join(t.TempDir(), "renamed")
-				t.Setenv("EDITOR", fmt.Sprintf(`f() { sed -i 's/^title: a$/title: edited/' "$1"; touch %s; for i in $(seq 100); do [ -e %s ] && return 0; sleep 0.05; done; return 1; }; f`, started, saved))
+				t.Setenv("EDITOR", fmt.Sprintf(`f() { sed -i.bak 's/^title: a$/title: edited/' "$1" && rm -f "$1.bak"; touch %s; for i in $(seq 100); do [ -e %s ] && return 0; sleep 0.05; done; return 1; }; f`, started, saved))
 				done := make(chan error)
 				go func() {
 					for range 100 {

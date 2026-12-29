@@ -6,8 +6,9 @@ LDFLAGS := -X main.version=$(VERSION)
 build:
 	go build -ldflags "$(LDFLAGS)" -o bin/gtix ./gtix
 
+# the tests run git a lot: on a macOS CI machine a package takes over go's 10 minutes
 test:
-	go test -race ./...
+	go test -race -timeout 30m ./...
 
 # random runs the tests that make up their commands (internal/cli/random_test.go) many times:
 # make random RUNS=1000 SEED=1
@@ -27,7 +28,7 @@ vet:
 COVER := $(CURDIR)/.cover
 cover:
 	rm -rf $(COVER) && mkdir -p $(COVER)/data
-	GTIX_COVERDIR=$(COVER)/data go test -count=1 -cover -covermode=atomic -coverpkg=./... ./... -args -test.gocoverdir=$(COVER)/data
+	GTIX_COVERDIR=$(COVER)/data go test -count=1 -timeout 30m -cover -covermode=atomic -coverpkg=./... ./... -args -test.gocoverdir=$(COVER)/data
 	go tool covdata percent -i=$(COVER)/data
 	go tool covdata textfmt -i=$(COVER)/data -o $(COVER)/profile.out
 	go tool cover -html=$(COVER)/profile.out -o $(COVER)/index.html
